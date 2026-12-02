@@ -4,6 +4,21 @@ What changed in each MailCtrl release. Every release on the [Releases page](http
 
 To publish a new version: bump `versionCode` and `versionName` in `app/build.gradle.kts`, add a section here, and push to `main`. Pushes without a version bump only build; they don't make a release.
 
+## v0.8.0 (2026-12-02)
+
+Built and checked by CI only: nothing in this release had been run on a phone when it was published.
+
+### Changed
+
+- **A new look: Pulse.** MailCtrl gets the calmer, more modern design that AdCtrl got first, replacing the violet "Signal" look. Dark mode is now pure black with deeper, borderless cards; light mode is a soft cool white. Dark or light still follows your phone.
+- **A colour of its own.** MailCtrl's accent is now indigo instead of violet, so each Ctrl app is easy to tell apart while they all share the same look.
+- **A soft glow.** A faint indigo glow sits behind the top of the screen.
+- **The selected tab is a white pill** (black in light mode) in the tab bar, instead of a violet one.
+- **Selected chips are white pills** (black in light mode) instead of violet.
+- **Rounder controls.** Switches, chips, small buttons and the profile picture are now fully round.
+- **A new font.** Text uses Instrument Sans instead of Space Grotesk, and small labels use it too instead of a monospaced font, so the app reads more calmly.
+- **Cards no longer have outlines**; they stand out from the background by their colour alone.
+
 ## v0.7.1 (2026-11-22)
 
 Built and checked by CI only: nothing in this release had been run on a phone when it was published.

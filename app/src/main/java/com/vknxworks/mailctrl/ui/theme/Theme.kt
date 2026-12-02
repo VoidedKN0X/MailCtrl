@@ -69,33 +69,33 @@ val LocalCtrlColors = staticCompositionLocalOf { CtrlColors.Dark }
  */
 object CtrlColors {
     /** The accent, the same in dark and light. */
-    val AccentFill = Color(0xFFB48CFF)
+    val AccentFill = Color(0xFF818CF8)
     /** Accent for text and icons on light backgrounds. */
-    val AccentInk = Color(0xFF6A3BDB)
-    private val Ink = Color(0xFF08080A)
+    val AccentInk = Color(0xFF4338CA)
+    private val Ink = Color(0xFF000000)
 
     val Dark = CtrlPalette(
         isDark = true,
         accent = AccentFill,
         onAccent = Ink,
         accentText = AccentFill,
-        background = Color(0xFF08080A),
-        surface = Color(0xFF141417),
-        raised = Color(0xFF1C1C21),
-        outline = Color(0xFF232328),
-        controlOutline = Color(0xFF2A2A2F),
-        divider = Color(0xFF1E1E23),
-        text = Color(0xFFF4F4F2),
-        muted = Color(0xFFA3A3AB),
-        inactive = Color(0xFF8C8C94),
-        error = Color(0xFFFF6B6B),
+        background = Color(0xFF000000),
+        surface = Color(0xFF111215),
+        raised = Color(0xFF1A1B1F),
+        outline = Color(0xFF111215),
+        controlOutline = Color(0xFF1F2025),
+        divider = Color(0xFF1C1D22),
+        text = Color(0xFFF4F5F7),
+        muted = Color(0xFF8E929B),
+        inactive = Color(0xFF7A7E87),
+        error = Color(0xFFFB7185),
         onError = Ink,
         errorContainer = Color(0xFF3A1A1C),
         onErrorContainer = Color(0xFFFFD9D9),
-        track = Color(0xFF26262C),
-        progress = Color(0xFFF4F4F2),
-        switchOff = Color(0xFF2A2A30),
-        pinEmpty = Color(0xFF3A3A41),
+        track = Color(0xFF1F2025),
+        progress = Color(0xFFF4F5F7),
+        switchOff = Color(0xFF26272D),
+        pinEmpty = Color(0xFF2E2F35),
     )
 
     val Light = CtrlPalette(
@@ -103,23 +103,23 @@ object CtrlColors {
         accent = AccentFill,
         onAccent = Ink,
         accentText = AccentInk,
-        background = Color(0xFFF5F5F1),
+        background = Color(0xFFF3F4F7),
         surface = Color(0xFFFFFFFF),
-        raised = Color(0xFFECECE7),
-        outline = Color(0xFFDEDED7),
-        controlOutline = Color(0xFFD2D2CA),
-        divider = Color(0xFFE6E6E0),
-        text = Color(0xFF0B0B0D),
-        muted = Color(0xFF5C5C64),
-        inactive = Color(0xFF74747C),
-        error = Color(0xFFD93636),
+        raised = Color(0xFFE9EBEF),
+        outline = Color(0xFFFFFFFF),
+        controlOutline = Color(0xFFD9DCE2),
+        divider = Color(0xFFECEEF1),
+        text = Color(0xFF111216),
+        muted = Color(0xFF5E626C),
+        inactive = Color(0xFF747882),
+        error = Color(0xFFD12B4A),
         onError = Color(0xFFFFFFFF),
         errorContainer = Color(0xFFFBE3E3),
         onErrorContainer = Color(0xFF5C1111),
-        track = Color(0xFFE2E2DC),
-        progress = Color(0xFF0B0B0D),
-        switchOff = Color(0xFFDCDCD5),
-        pinEmpty = Color(0xFFC9C9C1),
+        track = Color(0xFFE3E6EA),
+        progress = Color(0xFF111216),
+        switchOff = Color(0xFFDADDE3),
+        pinEmpty = Color(0xFFCDD1D8),
     )
 
     val Accent: Color @Composable @ReadOnlyComposable get() = LocalCtrlColors.current.accent
@@ -190,15 +190,15 @@ private fun schemeFor(p: CtrlPalette): ColorScheme {
 private val DarkScheme = schemeFor(CtrlColors.Dark)
 private val LightScheme = schemeFor(CtrlColors.Light)
 
-// Space Grotesk is one variable font (weights 300-700); JetBrains Mono comes as three static weights.
-private fun grotesk(weight: Int) = Font(
-    R.font.space_grotesk,
+// Instrument Sans is one variable font (weights 300-700); JetBrains Mono comes as three static weights.
+private fun instrumentSans(weight: Int) = Font(
+    R.font.instrument_sans,
     FontWeight(weight),
     variationSettings = FontVariation.Settings(FontVariation.weight(weight)),
 )
 
 /** All UI text and headings. */
-val SpaceGrotesk = FontFamily(grotesk(400), grotesk(500), grotesk(600), grotesk(700))
+val InstrumentSans = FontFamily(instrumentSans(400), instrumentSans(500), instrumentSans(600), instrumentSans(700))
 
 /** Numbers, data readouts, section labels and the wordmark. */
 val JetBrainsMono = FontFamily(
@@ -207,7 +207,7 @@ val JetBrainsMono = FontFamily(
     Font(R.font.jetbrains_mono_semibold, FontWeight.SemiBold),
 )
 
-private fun style(size: Int, line: Int, weight: Int, tracking: Double = 0.0, family: FontFamily = SpaceGrotesk) = TextStyle(
+private fun style(size: Int, line: Int, weight: Int, tracking: Double = 0.0, family: FontFamily = InstrumentSans) = TextStyle(
     fontFamily = family,
     fontSize = size.sp,
     lineHeight = line.sp,

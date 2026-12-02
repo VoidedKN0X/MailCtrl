@@ -99,7 +99,7 @@ data class Account(
 /** The colours an account can have in lists and notifications (ARGB), the same set senders' avatars use. */
 object AccountColors {
     val palette: List<Int> = listOf(
-        0xFFB48CFF, 0xFF7FC8F8, 0xFF8BD8C6, 0xFFF4C76B,
+        0xFF818CF8, 0xFF7FC8F8, 0xFF8BD8C6, 0xFFF4C76B,
         0xFFF2A0A0, 0xFFA6D68A, 0xFFF2B880, 0xFF9FB4F2,
     ).map { it.toInt() }
 

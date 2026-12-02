@@ -1,5 +1,6 @@
 package com.vknxworks.mailctrl.ui.components
 
+import com.vknxworks.mailctrl.ui.theme.PulseColors
 import androidx.annotation.StringRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
@@ -309,7 +310,7 @@ fun CtrlSwitch(
     val knobX by animateDpAsState(if (checked) 20.dp else 0.dp, label = "knob")
     val track by animateColorAsState(if (checked) CtrlColors.Accent else CtrlColors.SwitchOff, label = "track")
     val knob by animateColorAsState(if (checked) CtrlColors.OnAccent else CtrlColors.Inactive, label = "knob-colour")
-    val shape = RoundedCornerShape(10.dp)
+    val shape = RoundedCornerShape(percent = 50)
     Box(
         modifier
             .size(width = 52.dp, height = 32.dp)
@@ -325,7 +326,7 @@ fun CtrlSwitch(
             )
             .padding(4.dp),
     ) {
-        Box(Modifier.offset(x = knobX).size(24.dp).clip(RoundedCornerShape(7.dp)).background(knob))
+        Box(Modifier.offset(x = knobX).size(24.dp).clip(RoundedCornerShape(percent = 50)).background(knob))
     }
 }
 
@@ -430,7 +431,7 @@ fun CtrlChip(
         modifier = modifier,
         leadingIcon = when {
             leadingIcon != null -> { { Icon(leadingIcon, null, Modifier.size(18.dp)) } }
-            dot != null -> { { Box(Modifier.size(10.dp).clip(RoundedCornerShape(3.dp)).background(dot)) } }
+            dot != null -> { { Box(Modifier.size(10.dp).clip(RoundedCornerShape(percent = 50)).background(dot)) } }
             else -> null
         },
         trailingIcon = trailingIcon,
@@ -438,16 +439,16 @@ fun CtrlChip(
         colors = FilterChipDefaults.filterChipColors(
             containerColor = CtrlColors.Surface,
             labelColor = CtrlColors.Text,
-            selectedContainerColor = CtrlColors.Accent,
-            selectedLabelColor = CtrlColors.OnAccent,
-            selectedLeadingIconColor = CtrlColors.OnAccent,
-            selectedTrailingIconColor = CtrlColors.OnAccent,
+            selectedContainerColor = PulseColors.Strong,
+            selectedLabelColor = PulseColors.OnStrong,
+            selectedLeadingIconColor = PulseColors.OnStrong,
+            selectedTrailingIconColor = PulseColors.OnStrong,
         ),
         border = FilterChipDefaults.filterChipBorder(
             enabled = true,
             selected = selected,
             borderColor = CtrlColors.ControlOutline,
-            selectedBorderColor = CtrlColors.Accent,
+            selectedBorderColor = PulseColors.Strong,
         ),
     )
 }
@@ -508,7 +509,7 @@ fun CtrlBottomBar(
     modifier: Modifier = Modifier,
 ) {
     val haptics = LocalHapticFeedback.current
-    val shape: Shape = RoundedCornerShape(22.dp)
+    val shape: Shape = RoundedCornerShape(percent = 50)
     Row(
         modifier
             .fillMaxWidth()
@@ -529,8 +530,8 @@ fun CtrlBottomBar(
                     .animateContentSize()
                     .height(48.dp)
                     .widthIn(min = 48.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(if (selected) CtrlColors.Accent else Color.Transparent)
+                    .clip(RoundedCornerShape(percent = 50))
+                    .background(if (selected) PulseColors.Strong else Color.Transparent)
                     .selectable(
                         selected = selected,
                         role = Role.Tab,
@@ -546,12 +547,12 @@ fun CtrlBottomBar(
                 Icon(
                     if (selected) item.selectedIcon else item.icon,
                     contentDescription = if (selected) null else label,
-                    tint = if (selected) CtrlColors.OnAccent else CtrlColors.Muted,
+                    tint = if (selected) PulseColors.OnStrong else CtrlColors.Muted,
                     modifier = Modifier.size(20.dp),
                 )
                 if (selected) {
                     Spacer(Modifier.width(8.dp))
-                    Text(label, style = MaterialTheme.typography.labelLarge, color = CtrlColors.OnAccent, maxLines = 1)
+                    Text(label, style = MaterialTheme.typography.labelLarge, color = PulseColors.OnStrong, maxLines = 1)
                 }
             }
         }

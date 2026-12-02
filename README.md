@@ -38,7 +38,7 @@ Part of the [Ctrl series](#the-ctrl-series) by VKNXWorks.
 - **Back up and restore** your settings and account details (never passwords) to a file
 - **App lock** with its own PIN and optional fingerprint unlock (see [App lock](#app-lock))
 - **Hide in screenshots** and **Hide in recent apps**, two separate switches, on their own or with the app lock
-- The **Ctrl / Signal** look shared by every Ctrl app: high-contrast **dark and light** modes that follow your phone's setting
+- The **Ctrl / Pulse** look shared by every Ctrl app: high-contrast **dark and light** modes that follow your phone's setting
 - **English, Dutch, French and German**, following your phone's language
 
 ## Screenshots
@@ -335,4 +335,4 @@ Native Android apps for self-hosted services and everyday tools, all with the sa
 
 MailCtrl is licensed under the [GNU General Public License v3.0](LICENSE). © VKNXWorks
 
-MailCtrl uses JavaMail for Android (Eclipse Distribution License 1.0 / GPLv2 with Classpath Exception) and Bouncy Castle for OpenPGP and S/MIME (Bouncy Castle Licence, an MIT-style licence). The Space Grotesk and JetBrains Mono fonts are licensed under the SIL Open Font License 1.1; see `FONT-LICENSE-SpaceGrotesk.txt` and `FONT-LICENSE-JetBrainsMono.txt`.
+MailCtrl uses JavaMail for Android (Eclipse Distribution License 1.0 / GPLv2 with Classpath Exception) and Bouncy Castle for OpenPGP and S/MIME (Bouncy Castle Licence, an MIT-style licence). The Instrument Sans and JetBrains Mono fonts are licensed under the SIL Open Font License 1.1; see `FONT-LICENSE-InstrumentSans.txt` and `FONT-LICENSE-JetBrainsMono.txt`.
