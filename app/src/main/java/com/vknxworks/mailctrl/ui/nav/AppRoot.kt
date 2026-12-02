@@ -1,5 +1,6 @@
 package com.vknxworks.mailctrl.ui.nav
 
+import com.vknxworks.mailctrl.ui.theme.pulseBackground
 import com.vknxworks.mailctrl.ui.theme.PulseStatusBar
 import com.vknxworks.mailctrl.ui.theme.pulseGlow
 import com.vknxworks.mailctrl.ui.theme.LocalCtrlColors
@@ -88,7 +89,7 @@ import com.vknxworks.mailctrl.ui.theme.CtrlColors
 fun AppRoot() {
     val c = LocalContext.current.container
     val accounts by c.accounts.accounts.collectAsStateWithLifecycle()
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    Surface(Modifier.fillMaxSize().pulseBackground(), color = androidx.compose.ui.graphics.Color.Transparent) {
         // No account yet: adding the first one is the start screen.
         if (accounts.isEmpty()) AccountSetupScreen(accountId = null, first = true) else MainScaffold()
     }
@@ -142,7 +143,7 @@ private fun MainScaffold() {
                 // Tablets and unfolded foldables: a side rail.
                 Row(Modifier.fillMaxSize()) {
                     NavigationRail(
-                        containerColor = MaterialTheme.colorScheme.background,
+                        containerColor = androidx.compose.ui.graphics.Color.Transparent,
                         modifier = Modifier.fillMaxHeight().statusBarsPadding().navigationBarsPadding(),
                     ) {
                         Spacer(Modifier.weight(1f))

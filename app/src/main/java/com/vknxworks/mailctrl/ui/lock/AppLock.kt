@@ -1,5 +1,6 @@
 package com.vknxworks.mailctrl.ui.lock
 
+import com.vknxworks.mailctrl.ui.theme.pulseBackground
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -333,7 +334,7 @@ fun AppLockGate(content: @Composable () -> Unit) {
         // Locking while the screen is closing (Back on the first screen, swiped from Recents): nothing new
         // is shown on a window that's going away; the app is locked and opens locked next time.
         vault.enabled && !AppLock.unlocked && (activity?.isFinishing == true || activity?.isDestroyed == true) ->
-            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
+            Box(Modifier.fillMaxSize().pulseBackground())
         vault.enabled && !AppLock.unlocked -> PinLockScreen()
         else -> Box(Modifier.fillMaxSize()) {
             content()
@@ -375,7 +376,7 @@ private fun LockFrame(title: String, message: String, error: String?, actions: @
     BackHandler { activity?.moveTaskToBack(true) }
     // No other app's floating window over the lock screen, and no reading it by apps that aren't accessibility tools.
     com.vknxworks.mailctrl.ui.components.GuardedScreen(sensitive = true)
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    Surface(Modifier.fillMaxSize().pulseBackground(), color = androidx.compose.ui.graphics.Color.Transparent) {
         Box(Modifier.fillMaxSize().systemBarsPadding().padding(32.dp), contentAlignment = Alignment.Center) {
             Column(
                 Modifier.widthIn(max = 360.dp),
@@ -655,7 +656,7 @@ internal fun PinPadScreen(
     val haptics = LocalHapticFeedback.current
     // No other app's floating window over the PIN pad, and no reading it by apps that aren't accessibility tools.
     com.vknxworks.mailctrl.ui.components.GuardedScreen(sensitive = true)
-    Surface(Modifier.fillMaxSize(), color = CtrlColors.Background) {
+    Surface(Modifier.fillMaxSize().pulseBackground(), color = androidx.compose.ui.graphics.Color.Transparent) {
         BoxWithConstraints(Modifier.fillMaxSize().systemBarsPadding()) {
             val minHeight = maxHeight
             Column(

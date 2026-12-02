@@ -1,5 +1,6 @@
 package com.vknxworks.mailctrl.ui.inbox
 
+import com.vknxworks.mailctrl.ui.theme.pulseBackground
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -618,7 +619,7 @@ private fun SwipeableRow(
             }
         },
     ) {
-        Box(Modifier.background(CtrlColors.Background)) { content() }
+        Box(Modifier.pulseBackground()) { content() }
     }
 }
 
