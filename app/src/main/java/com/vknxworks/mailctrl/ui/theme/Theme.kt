@@ -187,8 +187,8 @@ private fun schemeFor(p: CtrlPalette): ColorScheme {
     )
 }
 
-private val DarkScheme = schemeFor(CtrlColors.Dark)
-private val LightScheme = schemeFor(CtrlColors.Light)
+private val DarkScheme get() = schemeFor(CtrlColors.Dark)
+private val LightScheme get() = schemeFor(CtrlColors.Light)
 
 // Instrument Sans is one variable font (weights 300-700); JetBrains Mono comes as three static weights.
 private fun instrumentSans(weight: Int) = Font(
