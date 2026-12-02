@@ -376,7 +376,7 @@ private fun LockFrame(title: String, message: String, error: String?, actions: @
     BackHandler { activity?.moveTaskToBack(true) }
     // No other app's floating window over the lock screen, and no reading it by apps that aren't accessibility tools.
     com.vknxworks.mailctrl.ui.components.GuardedScreen(sensitive = true)
-    Surface(Modifier.fillMaxSize().pulseBackground(), color = androidx.compose.ui.graphics.Color.Transparent) {
+    Surface(Modifier.fillMaxSize().pulseBackground(), color = androidx.compose.ui.graphics.Color.Transparent, contentColor = androidx.compose.material3.MaterialTheme.colorScheme.onBackground) {
         Box(Modifier.fillMaxSize().systemBarsPadding().padding(32.dp), contentAlignment = Alignment.Center) {
             Column(
                 Modifier.widthIn(max = 360.dp),
@@ -656,7 +656,7 @@ internal fun PinPadScreen(
     val haptics = LocalHapticFeedback.current
     // No other app's floating window over the PIN pad, and no reading it by apps that aren't accessibility tools.
     com.vknxworks.mailctrl.ui.components.GuardedScreen(sensitive = true)
-    Surface(Modifier.fillMaxSize().pulseBackground(), color = androidx.compose.ui.graphics.Color.Transparent) {
+    Surface(Modifier.fillMaxSize().pulseBackground(), color = androidx.compose.ui.graphics.Color.Transparent, contentColor = androidx.compose.material3.MaterialTheme.colorScheme.onBackground) {
         BoxWithConstraints(Modifier.fillMaxSize().systemBarsPadding()) {
             val minHeight = maxHeight
             Column(

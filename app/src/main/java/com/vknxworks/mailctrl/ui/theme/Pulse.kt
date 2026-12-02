@@ -1,5 +1,6 @@
 package com.vknxworks.mailctrl.ui.theme
 
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.composed
 import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.runtime.remember
@@ -295,10 +296,14 @@ fun Modifier.pulseBackground(): Modifier = composed {
             val w = if (windowWidth > 0f) windowWidth else size.width
             val r = w * 0.95f
             val c = Offset(w * 0.25f - origin.x, -origin.y)
-            drawCircle(
-                Brush.radialGradient(0f to glow.copy(alpha = if (dark) 0.20f else 0.16f), 1f to Color.Transparent, center = c, radius = r),
-                radius = r,
-                center = c,
-            )
+            // Only inside this element: drawn past its edges, each row would add its glow on top of
+            // its neighbours' and the stack would show as bright blocks.
+            clipRect {
+                drawCircle(
+                    Brush.radialGradient(0f to glow.copy(alpha = if (dark) 0.20f else 0.16f), 1f to Color.Transparent, center = c, radius = r),
+                    radius = r,
+                    center = c,
+                )
+            }
         }
 }
