@@ -335,4 +335,4 @@ Native Android apps for self-hosted services and everyday tools, all with the sa
 
 MailCtrl is licensed under the [GNU General Public License v3.0](LICENSE). © VKNXWorks
 
-MailCtrl uses JavaMail for Android (Eclipse Distribution License 1.0 / GPLv2 with Classpath Exception) and Bouncy Castle for OpenPGP and S/MIME (Bouncy Castle Licence, an MIT-style licence). The Instrument Sans and JetBrains Mono fonts are licensed under the SIL Open Font License 1.1; see `FONT-LICENSE-InstrumentSans.txt` and `FONT-LICENSE-JetBrainsMono.txt`.
+MailCtrl uses JavaMail for Android (Eclipse Distribution License 1.0 / GPLv2 with Classpath Exception) and Bouncy Castle for OpenPGP and S/MIME (Bouncy Castle Licence, an MIT-style licence). The JetBrains Mono font is licensed under the SIL Open Font License 1.1; see `FONT-LICENSE-JetBrainsMono.txt`.

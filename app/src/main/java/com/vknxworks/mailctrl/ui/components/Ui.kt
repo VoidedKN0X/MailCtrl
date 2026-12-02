@@ -1,5 +1,6 @@
 package com.vknxworks.mailctrl.ui.components
 
+import com.vknxworks.mailctrl.ui.theme.PulseColors
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -77,7 +78,7 @@ fun TabTitle(
         CtrlTopBar(showProfile = showProfile, actions = trailing)
         Text(
             title,
-            style = MaterialTheme.typography.headlineLarge,
+            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
             color = CtrlColors.Text,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -150,9 +151,9 @@ private fun GroupRowContent(
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         if (icon != null) {
             Box(
-                Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(CtrlColors.Raised),
+                Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(PulseColors.Tile),
                 contentAlignment = Alignment.Center,
-            ) { Icon(icon, null, Modifier.size(20.dp), tint = iconTint) }
+            ) { Icon(icon, null, Modifier.size(18.dp), tint = if (iconTint == CtrlColors.Muted) CtrlColors.Text else iconTint) }
             Spacer(Modifier.width(14.dp))
         }
         Column(Modifier.weight(1f)) {

@@ -190,15 +190,8 @@ private fun schemeFor(p: CtrlPalette): ColorScheme {
 private val DarkScheme get() = schemeFor(CtrlColors.Dark)
 private val LightScheme get() = schemeFor(CtrlColors.Light)
 
-// Instrument Sans is one variable font (weights 300-700); JetBrains Mono comes as three static weights.
-private fun instrumentSans(weight: Int) = Font(
-    R.font.instrument_sans,
-    FontWeight(weight),
-    variationSettings = FontVariation.Settings(FontVariation.weight(weight)),
-)
-
 /** All UI text and headings. */
-val InstrumentSans = FontFamily(instrumentSans(400), instrumentSans(500), instrumentSans(600), instrumentSans(700))
+val SystemSans: FontFamily = FontFamily.Default
 
 /** Numbers, data readouts, section labels and the wordmark. */
 val JetBrainsMono = FontFamily(
@@ -207,7 +200,7 @@ val JetBrainsMono = FontFamily(
     Font(R.font.jetbrains_mono_semibold, FontWeight.SemiBold),
 )
 
-private fun style(size: Int, line: Int, weight: Int, tracking: Double = 0.0, family: FontFamily = InstrumentSans) = TextStyle(
+private fun style(size: Int, line: Int, weight: Int, tracking: Double = 0.0, family: FontFamily = SystemSans) = TextStyle(
     fontFamily = family,
     fontSize = size.sp,
     lineHeight = line.sp,

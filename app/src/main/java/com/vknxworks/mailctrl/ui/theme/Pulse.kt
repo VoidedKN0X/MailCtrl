@@ -41,6 +41,10 @@ import androidx.compose.ui.unit.dp
 object PulseColors {
     val Strong: Color @Composable @ReadOnlyComposable get() = if (LocalCtrlColors.current.isDark) Color(0xFFF4F5F7) else Color(0xFF111216)
     val OnStrong: Color @Composable @ReadOnlyComposable get() = if (LocalCtrlColors.current.isDark) Color(0xFF000000) else Color(0xFFFFFFFF)
+    /** The floating tab bar's translucent fill. */
+    val Bar: Color @Composable @ReadOnlyComposable get() = if (LocalCtrlColors.current.isDark) Color(0xE61C1D22) else Color(0xEBFFFFFF)
+    /** The small rounded tile behind row icons. */
+    val Tile: Color @Composable @ReadOnlyComposable get() = if (LocalCtrlColors.current.isDark) Color(0xFF1A1B1F) else Color(0xFFE9EBEF)
     /** The app's accent (or the wallpaper's, when that option is on), used for the glow and the ring. */
     val Glow: Color get() = PulseAccent.fill(Color(0xFF818CF8))
 }
