@@ -1,23 +1,83 @@
 package com.vknxworks.mailctrl.ui.theme
 
+import android.content.Context
+import android.content.SharedPreferences
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
  * Ctrl / Pulse additions to the shared palette: the strong pill used for main buttons, selected chips and
- * the selected tab (white in dark mode, near-black in light), and the soft indigo glow behind each screen.
+ * the selected tab (white in dark mode, near-black in light), and the soft accent glow behind each screen.
  */
 object PulseColors {
     val Strong: Color @Composable @ReadOnlyComposable get() = if (LocalCtrlColors.current.isDark) Color(0xFFF4F5F7) else Color(0xFF111216)
     val OnStrong: Color @Composable @ReadOnlyComposable get() = if (LocalCtrlColors.current.isDark) Color(0xFF000000) else Color(0xFFFFFFFF)
-    /** The app's accent, used for the glow. */
-    val Glow = Color(0xFF818CF8)
+    /** The app's accent (or the wallpaper's, when that option is on), used for the glow and the ring. */
+    val Glow: Color get() = PulseAccent.fill(Color(0xFF818CF8))
+}
+
+/**
+ * "Colour from wallpaper" (Settings, off by default): when on, the accent, glow and ring take the
+ * wallpaper's colour (Material You) instead of the app's own; black, white and the cards stay Pulse.
+ * Kept in its own small preferences file; [load] runs from the theme before any colour is read.
+ */
+object PulseAccent {
+    private const val FILE = "pulse"
+    private const val KEY = "wallpaper_accent"
+    private var prefs: SharedPreferences? = null
+    var enabled by mutableStateOf(false)
+        private set
+    private var dark by mutableStateOf<Color?>(null)
+    private var light by mutableStateOf<Color?>(null)
+
+    fun load(context: Context) {
+        val p = prefs ?: context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE).also {
+            prefs = it
+            enabled = it.getBoolean(KEY, false)
+        }
+        dark = runCatching { dynamicDarkColorScheme(context).primary }.getOrNull()
+        light = runCatching { dynamicLightColorScheme(context).primary }.getOrNull()
+        if (p.getBoolean(KEY, false) != enabled) enabled = p.getBoolean(KEY, false)
+    }
+
+    fun set(on: Boolean) {
+        enabled = on
+        prefs?.edit()?.putBoolean(KEY, on)?.apply()
+    }
+
+    /** The accent as a fill (and as text in dark mode). */
+    fun fill(base: Color): Color = if (enabled) dark ?: base else base
+    /** The accent as text or icons on light backgrounds. */
+    fun ink(base: Color): Color = if (enabled) light ?: base else base
 }
 
 /** The soft accent glow behind the top of a screen. */
@@ -29,4 +89,41 @@ fun Modifier.pulseGlow(dark: Boolean): Modifier = drawBehind {
         radius = r,
         center = c,
     )
+}
+
+/**
+ * The Pulse hero: one glowing ring showing [fraction] (0..1) in the accent, with [content] (usually a
+ * big number and a label) centred inside. A blurred copy of the ring underneath gives it a soft glow.
+ */
+@Composable
+fun CtrlHeroRing(
+    fraction: Float,
+    modifier: Modifier = Modifier,
+    size: Dp = 236.dp,
+    stroke: Dp = 18.dp,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val sweep by animateFloatAsState(fraction.coerceIn(0f, 1f) * 360f, animationSpec = tween(900), label = "ring")
+    val dark = LocalCtrlColors.current.isDark
+    val track = if (dark) Color(0xFF16171B) else Color(0xFFE6E8EC)
+    val accent = PulseColors.Glow
+    val brush = Brush.sweepGradient(0f to accent, 0.5f to lerp(accent, Color.White, 0.45f), 1f to accent)
+    fun DrawScope.arc(paint: Brush, alpha: Float = 1f) {
+        val w = stroke.toPx()
+        val inset = w / 2 + 8.dp.toPx()
+        val arcSize = Size(this.size.width - inset * 2, this.size.height - inset * 2)
+        rotate(-90f) { drawArc(paint, 0f, sweep, false, Offset(inset, inset), arcSize, alpha = alpha, style = Stroke(w, cap = StrokeCap.Round)) }
+    }
+    Box(modifier.size(size), contentAlignment = Alignment.Center) {
+        if (sweep > 0f) {
+            Canvas(Modifier.matchParentSize().blur(14.dp, BlurredEdgeTreatment.Unbounded)) { arc(brush, alpha = if (dark) 0.55f else 0.35f) }
+        }
+        Canvas(Modifier.matchParentSize()) {
+            val w = stroke.toPx()
+            val inset = w / 2 + 8.dp.toPx()
+            drawArc(track, 0f, 360f, false, Offset(inset, inset), Size(this.size.width - inset * 2, this.size.height - inset * 2), style = Stroke(w))
+            if (sweep > 0f) arc(brush)
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = stroke * 2), content = content)
+    }
 }

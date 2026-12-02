@@ -94,7 +94,7 @@ val LocalBottomClearance = compositionLocalOf { 0.dp }
 val CtrlCardShape = RoundedCornerShape(22.dp)
 val CtrlHeroShape = RoundedCornerShape(26.dp)
 val CtrlControlShape = RoundedCornerShape(14.dp)
-val CtrlButtonShape = RoundedCornerShape(18.dp)
+val CtrlButtonShape = RoundedCornerShape(percent = 50)
 val CtrlFieldShape = RoundedCornerShape(16.dp)
 val CtrlChipShape = RoundedCornerShape(10.dp)
 val CtrlDialogShape = RoundedCornerShape(26.dp)
@@ -111,16 +111,7 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier, color: Color = Ctr
 /** "MAIL/CTRL", with the slash in the accent colour. */
 @Composable
 fun CtrlWordmark(name: String = "MAIL", modifier: Modifier = Modifier) {
-    Text(
-        buildAnnotatedString {
-            append(name)
-            withStyle(SpanStyle(color = CtrlColors.AccentText)) { append("/") }
-            append("CTRL")
-        },
-        style = CtrlType.Wordmark,
-        color = CtrlColors.Text,
-        modifier = modifier,
-    )
+    androidx.compose.material3.Text(name.lowercase().replaceFirstChar { it.uppercase() } + "Ctrl", modifier = modifier, style = androidx.compose.material3.MaterialTheme.typography.titleSmall, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
 }
 
 /** An 8dp square status light. */
@@ -244,12 +235,12 @@ fun CtrlSubTopBar(
 @Composable
 fun CtrlCard(
     modifier: Modifier = Modifier,
-    padding: PaddingValues = PaddingValues(16.dp),
+    padding: PaddingValues = PaddingValues(vertical = 16.dp),
     verticalArrangement: Arrangement.Vertical = Arrangement.spacedBy(10.dp),
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(
-        modifier.clip(CtrlCardShape).background(CtrlColors.Surface).border(1.dp, CtrlColors.Outline, CtrlCardShape).padding(padding),
+        modifier.clip(CtrlCardShape).padding(padding),
         verticalArrangement = verticalArrangement,
         content = content,
     )
@@ -266,13 +257,13 @@ fun CtrlHeroCard(
     content: @Composable ColumnScope.() -> Unit = {},
 ) {
     Column(
-        modifier.clip(CtrlHeroShape).background(CtrlColors.Accent).padding(18.dp),
+        modifier.clip(CtrlHeroShape).padding(vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(label.uppercase(), style = CtrlType.Label.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), color = CtrlColors.OnAccent, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(label, style = CtrlType.Label.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), color = CtrlColors.Text, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (trailingLabel != null) {
-                Text(trailingLabel.uppercase(), style = CtrlType.Status.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), color = CtrlColors.OnAccent, maxLines = 1)
+                Text(trailingLabel, style = CtrlType.Status.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), color = CtrlColors.Text, maxLines = 1)
             }
         }
         Text(
@@ -281,7 +272,7 @@ fun CtrlHeroCard(
                 if (unit != null) withStyle(SpanStyle(fontSize = CtrlType.Readout.fontSize * 0.44f)) { append(unit) }
             },
             style = CtrlType.Readout,
-            color = CtrlColors.OnAccent,
+            color = CtrlColors.Text,
         )
         content()
     }
@@ -338,8 +329,8 @@ fun CtrlButton(
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
     enabled: Boolean = true,
-    container: Color = CtrlColors.Accent,
-    content: Color = CtrlColors.OnAccent,
+    container: Color = PulseColors.Strong,
+    content: Color = PulseColors.OnStrong,
 ) {
     Button(
         onClick = onClick,

@@ -708,4 +708,7 @@
     <string name="smime_your_cert">Votre certificat</string>
     <string name="smime_your_certs">Vos certificats</string>
     <string name="smime_your_certs_footer">Votre certificat avec sa clé privée, fourni par votre fournisseur de certificat sous forme de fichier .p12 ou .pfx. Il est gardé chiffré sur le téléphone sans le mot de passe du fichier, donc signer et déchiffrer ne le demandent pas.</string>
+    <string name="pulse_appearance">Apparence</string>
+    <string name="pulse_wallpaper">Couleur du fond d\'écran</string>
+    <string name="pulse_wallpaper_subtitle">Utiliser la couleur de votre fond d\'écran comme couleur d\'accent au lieu de celle de l\'app</string>
 </resources>

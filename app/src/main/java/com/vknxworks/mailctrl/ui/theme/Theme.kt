@@ -69,12 +69,12 @@ val LocalCtrlColors = staticCompositionLocalOf { CtrlColors.Dark }
  */
 object CtrlColors {
     /** The accent, the same in dark and light. */
-    val AccentFill = Color(0xFF818CF8)
+    val AccentFill get() = PulseAccent.fill(Color(0xFF818CF8))
     /** Accent for text and icons on light backgrounds. */
-    val AccentInk = Color(0xFF4338CA)
+    val AccentInk get() = PulseAccent.ink(Color(0xFF4338CA))
     private val Ink = Color(0xFF000000)
 
-    val Dark = CtrlPalette(
+    val Dark get() = CtrlPalette(
         isDark = true,
         accent = AccentFill,
         onAccent = Ink,
@@ -98,7 +98,7 @@ object CtrlColors {
         pinEmpty = Color(0xFF2E2F35),
     )
 
-    val Light = CtrlPalette(
+    val Light get() = CtrlPalette(
         isDark = false,
         accent = AccentFill,
         onAccent = Ink,
@@ -268,6 +268,8 @@ val Gutter = 20.dp
 /** The Ctrl / Signal theme. Follows the device's dark/light setting; no wallpaper colours, no in-app choice. */
 @Composable
 fun MailCtrlTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
+    val pulseContext = androidx.compose.ui.platform.LocalContext.current
+    androidx.compose.runtime.remember(pulseContext.resources.configuration) { PulseAccent.load(pulseContext); 0 }
     val palette = if (dark) CtrlColors.Dark else CtrlColors.Light
     CompositionLocalProvider(LocalCtrlColors provides palette) {
         MaterialTheme(colorScheme = if (dark) DarkScheme else LightScheme, typography = CtrlTypography, shapes = CtrlShapes, content = content)

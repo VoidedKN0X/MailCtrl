@@ -728,4 +728,7 @@
     <string name="smime_your_cert">Your certificate</string>
     <string name="smime_your_certs">Your certificates</string>
     <string name="smime_your_certs_footer">Your certificate with its private key, from your certificate provider as a .p12 or .pfx file. It\'s kept encrypted on the phone without the file\'s password, so signing and decrypting don\'t ask for it.</string>
+    <string name="pulse_appearance">Appearance</string>
+    <string name="pulse_wallpaper">Colour from wallpaper</string>
+    <string name="pulse_wallpaper_subtitle">Use your wallpaper\'s colour as the accent instead of this app\'s own</string>
 </resources>

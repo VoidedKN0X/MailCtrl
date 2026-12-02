@@ -1,5 +1,6 @@
 package com.vknxworks.mailctrl.ui.settings
 
+import com.vknxworks.mailctrl.ui.theme.PulseAccent
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -422,6 +423,14 @@ fun SettingsScreen() {
                 ) { v -> update { it.copy(confirmDelete = v) } }
             }
 
+            Group(androidx.compose.ui.res.stringResource(R.string.pulse_appearance)) {
+                GroupSwitch(
+                    androidx.compose.ui.res.stringResource(R.string.pulse_wallpaper),
+                    androidx.compose.ui.res.stringResource(R.string.pulse_wallpaper_subtitle),
+                    checked = PulseAccent.enabled,
+                    onChange = { PulseAccent.set(it) },
+                )
+            }
             Group(
                 stringResource(R.string.group_privacy),
                 footer = stringResource(if (c.vault.enabled && s.notifyEnabled) R.string.privacy_footer_notify else R.string.privacy_footer),

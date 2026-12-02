@@ -98,13 +98,11 @@ fun Group(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(modifier.fillMaxWidth().padding(horizontal = if (padded) Gutter else 0.dp, vertical = 8.dp)) {
-        if (title != null) SectionLabel(title, Modifier.padding(start = 4.dp, bottom = 8.dp))
+        if (title != null) SectionLabel(title, Modifier.padding(start = 16.dp, bottom = 8.dp))
         Column(
             Modifier
                 .fillMaxWidth()
-                .clip(CtrlCardShape)
-                .background(CtrlColors.Surface)
-                .border(1.dp, CtrlColors.Outline, CtrlCardShape),
+                .clip(CtrlCardShape),
         ) {
             CompositionLocalProvider(LocalInGroup provides true) { Column(content = content) }
         }
@@ -113,7 +111,7 @@ fun Group(
                 footer,
                 style = MaterialTheme.typography.bodySmall,
                 color = CtrlColors.Muted,
-                modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 8.dp),
+                modifier = Modifier.padding(start = 16.dp, end = 4.dp, top = 8.dp),
             )
         }
     }
