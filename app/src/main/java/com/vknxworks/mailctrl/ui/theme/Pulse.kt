@@ -1,5 +1,29 @@
 package com.vknxworks.mailctrl.ui.theme
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material3.Text
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.BlendMode
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.compose.animation.core.animateFloatAsState
@@ -84,14 +108,52 @@ object PulseAccent {
     fun ink(base: Color): Color = if (enabled) light ?: base else base
 }
 
-/** The soft accent glow behind the top of a screen. */
+/** The soft accent glow behind the top of a screen, brightest behind the status bar. */
 fun Modifier.pulseGlow(dark: Boolean): Modifier = drawBehind {
     val r = size.width * 0.95f
-    val c = Offset(size.width * 0.25f, 40.dp.toPx())
+    // Centred on the top edge, so the glow carries on behind the status bar.
+    val c = Offset(size.width * 0.25f, 0f)
     drawCircle(
         Brush.radialGradient(0f to PulseColors.Glow.copy(alpha = if (dark) 0.20f else 0.16f), 1f to Color.Transparent, center = c, radius = r),
         radius = r,
         center = c,
+    )
+}
+
+/**
+ * What shows behind the status bar: the screen's background with the same accent glow as [pulseGlow],
+ * slightly see-through and fading out just below the clock, so the top of the screen follows the theme
+ * instead of a flat black (or white) strip, and lists scroll softly under it. Put it last in the root Box.
+ */
+@Composable
+fun BoxScope.PulseStatusBar(dark: Boolean) {
+    val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    if (top <= 0.dp) return
+    val fade = 18.dp
+    val bg = MaterialTheme.colorScheme.background
+    val glow = PulseColors.Glow
+    Box(
+        Modifier
+            .align(Alignment.TopCenter)
+            .fillMaxWidth()
+            .height(top + fade)
+            .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+            .drawBehind {
+                drawRect(bg.copy(alpha = 0.86f))
+                val r = size.width * 0.95f
+                val c = Offset(size.width * 0.25f, 0f)
+                drawCircle(
+                    Brush.radialGradient(0f to glow.copy(alpha = if (dark) 0.20f else 0.16f), 1f to Color.Transparent, center = c, radius = r),
+                    radius = r,
+                    center = c,
+                )
+                // Solid under the status bar, then a soft fade into the screen.
+                val solid = top.toPx() / size.height
+                drawRect(
+                    Brush.verticalGradient(0f to Color.Black, solid to Color.Black, 1f to Color.Transparent),
+                    blendMode = BlendMode.DstIn,
+                )
+            },
     )
 }
 
@@ -129,5 +191,78 @@ fun CtrlHeroRing(
             if (sweep > 0f) arc(brush)
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = stroke * 2), content = content)
+    }
+}
+
+/**
+ * The Pulse hero, as on AdCtrl's overview and in the Pulse renders: one glowing ring with a big [value]
+ * (and an optional smaller [unit]) and a [label] inside, then a [line] and a quieter [sub] under it.
+ * [fraction] (0..1) is how much of the ring is lit; use 1 when the number isn't a share of something.
+ * The number shrinks to fit inside the ring when it is long.
+ */
+@Composable
+fun PulseRingHero(
+    value: String,
+    label: String,
+    fraction: Float,
+    modifier: Modifier = Modifier,
+    unit: String? = null,
+    line: String? = null,
+    sub: String? = null,
+    onClick: (() -> Unit)? = null,
+    onClickLabel: String? = null,
+    below: (@Composable ColumnScope.() -> Unit)? = null,
+) {
+    val text = MaterialTheme.colorScheme.onBackground
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(
+        modifier
+            .fillMaxWidth()
+            .then(if (onClick != null) Modifier.clip(RoundedCornerShape(28.dp)).clickable(onClickLabel = onClickLabel, onClick = onClick) else Modifier)
+            .padding(horizontal = 20.dp, vertical = 10.dp)
+            .semantics(mergeDescendants = true) {},
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        CtrlHeroRing(fraction.coerceIn(0f, 1f)) {
+            Row(verticalAlignment = Alignment.Bottom) {
+                BasicText(
+                    value,
+                    style = TextStyle(
+                        fontSize = 56.sp, lineHeight = 60.sp, fontWeight = FontWeight.SemiBold,
+                        letterSpacing = (-0.045).em, fontFeatureSettings = "tnum", textAlign = TextAlign.Center,
+                    ),
+                    color = { text },
+                    maxLines = 1,
+                    autoSize = TextAutoSize.StepBased(minFontSize = 26.sp, maxFontSize = 56.sp, stepSize = 2.sp),
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (unit != null) {
+                    Text(
+                        unit,
+                        style = TextStyle(fontSize = 26.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.em),
+                        color = muted,
+                        maxLines = 1,
+                        modifier = Modifier.padding(start = 2.dp, bottom = 8.dp),
+                    )
+                }
+            }
+            Text(label, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp), color = muted, textAlign = TextAlign.Center, maxLines = 2)
+        }
+        if (line != null) {
+            Spacer(Modifier.height(14.dp))
+            Text(
+                line,
+                style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp, fontWeight = FontWeight.Normal),
+                color = text,
+                textAlign = TextAlign.Center,
+            )
+        }
+        if (sub != null) {
+            Text(sub, style = MaterialTheme.typography.bodyMedium, color = muted, textAlign = TextAlign.Center)
+        }
+        if (below != null) {
+            Spacer(Modifier.height(12.dp))
+            below()
+        }
     }
 }

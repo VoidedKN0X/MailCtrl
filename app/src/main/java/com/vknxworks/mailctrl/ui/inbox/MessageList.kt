@@ -141,6 +141,8 @@ fun MessageList(
     onOpenThread: ((MessageHeader) -> Unit)? = null,
     /** Leave out snoozed messages until their time (every list does; "Scheduled and snoozed" shows them). */
     hideSnoozed: Boolean = true,
+    /** Shown above the messages and scrolls with them (the inbox's ring). */
+    header: (@Composable () -> Unit)? = null,
     empty: @Composable () -> Unit,
 ) {
     val c = LocalContext.current.container
@@ -258,6 +260,7 @@ fun MessageList(
                         state = state,
                         contentPadding = PaddingValues(top = 4.dp, bottom = 96.dp + LocalBottomClearance.current),
                     ) {
+                        if (header != null) item(key = "header", contentType = "header") { header() }
                         itemsIndexed(rows, key = { _, t -> t[0].key }, contentType = { _, _ -> "message" }) { index, thread ->
                             val newest = thread[0]
                             // A conversation shows as its newest message: unread while any of it is, flagged or with

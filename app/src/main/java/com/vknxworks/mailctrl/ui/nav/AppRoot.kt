@@ -1,5 +1,6 @@
 package com.vknxworks.mailctrl.ui.nav
 
+import com.vknxworks.mailctrl.ui.theme.PulseStatusBar
 import com.vknxworks.mailctrl.ui.theme.pulseGlow
 import com.vknxworks.mailctrl.ui.theme.LocalCtrlColors
 import androidx.compose.animation.AnimatedVisibility
@@ -175,6 +176,7 @@ private fun MainScaffold() {
                     .imePadding()
                     .padding(start = 16.dp, end = 16.dp, bottom = if (!wide && selectedIndex >= 0) 104.dp else 16.dp),
             )
+            PulseStatusBar(LocalCtrlColors.current.isDark)
         }
     }
 }

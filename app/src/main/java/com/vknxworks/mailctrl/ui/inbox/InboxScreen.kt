@@ -1,5 +1,6 @@
 package com.vknxworks.mailctrl.ui.inbox
 
+import com.vknxworks.mailctrl.ui.theme.PulseRingHero
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -284,6 +285,19 @@ fun InboxScreen() {
                 onOpen = { nav.message(it.accountId, it.folder, it.uid) },
                 state = listState,
                 onOpenThread = { nav.navigate(ConversationRoute(it.accountId, it.folder, it.uid)) },
+                header = if (selection.isEmpty()) {
+                    {
+                        // Pulse: unread mail as one glowing ring, lit for its share of the messages shown.
+                        val shown = headers?.size ?: 0
+                        PulseRingHero(
+                            value = unread.toString(),
+                            label = stringResource(R.string.hero_unread),
+                            fraction = if (shown > 0) (unread.toFloat() / shown).coerceAtMost(1f) else 0f,
+                            line = accounts.firstOrNull { it.id == selectedId }?.title ?: stringResource(R.string.all_inboxes),
+                            modifier = Modifier.padding(bottom = 8.dp),
+                        )
+                    }
+                } else null,
             ) {
                 MessageView(
                     Icons.Outlined.Inbox,
