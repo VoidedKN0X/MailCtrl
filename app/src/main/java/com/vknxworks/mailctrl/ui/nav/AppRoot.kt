@@ -1,4 +1,5 @@
 package com.vknxworks.mailctrl.ui.nav
+import com.vknxworks.mailctrl.ui.theme.islandSource
 
 import com.vknxworks.mailctrl.ui.theme.pulseBackground
 import com.vknxworks.mailctrl.ui.theme.PulseStatusBar
@@ -225,7 +226,7 @@ private fun PhoneLayout(
 
 @Composable
 private fun AppNavHost(navController: NavHostController) {
-    NavHost(navController, startDestination = InboxRoute) {
+    NavHost(navController, startDestination = InboxRoute, modifier = Modifier.islandSource()) {
         composable<InboxRoute> { InboxScreen() }
         composable<FoldersRoute> { FoldersScreen() }
         composable<SearchRoute> { SearchScreen() }

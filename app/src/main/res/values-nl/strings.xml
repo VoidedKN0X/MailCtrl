@@ -714,5 +714,7 @@
     <string name="pulse_appearance">Weergave</string>
     <string name="pulse_wallpaper">Kleur uit je achtergrond</string>
     <string name="pulse_wallpaper_subtitle">Gebruik de kleur van je achtergrond als accentkleur in plaats van die van de app</string>
+    <string name="island_reduce_transparency">Minder transparantie</string>
+    <string name="island_reduce_transparency_subtitle">Effen panelen in plaats van glas, niets wazig</string>
     <string name="hero_unread">Ongelezen</string>
 </resources>

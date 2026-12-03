@@ -731,5 +731,7 @@
     <string name="pulse_appearance">Appearance</string>
     <string name="pulse_wallpaper">Colour from wallpaper</string>
     <string name="pulse_wallpaper_subtitle">Use your wallpaper\'s colour as the accent instead of this app\'s own</string>
+    <string name="island_reduce_transparency">Reduce transparency</string>
+    <string name="island_reduce_transparency_subtitle">Solid panels instead of glass, nothing blurred</string>
     <string name="hero_unread">Unread</string>
 </resources>

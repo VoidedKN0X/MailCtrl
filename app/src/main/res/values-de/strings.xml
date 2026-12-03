@@ -711,5 +711,7 @@
     <string name="pulse_appearance">Darstellung</string>
     <string name="pulse_wallpaper">Farbe vom Hintergrundbild</string>
     <string name="pulse_wallpaper_subtitle">Nutze die Farbe deines Hintergrundbilds als Akzentfarbe statt der eigenen Farbe der App</string>
+    <string name="island_reduce_transparency">Transparenz reduzieren</string>
+    <string name="island_reduce_transparency_subtitle">Feste Flächen statt Glas, nichts verschwommen</string>
     <string name="hero_unread">Ungelesen</string>
 </resources>

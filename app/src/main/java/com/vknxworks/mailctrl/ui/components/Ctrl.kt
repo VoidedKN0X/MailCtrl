@@ -1,4 +1,9 @@
 package com.vknxworks.mailctrl.ui.components
+import com.vknxworks.mailctrl.ui.theme.islandToggle
+import com.vknxworks.mailctrl.ui.theme.islandTrack
+import com.vknxworks.mailctrl.ui.theme.islandBar
+import com.vknxworks.mailctrl.ui.theme.islandInset
+import com.vknxworks.mailctrl.ui.theme.glass
 
 import androidx.compose.ui.draw.shadow
 import com.vknxworks.mailctrl.ui.theme.PulseColors
@@ -241,7 +246,7 @@ fun CtrlCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(
-        modifier.clip(CtrlCardShape).padding(padding),
+        modifier.glass().padding(padding).islandInset(padding),
         verticalArrangement = verticalArrangement,
         content = content,
     )
@@ -299,19 +304,19 @@ fun CtrlSwitch(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
-    val knobX by animateDpAsState(if (checked) 20.dp else 0.dp, label = "knob")
+    val knobX by animateDpAsState(if (checked) 20.dp else 0.dp, animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.6f, stiffness = androidx.compose.animation.core.Spring.StiffnessMedium), label = "knob")
     val track by animateColorAsState(if (checked) CtrlColors.Accent else CtrlColors.SwitchOff, label = "track")
-    val knob by animateColorAsState(if (checked) CtrlColors.OnAccent else CtrlColors.Inactive, label = "knob-colour")
+    val knob by animateColorAsState(if (checked) Color.White else CtrlColors.Inactive, label = "knob-colour")
     val shape = RoundedCornerShape(percent = 50)
     Box(
         modifier
             .size(width = 52.dp, height = 32.dp)
             .alpha(if (enabled) 1f else 0.38f)
             .clip(shape)
-            .background(track)
+            .islandTrack(checked, track)
             .then(
                 if (onCheckedChange != null) {
-                    Modifier.toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange)
+                    Modifier.toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = islandToggle(onCheckedChange))
                 } else {
                     Modifier
                 },
@@ -509,7 +514,7 @@ fun CtrlBottomBar(
                 .shadow(24.dp, RoundedCornerShape(percent = 50), ambientColor = Color.Black.copy(alpha = 0.4f), spotColor = Color.Black.copy(alpha = 0.4f))
                 .height(60.dp)
                 .clip(RoundedCornerShape(percent = 50))
-                .background(PulseColors.Bar)
+                .islandBar()
                 .padding(horizontal = 6.dp)
                 .selectableGroup(),
             verticalAlignment = Alignment.CenterVertically,
@@ -524,7 +529,7 @@ fun CtrlBottomBar(
                         .height(48.dp)
                         .widthIn(min = 48.dp)
                         .clip(RoundedCornerShape(percent = 50))
-                        .background(if (selected) PulseColors.Strong else Color.Transparent)
+                        .background(if (selected) PulseColors.TabFill else Color.Transparent)
                         .selectable(
                             selected = selected,
                             role = Role.Tab,
@@ -540,12 +545,12 @@ fun CtrlBottomBar(
                     Icon(
                         if (selected) item.selectedIcon else item.icon,
                         contentDescription = if (selected) null else label,
-                        tint = if (selected) PulseColors.OnStrong else CtrlColors.Muted,
+                        tint = if (selected) PulseColors.TabInk else CtrlColors.Muted,
                         modifier = Modifier.size(20.dp),
                     )
                     if (selected) {
                         Spacer(Modifier.width(8.dp))
-                        Text(label, style = MaterialTheme.typography.labelLarge, color = PulseColors.OnStrong, maxLines = 1)
+                        Text(label, style = MaterialTheme.typography.labelLarge, color = PulseColors.TabInk, maxLines = 1)
                     }
                 }
             }

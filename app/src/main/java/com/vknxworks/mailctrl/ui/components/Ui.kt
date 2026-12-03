@@ -1,4 +1,5 @@
 package com.vknxworks.mailctrl.ui.components
+import com.vknxworks.mailctrl.ui.theme.glass
 
 import com.vknxworks.mailctrl.ui.theme.PulseColors
 import androidx.compose.foundation.background
@@ -103,7 +104,7 @@ fun Group(
         Column(
             Modifier
                 .fillMaxWidth()
-                .clip(CtrlCardShape),
+                .glass(),
         ) {
             CompositionLocalProvider(LocalInGroup provides true) { Column(content = content) }
         }

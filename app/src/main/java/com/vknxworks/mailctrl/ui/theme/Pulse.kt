@@ -78,30 +78,41 @@ object PulseColors {
     val Tile: Color @Composable @ReadOnlyComposable get() = if (LocalCtrlColors.current.isDark) Color(0xFF1A1B1F) else Color(0xFFE9EBEF)
     /** The app's accent (or the wallpaper's, when that option is on), used for the glow and the ring. */
     val Glow: Color get() = PulseAccent.fill(Color(0xFF818CF8))
+    /** Ctrl Island's second hue (the wallpaper's tertiary colour when that option is on). */
+    val Glow2: Color get() = PulseAccent.second(Color(0xFFC084FC))
+    /** The selected tab of the floating bar: a soft tint of the accent. */
+    val TabFill: Color @Composable @ReadOnlyComposable get() = Glow.copy(alpha = if (LocalCtrlColors.current.isDark) 0.24f else 0.18f)
+    /** The selected tab's icon and name: the accent, lighter in dark mode and deeper in light mode. */
+    val TabInk: Color @Composable @ReadOnlyComposable get() = if (LocalCtrlColors.current.isDark) lerp(Glow, Color.White, 0.45f) else lerp(Glow, Color.Black, 0.3f)
 }
 
 /**
- * "Colour from wallpaper" (Settings, off by default): when on, the accent, glow and ring take the
+ * "Colour from wallpaper" (Settings, on by default since Ctrl Island): when on, the accent, glow and ring take the
  * wallpaper's colour (Material You) instead of the app's own; black, white and the cards stay Pulse.
  * Kept in its own small preferences file; [load] runs from the theme before any colour is read.
  */
 object PulseAccent {
     private const val FILE = "pulse"
     private const val KEY = "wallpaper_accent"
+    private const val KEY_SOLID = "reduce_transparency"
     private var prefs: SharedPreferences? = null
-    var enabled by mutableStateOf(false)
+    var enabled by mutableStateOf(true)
+        private set
+    var reduceTransparency by mutableStateOf(false)
         private set
     private var dark by mutableStateOf<Color?>(null)
+    private var dark2 by mutableStateOf<Color?>(null)
     private var light by mutableStateOf<Color?>(null)
 
     fun load(context: Context) {
-        val p = prefs ?: context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE).also {
-            prefs = it
-            enabled = it.getBoolean(KEY, false)
+        val p = prefs ?: context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE).also { prefs = it }
+        enabled = p.getBoolean(KEY, true)
+        reduceTransparency = p.getBoolean(KEY_SOLID, false)
+        runCatching { dynamicDarkColorScheme(context) }.getOrNull()?.let {
+            dark = it.primary
+            dark2 = it.tertiary
         }
-        dark = runCatching { dynamicDarkColorScheme(context).primary }.getOrNull()
         light = runCatching { dynamicLightColorScheme(context).primary }.getOrNull()
-        if (p.getBoolean(KEY, false) != enabled) enabled = p.getBoolean(KEY, false)
     }
 
     fun set(on: Boolean) {
@@ -109,22 +120,25 @@ object PulseAccent {
         prefs?.edit()?.putBoolean(KEY, on)?.apply()
     }
 
+    fun changeReduceTransparency(on: Boolean) {
+        reduceTransparency = on
+        prefs?.edit()?.putBoolean(KEY_SOLID, on)?.apply()
+    }
+
     /** The accent as a fill (and as text in dark mode). */
     fun fill(base: Color): Color = if (enabled) dark ?: base else base
+    /** Ctrl Island's second hue: the other glow and the far end of gradients. */
+    fun second(base: Color): Color = if (enabled) dark2 ?: base else base
     /** The accent as text or icons on light backgrounds. */
     fun ink(base: Color): Color = if (enabled) light ?: base else base
 }
 
 /** The soft accent glow behind the top of a screen, brightest behind the status bar. */
-fun Modifier.pulseGlow(dark: Boolean): Modifier = drawBehind {
-    val r = size.width * 0.95f
-    // Centred on the top edge, so the glow carries on behind the status bar.
-    val c = Offset(size.width * 0.25f, 0f)
-    drawCircle(
-        Brush.radialGradient(0f to PulseColors.Glow.copy(alpha = if (dark) 0.20f else 0.16f), 1f to Color.Transparent, center = c, radius = r),
-        radius = r,
-        center = c,
-    )
+fun Modifier.pulseGlow(dark: Boolean): Modifier = composed {
+    val bg = MaterialTheme.colorScheme.background
+    val a = PulseColors.Glow
+    val b = PulseColors.Glow2
+    drawBehind { islandBackdrop(bg, a, b, dark, Offset.Zero, Size.Zero) }
 }
 
 /**
@@ -139,21 +153,20 @@ fun BoxScope.PulseStatusBar(dark: Boolean) {
     val fade = 18.dp
     val bg = MaterialTheme.colorScheme.background
     val glow = PulseColors.Glow
+    val glow2 = PulseColors.Glow2
+    var window by remember { mutableStateOf(Size.Zero) }
     Box(
         Modifier
             .align(Alignment.TopCenter)
             .fillMaxWidth()
             .height(top + fade)
+            .onGloballyPositioned {
+                val s = it.findRootCoordinates().size
+                window = Size(s.width.toFloat(), s.height.toFloat())
+            }
             .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
             .drawBehind {
-                drawRect(bg.copy(alpha = 0.92f))
-                val r = size.width * 0.95f
-                val c = Offset(size.width * 0.25f, 0f)
-                drawCircle(
-                    Brush.radialGradient(0f to glow.copy(alpha = if (dark) 0.20f else 0.16f), 1f to Color.Transparent, center = c, radius = r),
-                    radius = r,
-                    center = c,
-                )
+                islandBackdrop(bg.copy(alpha = 0.92f), glow, glow2, dark, Offset.Zero, window)
                 // Solid under the status bar, then a soft fade into the screen.
                 val solid = top.toPx() / size.height
                 drawRect(
@@ -280,30 +293,4 @@ fun PulseRingHero(
  * glow is the same everywhere and lines up with the root's, with no seams, while still hiding whatever
  * scrolls underneath.
  */
-fun Modifier.pulseBackground(): Modifier = composed {
-    val bg = MaterialTheme.colorScheme.background
-    val glow = PulseColors.Glow
-    val dark = bg.luminance() < 0.5f
-    var origin by remember { mutableStateOf(Offset.Zero) }
-    var windowWidth by remember { mutableStateOf(0f) }
-    this
-        .onGloballyPositioned {
-            origin = it.positionInWindow()
-            windowWidth = it.findRootCoordinates().size.width.toFloat()
-        }
-        .drawBehind {
-            drawRect(bg)
-            val w = if (windowWidth > 0f) windowWidth else size.width
-            val r = w * 0.95f
-            val c = Offset(w * 0.25f - origin.x, -origin.y)
-            // Only inside this element: drawn past its edges, each row would add its glow on top of
-            // its neighbours' and the stack would show as bright blocks.
-            clipRect {
-                drawCircle(
-                    Brush.radialGradient(0f to glow.copy(alpha = if (dark) 0.20f else 0.16f), 1f to Color.Transparent, center = c, radius = r),
-                    radius = r,
-                    center = c,
-                )
-            }
-        }
-}
+fun Modifier.pulseBackground(): Modifier = islandBackground()
