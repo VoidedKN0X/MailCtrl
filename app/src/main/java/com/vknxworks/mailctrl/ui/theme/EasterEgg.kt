@@ -257,7 +257,7 @@ fun Modifier.secretHold(ms: Long = 800, onSecret: () -> Unit): Modifier = compos
     pointerInput(Unit) {
         awaitEachGesture {
             awaitFirstDown(requireUnconsumed = false)
-            val up = kotlinx.coroutines.withTimeoutOrNull(ms) { waitForUpOrCancellation() }
+            val up = withTimeoutOrNull(ms) { waitForUpOrCancellation() }
             if (up == null) onSecret()
         }
     }

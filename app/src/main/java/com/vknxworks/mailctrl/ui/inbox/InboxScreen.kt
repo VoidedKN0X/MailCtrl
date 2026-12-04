@@ -1,4 +1,5 @@
 package com.vknxworks.mailctrl.ui.inbox
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.graphicsLayer
 
