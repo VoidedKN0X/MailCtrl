@@ -1,4 +1,5 @@
 package com.vknxworks.mailctrl.ui.theme
+import androidx.compose.material3.ColorScheme
 
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.composed
@@ -70,20 +71,23 @@ import androidx.compose.ui.unit.dp
  * the selected tab (white in dark mode, near-black in light), and the soft accent glow behind each screen.
  */
 object PulseColors {
-    val Strong: Color @Composable @ReadOnlyComposable get() = if (LocalCtrlColors.current.isDark) Color(0xFFF4F5F7) else Color(0xFF111216)
-    val OnStrong: Color @Composable @ReadOnlyComposable get() = if (LocalCtrlColors.current.isDark) Color(0xFF000000) else Color(0xFFFFFFFF)
+    val Strong: Color @Composable @ReadOnlyComposable get() = PulseAccent.tonal(Color(0xFF818CF8), LocalCtrlColors.current.isDark).primary
+    val OnStrong: Color @Composable @ReadOnlyComposable get() = PulseAccent.tonal(Color(0xFF818CF8), LocalCtrlColors.current.isDark).onPrimary
     /** The floating tab bar's translucent fill. */
     val Bar: Color @Composable @ReadOnlyComposable get() = if (LocalCtrlColors.current.isDark) Color(0xE61C1D22) else Color(0xEBFFFFFF)
     /** The small rounded tile behind row icons. */
-    val Tile: Color @Composable @ReadOnlyComposable get() = if (LocalCtrlColors.current.isDark) Color(0xFF1A1B1F) else Color(0xFFE9EBEF)
+    val Tile: Color @Composable @ReadOnlyComposable get() = PulseAccent.tonal(Color(0xFF818CF8), LocalCtrlColors.current.isDark).raised
     /** The app's accent (or the wallpaper's, when that option is on), used for the glow and the ring. */
     val Glow: Color get() = PulseAccent.fill(Color(0xFF818CF8))
     /** Ctrl Island's second hue (the wallpaper's tertiary colour when that option is on). */
     val Glow2: Color get() = PulseAccent.second(Color(0xFFC084FC))
     /** The selected tab of the floating bar: a soft tint of the accent. */
-    val TabFill: Color @Composable @ReadOnlyComposable get() = Glow.copy(alpha = if (LocalCtrlColors.current.isDark) 0.24f else 0.18f)
+    val TabFill: Color @Composable @ReadOnlyComposable get() = PulseAccent.tonal(Color(0xFF818CF8), LocalCtrlColors.current.isDark).primaryContainer
     /** The selected tab's icon and name: the accent, lighter in dark mode and deeper in light mode. */
-    val TabInk: Color @Composable @ReadOnlyComposable get() = if (LocalCtrlColors.current.isDark) lerp(Glow, Color.White, 0.45f) else lerp(Glow, Color.Black, 0.3f)
+    val TabInk: Color @Composable @ReadOnlyComposable get() = PulseAccent.tonal(Color(0xFF818CF8), LocalCtrlColors.current.isDark).onPrimaryContainer
+    /** Ctrl Tonal: the card tone and the floating bar's tone. */
+    val Card: Color @Composable @ReadOnlyComposable get() = PulseAccent.tonal(Color(0xFF818CF8), LocalCtrlColors.current.isDark).surface
+    val BarTone: Color @Composable @ReadOnlyComposable get() = PulseAccent.tonal(Color(0xFF818CF8), LocalCtrlColors.current.isDark).highest
 }
 
 /**
@@ -102,6 +106,8 @@ object PulseAccent {
         private set
     private var dark by mutableStateOf<Color?>(null)
     private var dark2 by mutableStateOf<Color?>(null)
+    private var darkScheme by mutableStateOf<ColorScheme?>(null)
+    private var lightScheme by mutableStateOf<ColorScheme?>(null)
     private var light by mutableStateOf<Color?>(null)
 
     fun load(context: Context) {
@@ -109,10 +115,14 @@ object PulseAccent {
         enabled = p.getBoolean(KEY, true)
         reduceTransparency = p.getBoolean(KEY_SOLID, false)
         runCatching { dynamicDarkColorScheme(context) }.getOrNull()?.let {
+            darkScheme = it
             dark = it.primary
             dark2 = it.tertiary
         }
-        light = runCatching { dynamicLightColorScheme(context).primary }.getOrNull()
+        runCatching { dynamicLightColorScheme(context) }.getOrNull()?.let {
+            lightScheme = it
+            light = it.primary
+        }
     }
 
     fun set(on: Boolean) {
@@ -131,15 +141,17 @@ object PulseAccent {
     fun second(base: Color): Color = if (enabled) dark2 ?: base else base
     /** The accent as text or icons on light backgrounds. */
     fun ink(base: Color): Color = if (enabled) light ?: base else base
+
+    /** Ctrl Tonal's tones: the wallpaper's when that's on and available, otherwise worked out from [seed]. */
+    fun tonal(seed: Color, isDark: Boolean): Tonal {
+        val scheme = if (enabled) (if (isDark) darkScheme else lightScheme) else null
+        return if (scheme != null) Tonal.from(scheme, isDark) else Tonal.fromSeed(seed, isDark)
+    }
 }
 
 /** The soft accent glow behind the top of a screen, brightest behind the status bar. */
-fun Modifier.pulseGlow(dark: Boolean): Modifier = composed {
-    val bg = MaterialTheme.colorScheme.background
-    val a = PulseColors.Glow
-    val b = PulseColors.Glow2
-    drawBehind { islandBackdrop(bg, a, b, dark, Offset.Zero, Size.Zero) }
-}
+@Suppress("UNUSED_PARAMETER")
+fun Modifier.pulseGlow(dark: Boolean): Modifier = this
 
 /**
  * What shows behind the status bar: the screen's background with the same accent glow as [pulseGlow],
@@ -150,29 +162,17 @@ fun Modifier.pulseGlow(dark: Boolean): Modifier = composed {
 fun BoxScope.PulseStatusBar(dark: Boolean) {
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     if (top <= 0.dp) return
-    val fade = 18.dp
+    val fade = 14.dp
     val bg = MaterialTheme.colorScheme.background
-    val glow = PulseColors.Glow
-    val glow2 = PulseColors.Glow2
-    var window by remember { mutableStateOf(Size.Zero) }
     Box(
         Modifier
             .align(Alignment.TopCenter)
             .fillMaxWidth()
             .height(top + fade)
-            .onGloballyPositioned {
-                val s = it.findRootCoordinates().size
-                window = Size(s.width.toFloat(), s.height.toFloat())
-            }
-            .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
             .drawBehind {
-                islandBackdrop(bg.copy(alpha = 0.92f), glow, glow2, dark, Offset.Zero, window)
-                // Solid under the status bar, then a soft fade into the screen.
+                // Ctrl Tonal: the background tone, slightly see-through, fading out just below the clock.
                 val solid = top.toPx() / size.height
-                drawRect(
-                    Brush.verticalGradient(0f to Color.Black, solid to Color.Black, 1f to Color.Transparent),
-                    blendMode = BlendMode.DstIn,
-                )
+                drawRect(Brush.verticalGradient(0f to bg.copy(alpha = 0.94f), solid to bg.copy(alpha = 0.94f), 1f to bg.copy(alpha = 0f)))
             },
     )
 }

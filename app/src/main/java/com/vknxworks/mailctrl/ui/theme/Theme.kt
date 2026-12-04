@@ -74,7 +74,15 @@ object CtrlColors {
     val AccentInk get() = PulseAccent.ink(Color(0xFF4338CA))
     private val Ink = Color(0xFF000000)
 
-    val Dark get() = CtrlPalette(
+    /** The app's own colour: the seed of every tone when wallpaper colours are off or unavailable. */
+    private val TonalSeed = Color(0xFF818CF8)
+
+    /** Ctrl Tonal: the palettes below with their tones from the wallpaper (or [TonalSeed]). */
+    val Dark: CtrlPalette get() = BaseDark.withTonal(PulseAccent.tonal(TonalSeed, true))
+
+    val Light: CtrlPalette get() = BaseLight.withTonal(PulseAccent.tonal(TonalSeed, false))
+
+    private val BaseDark get() = CtrlPalette(
         isDark = true,
         accent = AccentFill,
         onAccent = Ink,
@@ -98,7 +106,7 @@ object CtrlColors {
         pinEmpty = Color(0xFF2E2F35),
     )
 
-    val Light get() = CtrlPalette(
+    private val BaseLight get() = CtrlPalette(
         isDark = false,
         accent = AccentFill,
         onAccent = Ink,
@@ -268,3 +276,18 @@ fun MailCtrlTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable ()
         MaterialTheme(colorScheme = if (dark) DarkScheme else LightScheme, typography = CtrlTypography, shapes = CtrlShapes, content = content)
     }
 }
+
+/** Ctrl Tonal: a palette with its backgrounds, text, accent text and controls taken from [t]. */
+private fun CtrlPalette.withTonal(t: Tonal) = copy(
+    accentText = t.primary,
+    background = t.background,
+    surface = t.surface,
+    raised = t.raised,
+    outline = t.raised,
+    controlOutline = t.highest,
+    divider = t.raised,
+    text = t.text,
+    muted = t.muted,
+    track = t.raised,
+    pinEmpty = t.highest,
+)
