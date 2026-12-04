@@ -714,4 +714,7 @@
     <string name="island_reduce_transparency">Transparenz reduzieren</string>
     <string name="island_reduce_transparency_subtitle">Feste Flächen statt Glas, nichts verschwommen</string>
     <string name="hero_unread">Ungelesen</string>
+    <!-- Easter eggs -->
+    <string name="egg_inbox_zero">Inbox Zero 🎉</string>
+    <string name="egg_inbox_zero_body">Nichts mehr zu lesen. Geh raus, die Sonne vermisst dich.</string>
 </resources>

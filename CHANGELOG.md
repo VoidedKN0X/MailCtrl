@@ -4,6 +4,16 @@ What changed in each MailCtrl release. Every release on the [Releases page](http
 
 To publish a new version: bump `versionCode` and `versionName` in `app/build.gradle.kts`, add a section here, and push to `main`. Pushes without a version bump only build; they don't make a release.
 
+## v0.14.0 (2026-12-04)
+
+Built and checked by CI only: nothing in this release had been run on a phone when it was published.
+
+### New
+- **A hidden easter egg.** An empty inbox is now "Inbox zero" with a small bobbing island instead of a plain icon.
+
+### Changed
+- **System fonts only.** The app no longer bundles its own fonts: numbers, IDs and other fixed-width text now use your phone's built-in monospace font, and everything else uses the system font as before. The app is a little smaller too.
+
 ## v0.13.0 (2026-12-04)
 
 Built and checked by CI only: nothing in this release had been run on a phone when it was published.

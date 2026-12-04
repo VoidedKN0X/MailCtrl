@@ -714,4 +714,7 @@
     <string name="island_reduce_transparency">Réduire la transparence</string>
     <string name="island_reduce_transparency_subtitle">Des panneaux pleins au lieu du verre, sans flou</string>
     <string name="hero_unread">Non lus</string>
+    <!-- Easter eggs -->
+    <string name="egg_inbox_zero">Boîte vide 🎉</string>
+    <string name="egg_inbox_zero_body">Plus rien à lire. Sortez, le soleil vous attend.</string>
 </resources>

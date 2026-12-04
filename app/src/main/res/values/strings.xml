@@ -734,4 +734,7 @@
     <string name="island_reduce_transparency">Reduce transparency</string>
     <string name="island_reduce_transparency_subtitle">Solid panels instead of glass, nothing blurred</string>
     <string name="hero_unread">Unread</string>
+    <!-- Easter eggs -->
+    <string name="egg_inbox_zero">Inbox zero 🎉</string>
+    <string name="egg_inbox_zero_body">Nothing left to read. Go outside, the sun misses you.</string>
 </resources>

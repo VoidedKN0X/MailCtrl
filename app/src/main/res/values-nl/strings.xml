@@ -717,4 +717,7 @@
     <string name="island_reduce_transparency">Minder transparantie</string>
     <string name="island_reduce_transparency_subtitle">Effen panelen in plaats van glas, niets wazig</string>
     <string name="hero_unread">Ongelezen</string>
+    <!-- Easter eggs -->
+    <string name="egg_inbox_zero">Inbox zero 🎉</string>
+    <string name="egg_inbox_zero_body">Niets meer te lezen. Ga naar buiten, de zon mist je.</string>
 </resources>

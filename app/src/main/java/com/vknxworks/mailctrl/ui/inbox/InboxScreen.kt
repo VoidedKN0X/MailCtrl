@@ -1,4 +1,6 @@
 package com.vknxworks.mailctrl.ui.inbox
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.graphicsLayer
 
 import com.vknxworks.mailctrl.ui.theme.PulseRingHero
 import androidx.compose.foundation.background
@@ -299,12 +301,7 @@ fun InboxScreen() {
                     }
                 } else null,
             ) {
-                MessageView(
-                    Icons.Outlined.Inbox,
-                    stringResource(R.string.inbox_empty),
-                    stringResource(R.string.inbox_empty_body),
-                    modifier = Modifier.padding(bottom = LocalBottomClearance.current),
-                )
+                InboxZero(Modifier.padding(bottom = LocalBottomClearance.current))
             }
         }
         if (selection.isEmpty()) {
@@ -492,6 +489,43 @@ fun FolderScreen(accountId: String, folder: String) {
         ) {
             emptying = false
             c.runTask { c.actions.emptyFolder(accountId, folder) }
+        }
+    }
+}
+
+
+/** Easter egg: an empty inbox is inbox zero, so it gets a small island scene instead of a plain icon. */
+@androidx.compose.runtime.Composable
+private fun InboxZero(modifier: Modifier = Modifier) {
+    val bob by androidx.compose.animation.core.rememberInfiniteTransition(label = "zero").animateFloat(
+        initialValue = -6f, targetValue = 6f,
+        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+            androidx.compose.animation.core.tween(1800, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+            androidx.compose.animation.core.RepeatMode.Reverse,
+        ),
+        label = "bob",
+    )
+    androidx.compose.foundation.layout.Box(modifier.fillMaxSize().padding(32.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
+        androidx.compose.foundation.layout.Column(
+            horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp),
+        ) {
+            androidx.compose.material3.Text(
+                "🏝️",
+                fontSize = 64.sp,
+                modifier = Modifier.graphicsLayer { translationY = bob.dp.toPx(); rotationZ = bob / 3f },
+            )
+            androidx.compose.material3.Text(
+                stringResource(R.string.egg_inbox_zero),
+                style = androidx.compose.material3.MaterialTheme.typography.titleLarge,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
+            androidx.compose.material3.Text(
+                stringResource(R.string.egg_inbox_zero_body),
+                style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+                color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
         }
     }
 }
