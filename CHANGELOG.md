@@ -8,6 +8,7 @@ To publish a new version: bump `versionCode` and `versionName` in `app/build.gra
 
 ### Documentation
 - README: the Ctrl series table now lists DiagCtrl, the new offline phone test and report app. Docs only; the app itself is unchanged.
+- README: the Ctrl series table now lists AuthCtrl, the new offline two-factor authenticator (TOTP, HOTP, Steam, Yandex and mOTP codes in an encrypted vault, with Aegis-compatible backups). Docs only; the app itself is unchanged.
 
 ## v0.14.0 (2026-12-04)
 
