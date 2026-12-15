@@ -29,7 +29,11 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val c = container
-        if (savedInstanceState == null) handleIntent(intent)
+        handledIntents = savedInstanceState?.getStringArrayList("handled_intents").orEmpty()
+        if (savedInstanceState == null || isNewIntent(intent)) {
+            markHandled(intent)
+            handleIntent(intent)
+        }
         setContent {
             val settings by c.settings.settings.collectAsStateWithLifecycle()
             // Follows the device's dark/light setting, with see-through bars over the app's background.
@@ -70,8 +74,32 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        markHandled(intent)
         setIntent(intent)
         handleIntent(intent)
+    }
+
+    // Intents already taken, kept across process death: a task whose process Android ended in the background comes
+    // back with the intent that reopened it (a notification, a shortcut, a link) as its own, and that one must be
+    // taken; one taken before the process ended must not be taken twice. Only a hash of each is kept.
+    private var handledIntents: List<String> = emptyList()
+
+    private fun intentKey(i: android.content.Intent): String {
+        val raw = listOf(i.action, i.dataString, i.type, i.extras?.keySet()?.sorted()?.joinToString(",") { k -> "$k=${i.extras?.get(k)}" })
+            .joinToString("|")
+        return java.security.MessageDigest.getInstance("SHA-256").digest(raw.toByteArray()).joinToString("") { "%02x".format(it) }
+    }
+
+    private fun isNewIntent(i: android.content.Intent?): Boolean =
+        i?.action != null && i.action != android.content.Intent.ACTION_MAIN && intentKey(i) !in handledIntents
+
+    private fun markHandled(i: android.content.Intent?) {
+        if (i != null) handledIntents = (handledIntents - intentKey(i) + intentKey(i)).takeLast(10)
+    }
+
+    override fun onSaveInstanceState(outState: android.os.Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putStringArrayList("handled_intents", ArrayList(handledIntents))
     }
 
     /** Turns a notification tap, a mailto: link or a share into something to open. */

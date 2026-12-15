@@ -148,6 +148,7 @@ private fun GroupRowContent(
     titleColor: Color,
     trailing: (@Composable () -> Unit)?,
     showChevron: Boolean,
+    subtitleMaxLines: Int = 3,
 ) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         if (icon != null) {
@@ -164,7 +165,7 @@ private fun GroupRowContent(
                     subtitle,
                     style = MaterialTheme.typography.bodySmall,
                     color = CtrlColors.Muted,
-                    maxLines = 3,
+                    maxLines = subtitleMaxLines,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -213,6 +214,8 @@ fun GroupSwitch(
             if (enabled) CtrlColors.Text else CtrlColors.Inactive,
             trailing = { CtrlSwitch(checked, onCheckedChange = null, enabled = enabled) },
             showChevron = false,
+            // A switch's explanation is read before turning it on or off: never cut short.
+            subtitleMaxLines = Int.MAX_VALUE,
         )
     }
 }

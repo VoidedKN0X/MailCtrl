@@ -1,4 +1,7 @@
 package com.vknxworks.mailctrl.ui.pgp
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDataType
+import androidx.compose.ui.autofill.ContentDataType
 
 import android.content.Context
 import android.net.Uri
@@ -504,7 +507,7 @@ private fun PassphraseField(
         },
         shape = CtrlFieldShape,
         colors = ctrlFieldColors(),
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().semantics { contentDataType = ContentDataType.None },
     )
 }
 

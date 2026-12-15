@@ -1,4 +1,9 @@
 package com.vknxworks.mailctrl.ui.nav
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.only
 import com.vknxworks.mailctrl.ui.theme.islandSource
 
 import com.vknxworks.mailctrl.ui.theme.pulseBackground
@@ -138,7 +143,7 @@ private fun MainScaffold() {
     }
 
     CompositionLocalProvider(LocalNavigator provides navigator) {
-        BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).pulseGlow(LocalCtrlColors.current.isDark)) {
+        BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).pulseGlow(LocalCtrlColors.current.isDark).windowInsetsPadding(sideInsets())) {
             val wide = maxWidth >= 600.dp
             if (maxWidth >= 600.dp) {
                 // Tablets and unfolded foldables: a side rail.
@@ -258,3 +263,12 @@ private fun AppNavHost(navController: NavHostController) {
         composable<PgpGenerateRoute> { PgpGenerateScreen(it.toRoute<PgpGenerateRoute>().accountId) }
     }
 }
+
+/**
+ * Sideways, the navigation buttons and the camera cutout sit at the left or right edge: the screens keep clear of
+ * them (the background still runs edge to edge).
+ */
+@Composable
+private fun sideInsets(): androidx.compose.foundation.layout.WindowInsets =
+    androidx.compose.foundation.layout.WindowInsets.navigationBars.union(androidx.compose.foundation.layout.WindowInsets.displayCutout)
+        .only(androidx.compose.foundation.layout.WindowInsetsSides.Horizontal)

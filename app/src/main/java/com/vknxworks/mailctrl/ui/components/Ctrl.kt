@@ -1,4 +1,7 @@
 package com.vknxworks.mailctrl.ui.components
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import com.vknxworks.mailctrl.ui.theme.islandToggle
 import com.vknxworks.mailctrl.ui.theme.islandTrack
 import com.vknxworks.mailctrl.ui.theme.islandBar
@@ -508,7 +511,9 @@ fun CtrlBottomBar(
     val haptics = LocalHapticFeedback.current
     val shape: Shape = RoundedCornerShape(percent = 50)
     // Pulse: a floating pill only as wide as its tabs, centred, translucent, with a soft shadow.
-    Box(modifier.fillMaxWidth().padding(horizontal = 20.dp), contentAlignment = Alignment.Center) {
+    // The 20 dp gutters come from where the bar is placed, not again here: at large text they're room for the
+    // selected tab's label.
+    Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         Row(
             Modifier
                 .shadow(24.dp, RoundedCornerShape(percent = 50), ambientColor = Color.Black.copy(alpha = 0.4f), spotColor = Color.Black.copy(alpha = 0.4f))
@@ -523,8 +528,11 @@ fun CtrlBottomBar(
             items.forEachIndexed { i, item ->
                 val selected = i == selectedIndex
                 val label = stringResource(item.label)
+                // The selected tab's label gives way first (big fonts, display size, long translations): the other
+                // tabs keep their 48 dp and are never squeezed out of the bar.
+                var labelFits by remember(label) { mutableStateOf(true) }
                 Row(
-                    Modifier
+                    (if (selected) Modifier.weight(1f, fill = false) else Modifier)
                         .animateContentSize()
                         .height(48.dp)
                         .widthIn(min = 48.dp)
@@ -544,13 +552,17 @@ fun CtrlBottomBar(
                 ) {
                     Icon(
                         if (selected) item.selectedIcon else item.icon,
-                        contentDescription = if (selected) null else label,
+                        contentDescription = if (selected && labelFits) null else label,
                         tint = if (selected) PulseColors.TabInk else CtrlColors.Muted,
                         modifier = Modifier.size(20.dp),
                     )
-                    if (selected) {
+                    // The label only when it fits whole (a cut-off label helps nobody); the icon keeps the name for TalkBack.
+                    if (selected && labelFits) {
                         Spacer(Modifier.width(8.dp))
-                        Text(label, style = MaterialTheme.typography.labelLarge, color = PulseColors.TabInk, maxLines = 1)
+                        Text(
+                            label, style = MaterialTheme.typography.labelLarge, color = PulseColors.TabInk, maxLines = 1, softWrap = false,
+                            overflow = TextOverflow.Clip, onTextLayout = { if (it.hasVisualOverflow) labelFits = false },
+                        )
                     }
                 }
             }

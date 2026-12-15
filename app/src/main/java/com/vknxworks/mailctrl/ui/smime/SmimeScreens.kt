@@ -1,4 +1,7 @@
 package com.vknxworks.mailctrl.ui.smime
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDataType
+import androidx.compose.ui.autofill.ContentDataType
 
 import android.content.Context
 import android.net.Uri
@@ -352,7 +355,7 @@ private fun PasswordDialog(onDismiss: () -> Unit, onSubmit: suspend (CharArray) 
                     },
                     shape = CtrlFieldShape,
                     colors = ctrlFieldColors(),
-                    modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                    modifier = Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDataType = ContentDataType.None },
                 )
                 error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = CtrlColors.Error) }
             }
