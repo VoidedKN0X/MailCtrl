@@ -412,7 +412,7 @@ fun MessageList(
 private fun BarAction(icon: ImageVector, label: String, onClick: () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         IconButton(onClick = onClick) { Icon(icon, label, Modifier.size(22.dp), tint = CtrlColors.Text) }
-        Text(label.uppercase(), style = CtrlType.Status, color = CtrlColors.Muted, maxLines = 1)
+        Text(label.uppercase(), style = CtrlType.Status, color = CtrlColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -509,7 +509,7 @@ fun MessageRow(
                     shortTime(context, h.date).uppercase(),
                     style = CtrlType.Status,
                     color = if (unread) CtrlColors.AccentText else CtrlColors.Inactive,
-                    maxLines = 1,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
             Spacer(Modifier.height(2.dp))
@@ -614,7 +614,7 @@ private fun SwipeableRow(
                 ) {
                     Icon(look.icon, null, Modifier.size(22.dp), tint = fg)
                     Spacer(Modifier.width(10.dp))
-                    Text(stringResource(look.label).uppercase(), style = CtrlType.Status, color = fg, maxLines = 1)
+                    Text(stringResource(look.label).uppercase(), style = CtrlType.Status, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         },

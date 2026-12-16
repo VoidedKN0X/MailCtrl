@@ -20,6 +20,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.BoxScope
@@ -252,7 +253,7 @@ fun PulseRingHero(
                         letterSpacing = (-0.045).em, fontFeatureSettings = "tnum", textAlign = TextAlign.Center,
                     ),
                     color = { text },
-                    maxLines = 1,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
                     autoSize = TextAutoSize.StepBased(minFontSize = 26.sp, maxFontSize = 56.sp, stepSize = 2.sp),
                     modifier = Modifier.weight(1f, fill = false),
                 )
@@ -261,12 +262,12 @@ fun PulseRingHero(
                         unit,
                         style = TextStyle(fontSize = 26.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.em),
                         color = muted,
-                        maxLines = 1,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(start = 2.dp, bottom = 8.dp),
                     )
                 }
             }
-            Text(label, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp), color = muted, textAlign = TextAlign.Center, maxLines = 2)
+            Text(label, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp), color = muted, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         if (line != null) {
             Spacer(Modifier.height(14.dp))

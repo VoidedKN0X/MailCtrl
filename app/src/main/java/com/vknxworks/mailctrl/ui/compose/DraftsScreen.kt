@@ -98,7 +98,7 @@ fun DraftsScreen() {
                                     (accounts.firstOrNull { it.id == d.accountId }?.title ?: "").uppercase(),
                                     style = CtrlType.Status,
                                     color = CtrlColors.Inactive,
-                                    maxLines = 1,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 )
                             }
                         }

@@ -1,5 +1,6 @@
 package com.vknxworks.mailctrl.ui.lock
 
+import androidx.compose.ui.text.style.TextOverflow
 import com.vknxworks.mailctrl.ui.theme.pulseBackground
 import android.app.Activity
 import android.content.Context
@@ -741,7 +742,7 @@ internal fun PinPadScreen(
                                     confirmLabel,
                                     style = MaterialTheme.typography.labelLarge,
                                     color = if (enabled && showConfirm) CtrlColors.OnAccent else CtrlColors.Inactive,
-                                    maxLines = 1,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis, autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = MaterialTheme.typography.labelLarge.fontSize * 0.6f, maxFontSize = MaterialTheme.typography.labelLarge.fontSize, stepSize = 1.sp),
                                 )
                             }
                             else -> PadKey(modifier = side, enabled = enabled, fill = Color.Transparent, border = CtrlColors.AccentText, onClick = { bio() }) {
