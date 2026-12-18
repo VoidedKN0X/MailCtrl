@@ -56,6 +56,16 @@ fun shortTime(context: Context, millis: Long): String {
 fun fullTime(context: Context, millis: Long): String =
     DateUtils.formatDateTime(context, millis, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_SHOW_YEAR or DateUtils.FORMAT_SHOW_WEEKDAY)
 
+/** The date of an open message for the narrow column beside the sender: weekday, day, month and year, all short. */
+fun headerDate(context: Context, millis: Long): String =
+    DateUtils.formatDateTime(
+        context, millis,
+        DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_YEAR or DateUtils.FORMAT_SHOW_WEEKDAY or DateUtils.FORMAT_ABBREV_WEEKDAY or DateUtils.FORMAT_ABBREV_MONTH,
+    )
+
+/** The time of day of an open message, on its own line under [headerDate]. */
+fun headerTime(context: Context, millis: Long): String = DateUtils.formatDateTime(context, millis, DateUtils.FORMAT_SHOW_TIME)
+
 fun fileSize(bytes: Long): String = when {
     bytes < 0 -> ""
     bytes >= 1024 * 1024 -> "%.1f MB".format(bytes / (1024.0 * 1024.0))

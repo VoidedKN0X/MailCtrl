@@ -7,6 +7,7 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -574,7 +575,12 @@ private fun ComposeForm(draftId: String, start: Start, loadProblem: String?) {
                 }
             }
             AddressField(stringResource(R.string.field_to), to, { to = it }, known, forget) {
-                if (!showCc) IconButton(onClick = { showCc = true }) { Text(stringResource(R.string.cc_bcc), style = CtrlType.Status, color = CtrlColors.AccentText) }
+                // A text button, not an icon button: an icon button's round 40 dp can't hold "CC/BCC" on one line.
+                if (!showCc) {
+                    TextButton(onClick = { showCc = true }, contentPadding = PaddingValues(horizontal = 10.dp)) {
+                        Text(stringResource(R.string.cc_bcc), style = CtrlType.Status, color = CtrlColors.AccentText, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                    }
+                }
             }
             if (showCc) {
                 AddressField(stringResource(R.string.field_cc), cc, { cc = it }, known, forget)

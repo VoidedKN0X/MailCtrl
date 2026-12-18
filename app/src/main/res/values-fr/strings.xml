@@ -717,4 +717,5 @@
     <!-- Easter eggs -->
     <string name="egg_inbox_zero">Boîte vide 🎉</string>
     <string name="egg_inbox_zero_body">Plus rien à lire. Sortez, le soleil vous attend.</string>
+    <string name="setup_none_public">« Aucune » est réservé à un serveur de votre propre réseau ou VPN. %1$s est sur Internet : choisissez SSL/TLS ou STARTTLS.</string>
 </resources>

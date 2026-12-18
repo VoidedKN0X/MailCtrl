@@ -720,4 +720,5 @@
     <!-- Easter eggs -->
     <string name="egg_inbox_zero">Inbox zero 🎉</string>
     <string name="egg_inbox_zero_body">Niets meer te lezen. Ga naar buiten, de zon mist je.</string>
+    <string name="setup_none_public">“Geen” is alleen voor een server op je eigen netwerk of VPN. %1$s staat op het internet: kies SSL/TLS of STARTTLS.</string>
 </resources>

@@ -64,6 +64,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
@@ -106,7 +107,8 @@ import com.vknxworks.mailctrl.ui.components.ScreenTopBar
 import com.vknxworks.mailctrl.ui.components.SheetAction
 import com.vknxworks.mailctrl.ui.components.attachmentSize
 import com.vknxworks.mailctrl.ui.components.friendlyMessage
-import com.vknxworks.mailctrl.ui.components.fullTime
+import com.vknxworks.mailctrl.ui.components.headerDate
+import com.vknxworks.mailctrl.ui.components.headerTime
 import com.vknxworks.mailctrl.ui.components.openFile
 import com.vknxworks.mailctrl.ui.components.openLink
 import com.vknxworks.mailctrl.ui.components.runTask
@@ -425,6 +427,43 @@ private fun LinkDialog(url: String, onDismiss: () -> Unit, onOpen: () -> Unit) {
     )
 }
 
+/**
+ * When the message was sent, beside the sender: the date on one line and the time under it, each whole. (One
+ * text in a fixed column was cut after two lines, which lost the time for long weekday and month names.)
+ */
+@Composable
+private fun MessageDate(millis: Long) {
+    val context = LocalContext.current
+    Column(Modifier.padding(start = 8.dp), horizontalAlignment = Alignment.End) {
+        Text(headerDate(context, millis), style = CtrlType.Status, color = CtrlColors.Inactive, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+        Text(headerTime(context, millis), style = CtrlType.Status, color = CtrlColors.Inactive, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/**
+ * With large text on a narrow screen the date beside the sender would leave no room for the sender's name: it
+ * goes under it instead. (The screen's width counted in text sizes: 411 dp at normal text is wide enough,
+ * the same screen at 1.3 times the text size isn't, a landscape screen always is.)
+ */
+@Composable
+private fun dateUnderSender(): Boolean =
+    androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp / LocalDensity.current.fontScale < 340f
+
+/** Date and time on one line, for under the sender ([dateUnderSender]). */
+@Composable
+private fun MessageDateLine(millis: Long) {
+    val context = LocalContext.current
+    Text(
+        headerDate(context, millis) + " · " + headerTime(context, millis),
+        style = CtrlType.Status,
+        color = CtrlColors.Inactive,
+        // Two lines at the very largest text sizes, so the time is never cut off.
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.padding(top = 2.dp),
+    )
+}
+
 /** Subject and sender straight away, from the list on the phone, while the message itself downloads. */
 @Composable
 private fun MessagePreview(h: MessageHeader) {
@@ -443,8 +482,9 @@ private fun MessagePreview(h: MessageHeader) {
             Column(Modifier.weight(1f)) {
                 Text(from?.display ?: stringResource(R.string.unknown_sender), style = MaterialTheme.typography.titleSmall, color = CtrlColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(from?.email.orEmpty(), style = CtrlType.Meta, color = CtrlColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (dateUnderSender()) MessageDateLine(h.date)
             }
-            Text(fullTime(context, h.date), style = CtrlType.Status, color = CtrlColors.Inactive, maxLines = 2, modifier = Modifier.padding(start = 8.dp).width(110.dp))
+            if (!dateUnderSender()) MessageDate(h.date)
         }
         Box(Modifier.fillMaxWidth().padding(top = 48.dp), contentAlignment = Alignment.Center) {
             CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 2.5.dp, color = CtrlColors.AccentText)
@@ -489,8 +529,9 @@ private fun MessageContent(
             Column(Modifier.weight(1f)) {
                 Text(from?.display ?: stringResource(R.string.unknown_sender), style = MaterialTheme.typography.titleSmall, color = CtrlColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(from?.email.orEmpty(), style = CtrlType.Meta, color = CtrlColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (dateUnderSender()) MessageDateLine(h.date)
             }
-            Text(fullTime(context, h.date), style = CtrlType.Status, color = CtrlColors.Inactive, maxLines = 2, modifier = Modifier.padding(start = 8.dp).width(110.dp))
+            if (!dateUnderSender()) MessageDate(h.date)
         }
         if (showDetails) {
             Column(Modifier.padding(horizontal = Gutter, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -675,7 +716,7 @@ private fun AttachmentRow(accountId: String, folder: String, uid: Long, att: Att
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(att.name, style = MaterialTheme.typography.bodyMedium, color = CtrlColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(listOf(att.mimeType, attachmentSize(att.size)).filter { it.isNotBlank() }.joinToString(" · "), style = CtrlType.Meta, color = CtrlColors.Muted, maxLines = 1)
+            Text(listOf(att.mimeType, attachmentSize(att.size)).filter { it.isNotBlank() }.joinToString(" · "), style = CtrlType.Meta, color = CtrlColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (looksLikeKey(att.name, att.mimeType)) {
             IconButton(onClick = {

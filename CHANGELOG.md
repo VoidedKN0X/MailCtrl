@@ -4,6 +4,24 @@ What changed in each MailCtrl release. Every release on the [Releases page](http
 
 To publish a new version: bump `versionCode` and `versionName` in `app/build.gradle.kts`, add a section here, and push to `main`. Pushes without a version bump only build; they don't make a release.
 
+## v0.14.3 (2026-12-18)
+
+Checked on a test phone (Galaxy S9, Android 16) against a local test mail server, updating from 0.14.2 with an account signed in.
+
+### Security
+- **Security "None" is only accepted for a mail server on your own network or VPN** (such as a local bridge). A new account, or a changed server, on the internet needs SSL/TLS or STARTTLS, and MailCtrl says which server it means. An account that already uses "None" for its server keeps working.
+- The copied push address is marked sensitive and leaves the clipboard after a minute.
+- The keyboard is asked not to learn from what you type in MailCtrl, messages included. Words it already knows are still suggested.
+- Releases are signed with APK Signature Scheme v3 as well as v2, with the same key: updates install as before.
+
+### Fixed
+- **Undo was hidden behind the Write button** after archiving or deleting from the list: the bar now sits above it.
+- **An open message shows its date and time whole**: the date and under it the time, and with large text both go under the sender's name instead of squeezing it. Before, long weekday and month names pushed the time out of sight.
+- **CC/BCC** in a new message is on one line instead of being squeezed into a round button.
+- A setting with its own button (like "ntfy isn't installed") shows its whole explanation.
+- Screen readers say "Write" for the Write button.
+- Single-line texts end in an ellipsis instead of being cut off.
+
 ## v0.14.2 (2026-12-16)
 
 Checked on a phone (Android 17): the first-run setup screen at large text and display size and in landscape. Without a test server for it, the rest was checked against the code and with the unit tests, not on the phone.
@@ -429,7 +447,7 @@ An unused permission is gone, release builds no longer keep library debug loggin
 - New **SECURITY.md**: how to report a security problem privately, what counts, how MailCtrl protects you, and the fingerprint of the key every release is signed with.
 - The build now checks that the Gradle wrapper is an official Gradle release, and fails if any Google Play services, Firebase, ML Kit, Play Core or Tink library ever ends up in the app.
 - `.gitignore` also covers signing-key property files, `.p12` keys, `local.properties` in any folder and `google-services.json`, so they can't be committed by accident.
-- README: a new **Permissions** section with every permission and what it's for, the links the app opens and the message viewer's protections under Privacy, a pointer to SECURITY.md, and the Ctrl series list now has all 28 apps with their current names (ElementCtrl is now ChatCtrl).
+- README: a new **Permissions** section with every permission and what it's for, the links the app opens and the message viewer's protections under Privacy, a pointer to SECURITY.md, and the Ctrl series list now has all 28 apps with their current names.
 
 ## v0.1.2 (2026-10-27)
 

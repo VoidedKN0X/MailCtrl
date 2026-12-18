@@ -25,8 +25,8 @@ android {
         minSdk = 35
         targetSdk = 36
         // Bump both to publish a new release (see CHANGELOG.md).
-        versionCode = 33
-        versionName = "0.14.2"
+        versionCode = 34
+        versionName = "0.14.3"
         // 64-bit ARM phones only (arm64-v8a), like every Ctrl app.
         ndk { abiFilters += listOf("arm64-v8a") }
     }
@@ -62,6 +62,11 @@ android {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
         }
+    }
+
+    // Only the app's own four languages: the libraries' strings in 80 other languages are left out.
+    androidResources {
+        localeFilters += listOf("en", "nl", "fr", "de")
     }
 
     // No dependency metadata blob in the APK: it's unreadable to anyone checking the build.

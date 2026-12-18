@@ -191,7 +191,8 @@ fun GroupRow(
     trailing: (@Composable () -> Unit)? = null,
 ) {
     GroupRowFrame(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier) {
-        GroupRowContent(title, subtitle, icon, iconTint, titleColor, trailing, showChevron)
+        // A row with its own control (a button) explains what that control does: shown whole, like a switch's text.
+        GroupRowContent(title, subtitle, icon, iconTint, titleColor, trailing, showChevron, subtitleMaxLines = if (trailing != null) Int.MAX_VALUE else 3)
     }
 }
 

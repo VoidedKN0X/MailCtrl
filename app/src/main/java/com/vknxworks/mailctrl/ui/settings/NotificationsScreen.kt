@@ -98,11 +98,9 @@ private fun ignoringBattery(context: Context): Boolean =
     context.getSystemService(PowerManager::class.java)?.isIgnoringBatteryOptimizations(context.packageName) == true
 
 private fun copy(context: Context, text: String) {
-    // The push address works like a password (anyone with it can wake MailCtrl), so keep it out of clipboard previews.
-    val clip = ClipData.newPlainText("MailCtrl", text).apply {
-        description.extras = android.os.PersistableBundle().apply { putBoolean(android.content.ClipDescription.EXTRA_IS_SENSITIVE, true) }
-    }
-    context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(clip)
+    // The push address works like a password (anyone with it can wake MailCtrl): kept out of clipboard previews
+    // and taken off the clipboard again after a minute.
+    com.vknxworks.mailctrl.ui.components.SecretClipboard.copy(context, text)
     Toast.makeText(context, context.getString(R.string.copied), Toast.LENGTH_SHORT).show()
 }
 

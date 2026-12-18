@@ -142,6 +142,8 @@ fun MessageList(
     onOpenThread: ((MessageHeader) -> Unit)? = null,
     /** Leave out snoozed messages until their time (every list does; "Scheduled and snoozed" shows them). */
     hideSnoozed: Boolean = true,
+    /** How far the Undo bar sits above its usual place: the height of a floating button it mustn't end up under. */
+    undoBarLift: androidx.compose.ui.unit.Dp = 0.dp,
     /** Shown above the messages and scrolls with them (the inbox's ring). */
     header: (@Composable () -> Unit)? = null,
     empty: @Composable () -> Unit,
@@ -314,7 +316,7 @@ fun MessageList(
             }
             SnackbarHost(
                 snackbar,
-                Modifier.align(Alignment.BottomCenter).padding(bottom = LocalBottomClearance.current + 8.dp, start = 12.dp, end = 12.dp),
+                Modifier.align(Alignment.BottomCenter).padding(bottom = LocalBottomClearance.current + 8.dp + undoBarLift, start = 12.dp, end = 12.dp),
             ) { data ->
                 Snackbar(data, shape = CtrlControlShape, containerColor = CtrlColors.Raised, contentColor = CtrlColors.Text, actionColor = CtrlColors.AccentText)
             }

@@ -184,6 +184,16 @@ fun AccountSetupScreen(accountId: String?, first: Boolean) {
             showServers = true
             return null
         }
+        // Security "None" only for a server on your own network (or VPN): over the internet the password and every
+        // message would be readable on the way. An account that already used "None" for this server keeps it.
+        fun refused(host: String, security: Security, before: ServerConfig?): Boolean =
+            security == Security.NONE && !com.vknxworks.mailctrl.mail.PrivateHosts.isPrivateHost(host.trim()) &&
+                !(before != null && before.security == Security.NONE && before.host.equals(host.trim(), ignoreCase = true))
+        (if (refused(imapHost, imapSec, existing?.imap)) imapHost else if (refused(smtpHost, smtpSec, existing?.smtp)) smtpHost else null)?.let { host ->
+            error = context.getString(R.string.setup_none_public, host.trim())
+            showServers = true
+            return null
+        }
         val base = existing ?: Account(
             email = email.trim(),
             imap = ServerConfig("", 0, Security.SSL, ""),

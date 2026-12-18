@@ -737,4 +737,5 @@
     <!-- Easter eggs -->
     <string name="egg_inbox_zero">Inbox zero 🎉</string>
     <string name="egg_inbox_zero_body">Nothing left to read. Go outside, the sun misses you.</string>
+    <string name="setup_none_public">“None” is only for a server on your own network or VPN. %1$s is on the internet: choose SSL/TLS or STARTTLS.</string>
 </resources>

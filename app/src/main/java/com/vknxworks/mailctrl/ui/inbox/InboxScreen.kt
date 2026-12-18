@@ -288,6 +288,8 @@ fun InboxScreen() {
                 onOpen = { nav.message(it.accountId, it.folder, it.uid) },
                 state = listState,
                 onOpenThread = { nav.navigate(ConversationRoute(it.accountId, it.folder, it.uid)) },
+                // Above the Write button (56 dp, 12 dp over the tab bar): under it, Undo couldn't be seen or tapped.
+                undoBarLift = if (LocalBottomClearance.current > 0.dp) 68.dp else 72.dp,
                 header = if (selection.isEmpty()) {
                     {
                         // Pulse: unread mail as one glowing ring, lit for its share of the messages shown.
@@ -310,7 +312,8 @@ fun InboxScreen() {
             ExtendedFloatingActionButton(
                 onClick = { nav.compose() },
                 expanded = expandedFab,
-                icon = { Icon(Icons.Outlined.Edit, null, Modifier.size(20.dp)) },
+                // The label goes on the icon: Material leaves the text of an extended button out of what TalkBack reads.
+                icon = { Icon(Icons.Outlined.Edit, stringResource(R.string.write), Modifier.size(20.dp)) },
                 text = { Text(stringResource(R.string.write)) },
                 shape = CtrlButtonShape,
                 containerColor = CtrlColors.Accent,
