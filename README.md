@@ -41,10 +41,6 @@ Part of the [Ctrl series](#the-ctrl-series) by VKNXWorks.
 - The **Ctrl / Pulse** look shared by every Ctrl app: high-contrast **dark and light** modes that follow your phone's setting
 - **English, Dutch, French and German**, following your phone's language
 
-## Screenshots
-
-Coming soon.
-
 ## Requirements
 
 - Android 15 or newer, on a 64-bit ARM phone (nearly every phone from the last several years)
@@ -65,6 +61,19 @@ Coming soon.
 <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/VoidedKN0X/MailCtrl"><img src=".github/assets/badge_obtainium.png" alt="Get it on Obtainium" height="80"></a> <a href="https://voidedkn0x.github.io/CtrlF-Droid/"><img src=".github/assets/badge_ctrlf-droid.png" alt="Get it from our F-Droid repo" height="80"></a>
 
 If the Obtainium button doesn't open the app, add `https://github.com/VoidedKN0X/MailCtrl` in Obtainium by hand.
+
+## Check a download
+
+Every release is built from this repo by [the build workflow](.github/workflows/build.yml) on GitHub Actions and signed with the same release key. Android refuses an update signed with a different key, and the CtrlF-Droid repo only accepts APKs signed with this one. The signing key is kept away from the build: one job builds the APK without any secrets, and a separate job that runs no code from this repo signs it and checks the signature against the fingerprint below. Its SHA-256 certificate fingerprint is:
+
+```
+E8:0F:B6:89:51:93:44:E1:DB:C9:67:55:55:E4:92:6D:8F:78:1A:D9:CC:48:0C:B9:25:83:5B:4D:F4:9F:50:65
+```
+
+Advanced users can compare it with [AppVerifier](https://github.com/soupslurpr/AppVerifier).
+
+- The APK's SHA-256 checksum is at the bottom of each release's notes. Compare it with `sha256sum MailCtrl-vX.Y.Z.apk` (or `Get-FileHash` on Windows).
+- Each release also has a signed build provenance attestation. With the [GitHub CLI](https://cli.github.com/), `gh attestation verify MailCtrl-vX.Y.Z.apk -R VoidedKN0X/MailCtrl` proves the APK was built by this repo's build workflow from the tagged commit, not uploaded by hand.
 
 ## Getting started
 
@@ -212,19 +221,6 @@ The lock, PIN and sign-in screens are always kept out of screenshots and recordi
 
 **Nothing can be drawn over the lock screen or PIN pad.** While the lock screen, a PIN screen or a confirmation (delete a message, discard a draft, empty a folder, remove an account, trust a certificate, **Forgot PIN?**) is showing, other apps' floating windows such as chat heads are hidden, so they can't cover a button to trick you into tapping it. Apps that aren't real accessibility tools also can't read the lock and PIN screens; screen readers such as TalkBack still work. Floating windows show again as soon as those screens close.
 
-## Check a download
-
-Every release is built from this repo by [the build workflow](.github/workflows/build.yml) on GitHub Actions and signed with the same release key. Android refuses an update signed with a different key, and the CtrlF-Droid repo only accepts APKs signed with this one. The signing key is kept away from the build: one job builds the APK without any secrets, and a separate job that runs no code from this repo signs it and checks the signature against the fingerprint below. Its SHA-256 certificate fingerprint is:
-
-```
-E8:0F:B6:89:51:93:44:E1:DB:C9:67:55:55:E4:92:6D:8F:78:1A:D9:CC:48:0C:B9:25:83:5B:4D:F4:9F:50:65
-```
-
-Advanced users can compare it with [AppVerifier](https://github.com/soupslurpr/AppVerifier).
-
-- The APK's SHA-256 checksum is at the bottom of each release's notes. Compare it with `sha256sum MailCtrl-vX.Y.Z.apk` (or `Get-FileHash` on Windows).
-- Each release also has a signed build provenance attestation. With the [GitHub CLI](https://cli.github.com/), `gh attestation verify MailCtrl-vX.Y.Z.apk -R VoidedKN0X/MailCtrl` proves the APK was built by this repo's build workflow from the tagged commit, not uploaded by hand.
-
 ## Permissions
 
 Every permission MailCtrl has, and what it's for:
@@ -260,6 +256,10 @@ Android also lists a "dynamic receiver" permission (`DYNAMIC_RECEIVER_NOT_EXPORT
 - **Links:** the **Make an app password** button opens your provider's own page (myaccount.google.com, login.yahoo.com or account.apple.com) in your browser, the **Install ntfy** button (when ntfy is missing) opens ntfy's page on f-droid.org, and the Support, Report a bug, Source code and Licence rows open GitHub or gnu.org. Only when you tap them; MailCtrl itself never contacts these sites.
 - **Message viewer:** HTML mail is shown in a locked-down web view with no scripts, forms or frames and no online link checks or usage reports. Links in a message ask before they open in your browser.
 - **No automatic backups:** Android doesn't back up MailCtrl's data or move it to a new phone. Your mail stays on your servers; on a new phone you just sign in again.
+
+## Security
+
+Found a security problem? Please don't open a public issue: [report it privately](https://github.com/VoidedKN0X/MailCtrl/security/advisories/new). [SECURITY.md](SECURITY.md) says what counts, which versions get fixes and how releases are built and protected.
 
 ## Build from source
 
