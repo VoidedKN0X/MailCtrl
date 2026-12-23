@@ -176,7 +176,7 @@ class MailActions(
         const val INBOX = "INBOX"
         const val PAGE = 50
 
-        /** How many of a folder's newest messages on the phone are checked for changes on every refresh. */
+        /** How many of a folder's newest messages on the phone are compared in full on every refresh (older ones: still there or not). */
         private const val SYNC_WINDOW = 300
 
         /** Unread messages read ahead after an inbox refresh. */

@@ -13,25 +13,26 @@ import com.vknxworks.mailctrl.data.drafts.DraftStore
 import com.vknxworks.mailctrl.data.local.MailedAddresses
 import com.vknxworks.mailctrl.data.local.Outbox
 import com.vknxworks.mailctrl.data.local.OutboxItem
-import com.vknxworks.mailctrl.data.local.SnoozeStore
-import com.vknxworks.mailctrl.mail.Attachment
-import com.vknxworks.mailctrl.mail.MessageHeader
-import com.vknxworks.mailctrl.notify.LaterWork
-import com.vknxworks.mailctrl.ui.components.fullTime
-import java.util.concurrent.ConcurrentHashMap
 import com.vknxworks.mailctrl.data.local.PictureSenders
+import com.vknxworks.mailctrl.data.local.SnoozeStore
+import com.vknxworks.mailctrl.data.lock.LockReset
 import com.vknxworks.mailctrl.data.lock.LockVault
 import com.vknxworks.mailctrl.data.pgp.PgpKeyStore
 import com.vknxworks.mailctrl.data.pgp.PgpService
-import com.vknxworks.mailctrl.pgp.UnlockedKey
 import com.vknxworks.mailctrl.data.settings.SettingsRepository
+import com.vknxworks.mailctrl.mail.Attachment
 import com.vknxworks.mailctrl.mail.MailClient
 import com.vknxworks.mailctrl.mail.MessageBody
+import com.vknxworks.mailctrl.mail.MessageHeader
 import com.vknxworks.mailctrl.mail.OutgoingAttachment
 import com.vknxworks.mailctrl.mail.OutgoingMessage
+import com.vknxworks.mailctrl.notify.LaterWork
 import com.vknxworks.mailctrl.notify.Notifier
+import com.vknxworks.mailctrl.pgp.UnlockedKey
 import com.vknxworks.mailctrl.ui.components.friendlyMessage
+import com.vknxworks.mailctrl.ui.components.fullTime
 import com.vknxworks.mailctrl.ui.lock.AppLock
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -147,15 +148,25 @@ class AppContainer(val context: Context) {
     }
 
     /**
-     * "Forgot PIN?", after the phone's own screen lock confirmed it's you: turns the app lock off. Drafts and
+     * "Forgot PIN?", after the screen lock linked to the app lock was entered (without it the lock screen only
+     * offers to erase everything): turns the app lock off. Drafts and
      * passwords sealed with the forgotten PIN can't be read any more: drafts are removed, and those accounts
      * ask for their password again.
+     * With [LockReset.ERASE], Android clears all of it. Runs to the end, also when the screen goes ([LockReset]).
      */
-    suspend fun resetLock() {
-        runCatching { accounts.dropSealed() }
-        runCatching { drafts.dropSealed() }
-        vault.disable()
-        AppLock.markUnlocked()
+    fun resetLock(what: String) {
+        appScope.launch {
+            val ok = LockReset.run(vault, what, { LockReset.eraseApp(context) }) {
+                accounts.dropSealed()
+                drafts.dropSealed()
+            }
+            if (!ok) LockReset.tellFailed(context) else if (what != LockReset.ERASE) AppLock.markUnlocked()
+        }
+    }
+
+    /** At the start: a reset that was cut off goes on where it was, before anything is shown. */
+    fun finishReset() {
+        vault.unfinishedReset?.let(::resetLock)
     }
 
     /** Locked: wipe the key from memory and close mail connections. */

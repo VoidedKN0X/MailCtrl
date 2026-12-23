@@ -294,13 +294,13 @@ class IdleService : Service() {
                     link = l
                     backoff = FIRST_RETRY_MS
                     IdleControl.set(accountId, IdleState.WAITING)
+                    var known = l.newest()
                     // Mail that came in while there was no connection.
                     NotifySchedule.checkNow(applicationContext, push = false)
-                    var known = l.count()
                     while (running && link === l) {
                         l.idle()
-                        val now = l.count()
-                        // More messages than before: MailCtrl's normal check finds and announces what's new. The
+                        val now = l.newest()
+                        // A newer message than before: MailCtrl's normal check finds and announces what's new. The
                         // phone is kept awake for the few seconds until that check has started.
                         if (now > known) {
                             runCatching {
@@ -310,7 +310,7 @@ class IdleService : Service() {
                             }
                             NotifySchedule.checkNow(applicationContext, push = false)
                         }
-                        known = now
+                        known = maxOf(known, now)
                     }
                 } catch (e: Throwable) {
                     closeLink()

@@ -63,6 +63,7 @@
     <string name="subject_control_chars">L\'objet contient un saut de ligne ou un autre caractère de contrôle caché. Retapez l\'objet et réessayez.</string>
     <string name="html_crashed">Ce message n\'a pas pu être affiché.</string>
     <string name="error_connect">Serveur injoignable. Vérifiez l\'adresse, le port et votre connexion (ou votre VPN).</string>
+    <string name="error_busy">Le serveur de messagerie refuse MailCtrl pour le moment. Votre mot de passe n\'est pas en cause : réessayez plus tard.</string>
     <string name="error_generic">Un problème est survenu</string>
     <string name="error_load_title">Impossible de charger ceci</string>
     <string name="error_locked">MailCtrl est verrouillé. Déverrouillez-le pour relever ce compte.</string>
@@ -145,11 +146,16 @@
     <string name="lock_fingerprint_title">Déverrouiller MailCtrl</string>
     <string name="lock_fingerprint_unavailable">Configurez d\'abord une empreinte sur ce téléphone</string>
     <string name="lock_forgot">Code PIN oublié ?</string>
-    <string name="lock_forgot_body">Le code PIN ne peut pas être récupéré. Confirmez votre identité avec le verrouillage de l\'écran de votre téléphone pour désactiver le verrouillage de l\'appli. Les brouillons chiffrés avec l\'ancien code PIN sont supprimés, et les comptes dont le mot de passe était scellé avec lui redemandent leur mot de passe. Vos e-mails restent sur vos serveurs.</string>
+    <string name="lock_forgot_body">Le code ne peut pas être récupéré. Confirmez avec le code PIN, le schéma ou le mot de passe de votre téléphone pour désactiver le verrouillage. Les brouillons chiffrés avec l\'ancien code sont supprimés, et les comptes dont le mot de passe était scellé avec lui le redemanderont. Tout le reste est conservé.</string>
+    <string name="lock_erase_body">Le code ne peut pas être récupéré, et le verrouillage d\'écran de ce téléphone ne peut pas confirmer votre identité : il n\'existait pas quand vous avez saisi le code pour la dernière fois, ou il a été supprimé depuis. Le verrouillage de l\'appli ne peut alors disparaître qu\'avec tout ce que MailCtrl conserve :\n\n• vos comptes et leurs mots de passe\n• les e-mails, brouillons et messages en attente d\'envoi gardés sur ce téléphone\n• vos clés OpenPGP et certificats S/MIME (sans copie ailleurs, les e-mails chiffrés avec eux ne seront plus lisibles)\n• les paramètres de MailCtrl\n\nLes e-mails sur vos serveurs restent, lisibles par quiconque peut s\'y connecter. Les fichiers et clés enregistrés ailleurs restent aussi.</string>
+    <string name="lock_erase_continue">Continuer</string>
+    <string name="lock_erase_sure_title">Effacer définitivement ?</string>
+    <string name="lock_erase_sure_body">C\'est irréversible. MailCtrl se ferme et redémarre comme après l\'installation.</string>
+    <string name="lock_erase_confirm">Tout effacer</string>
+    <string name="lock_erase_failed">Android n\'a rien effacé. Réessayez, ou effacez le stockage de MailCtrl dans les paramètres Android.</string>
     <string name="lock_forgot_screen_lock">Le verrouillage d\'écran de votre téléphone vous sera d\'abord demandé, pour que vous seul puissiez le réinitialiser.</string>
     <string name="lock_reset_prompt_failed">Impossible d\'afficher le verrouillage d\'écran</string>
     <string name="lock_forgot_confirm">Confirmer et réinitialiser</string>
-    <string name="lock_forgot_no_screen_lock">Le code PIN ne peut pas être récupéré, et ce téléphone n\'a pas de verrouillage de l\'écran pour confirmer votre identité. Pour recommencer, effacez le stockage de MailCtrl dans les paramètres Android et ajoutez à nouveau vos comptes (vos e-mails restent sur vos serveurs).</string>
     <string name="lock_forgot_title">Code PIN oublié ?</string>
     <string name="lock_locked">Verrouillé</string>
     <string name="lock_mismatch">Les codes PIN ne correspondent pas. Recommencez.</string>

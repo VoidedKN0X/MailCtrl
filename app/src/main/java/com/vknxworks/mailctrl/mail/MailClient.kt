@@ -91,7 +91,13 @@ class PasswordNeededException : Exception(str(R.string.error_password_needed))
 data class MessagePage(val headers: List<MessageHeader>, val hasMore: Boolean)
 
 /** What the phone already has of a folder: the server's numbering of it, and the newest message numbers in its list. */
-data class KnownRange(val uidValidity: Long, val uids: List<Long>)
+data class KnownRange(
+    val uidValidity: Long,
+    /** The newest ones: compared with their flags. */
+    val uids: List<Long>,
+    /** The rest, below those: only checked for still being there. */
+    val older: List<Long> = emptyList(),
+)
 
 /** A message's flags as the server has them now, and its size in bytes (-1 when not asked). */
 data class FlagState(val seen: Boolean, val flagged: Boolean, val answered: Boolean, val size: Long = -1)
@@ -205,6 +211,15 @@ class MailClient(private val context: Context, private val accounts: AccountStor
             current = opened
             writable = rw
             return opened
+        }
+
+        /**
+         * [name] opened for reading, as the server has it now: a folder that was already open is asked for news
+         * first. The server only shows a connection new messages after it has announced them.
+         */
+        fun current(name: String): IMAPFolder {
+            val before = current
+            return folder(name, write = false).also { if (it === before) it.news() }
         }
 
         /** After an action: notes the time (the folder stays open for the next one). */
@@ -386,9 +401,10 @@ class MailClient(private val context: Context, private val accounts: AccountStor
      * A refused sign-in, with what the server said about it: that often tells exactly what's wrong (an app
      * password is needed, the account must allow mail apps first, the password is wrong).
      */
-    private fun authError(serverText: String?, e: Throwable): AuthException {
+    private fun authError(serverText: String?, e: Throwable): Exception {
         val said = serverText.orEmpty().replace(Regex("\\s+"), " ").trim().take(300)
         return when {
+            refusedForNow(said) -> MailException(str(R.string.error_busy) + "\n\n" + str(R.string.server_said, said), e)
             said.contains("Application-specific password", ignoreCase = true) -> AuthException(str(R.string.error_app_password), e)
             said.contains("web browser", ignoreCase = true) || said.contains("WEBALERT", ignoreCase = true) ->
                 AuthException(str(R.string.error_web_login), e)
@@ -472,8 +488,14 @@ class MailClient(private val context: Context, private val accounts: AccountStor
         /** The server offers IDLE. */
         val supported: Boolean,
     ) {
-        /** How many messages the inbox has, as the server last said. */
-        fun count(): Int = inbox.messageCount
+        /**
+         * The number (UID) of the newest message in the inbox, 0 when it's empty. A new message always gets a higher
+         * one, also when another was removed at the same moment and the inbox has as many messages as before.
+         */
+        fun newest(): Long {
+            val total = inbox.messageCount
+            return if (total > 0) inbox.getUID(inbox.getMessage(total)) else 0L
+        }
 
         /** Waits until the server says something about the inbox (or [poke] or [close] is called from elsewhere). */
         fun idle() = inbox.idle(true)
@@ -880,7 +902,7 @@ class MailClient(private val context: Context, private val accounts: AccountStor
 
     private suspend fun syncList(accountId: String, folderName: String, known: KnownRange?, count: Int): FolderSync =
         withStore(accountId, Lane.SYNC) { a, link ->
-            val f = link.folder(folderName, write = false)
+            val f = link.current(folderName)
             val validity = f.uidValidity
             fun reset(): FolderSync {
                 val page = newest(a, f, count)
@@ -908,6 +930,13 @@ class MailClient(private val context: Context, private val accounts: AccountStor
                 f.getMessagesByUID(missing.toLongArray()).filterNotNull().filterNot { it.isExpunged }.toTypedArray()
             }
             if (fresh.isNotEmpty()) f.fetch(fresh, listProfile)
+            // Further down only whether they're still there: numbers alone, so it stays small.
+            val gone = if (known.older.isEmpty()) {
+                emptyList()
+            } else {
+                val there = f.uidFetch("${known.older.min()}:${known.older.max()}", "UID").map { it.uid() }.toHashSet()
+                known.older.filterNot { it in there }
+            }
             FolderSync(
                 uidValidity = validity,
                 reset = false,
@@ -915,7 +944,7 @@ class MailClient(private val context: Context, private val accounts: AccountStor
                 flags = answers.filter { it.uid() in have }.associate {
                     it.uid() to flagState(it.getItem(FlagsItem::class.java), it.getItem(RFC822SIZE::class.java)?.size ?: -1L)
                 },
-                removed = answers.map { it.uid() }.toHashSet().let { present -> have.filterNot { it in present }.toSet() },
+                removed = answers.map { it.uid() }.toHashSet().let { present -> have.filterNot { it in present }.toSet() } + gone,
                 hasMore = false,
             )
         }
@@ -944,7 +973,7 @@ class MailClient(private val context: Context, private val accounts: AccountStor
     /** Server-side search in one folder: subject, sender, recipients and text. */
     suspend fun search(accountId: String, folderName: String, query: String, limit: Int = 100): List<MessageHeader> =
         withStore(accountId) { a, link ->
-            val f = link.folder(folderName, write = false)
+            val f = link.current(folderName)
             val term: SearchTerm = OrTerm(
                 arrayOf(
                     SubjectTerm(query),
@@ -1175,14 +1204,14 @@ class MailClient(private val context: Context, private val accounts: AccountStor
         val (body, raw) = withStore(accountId) { a, link ->
             val f = link.folder(folderName, write = false)
             if ((known?.size ?: -1L) in 0..WHOLE_MAX.toLong()) {
-                val answer = f.uidFetch("$uid", "UID FLAGS BODY.PEEK[]").firstOrNull { it.uid() == uid }
+                val answer = f.again({ it != null }) { f.uidFetch("$uid", "UID FLAGS BODY.PEEK[]").firstOrNull { it.uid() == uid } }
                     ?: throw MailException(str(R.string.error_message_gone))
                 val whole = answer.wholeMessage()
                 if (whole != null) {
                     return@withStore bodyFromRaw(a.id, folderName, uid, whole, known, flagState(answer.getItem(FlagsItem::class.java))) to whole
                 }
             }
-            val m = f.getMessageByUID(uid) as? IMAPMessage ?: throw MailException(str(R.string.error_message_gone))
+            val m = f.again({ it != null }) { f.getMessageByUID(uid) } as? IMAPMessage ?: throw MailException(str(R.string.error_message_gone))
             loadBody(a, f, m)
         }
         keep(key, body, raw)
@@ -1400,7 +1429,7 @@ class MailClient(private val context: Context, private val accounts: AccountStor
         }
         return withStore(accountId) { _, link ->
             val f = link.folder(folderName, write = false)
-            val m = f.getMessageByUID(uid) ?: throw MailException(str(R.string.error_message_gone))
+            val m = f.again({ it != null }) { f.getMessageByUID(uid) } ?: throw MailException(str(R.string.error_message_gone))
             writePart(resolve(m, att.path), att)
         }
     }
@@ -1411,7 +1440,7 @@ class MailClient(private val context: Context, private val accounts: AccountStor
     // ------------------------------------------------------------------ changes
 
     private fun IMAPFolder.byUids(uids: Collection<Long>): Array<Message> =
-        getMessagesByUID(uids.toLongArray()).filterNotNull().toTypedArray()
+        again({ it.size >= uids.size }) { getMessagesByUID(uids.toLongArray()).filterNotNull().filterNot { it.isExpunged }.toTypedArray() }
 
     /** Keeps the messages in memory in step with a change, so opening one again shows it right. */
     private fun keptFlag(accountId: String, folderName: String, uids: Collection<Long>, flag: Flags.Flag, value: Boolean) {
@@ -1456,6 +1485,7 @@ class MailClient(private val context: Context, private val accounts: AccountStor
 
     suspend fun markAllRead(accountId: String, folderName: String): Unit = withStore(accountId) { _, link ->
         val f = link.folder(folderName, write = true)
+        f.news()
         val unread = f.search(FlagTerm(Flags(Flags.Flag.SEEN), false))
         if (unread.isNotEmpty()) f.setFlags(unread, Flags(Flags.Flag.SEEN), true)
     }
@@ -1519,7 +1549,7 @@ class MailClient(private val context: Context, private val accounts: AccountStor
      * old mail. An inbox that was empty then is noted as UID 0, so its first message is still reported.
      */
     suspend fun checkInbox(accountId: String, lastUid: Long, uidValidity: Long): NewMailResult = withStore(accountId, Lane.SYNC) { a, link ->
-        val f = link.folder("INBOX", write = false)
+        val f = link.current("INBOX")
         val validity = f.uidValidity
         val total = f.messageCount
         val unread = runCatching { f.unreadMessageCount }.getOrDefault(0).coerceAtLeast(0)
@@ -1842,3 +1872,31 @@ class MailClient(private val context: Context, private val accounts: AccountStor
 
 /** Something went wrong talking to a mail server; [message] is for people. */
 class MailException(message: String, cause: Throwable? = null) : Exception(message, cause)
+
+/** Asks the server for news about this open folder: new messages, removed ones. One round trip. */
+private fun IMAPFolder.news() {
+    doCommand(IMAPFolder.ProtocolCommand { p -> p.noop(); null })
+}
+
+/**
+ * [ask], and once more after asking the server for news when the answer isn't [complete]: a message that arrived
+ * since this connection last heard from the server (another connection may already have listed it) isn't known to it.
+ */
+private fun <T> IMAPFolder.again(complete: (T) -> Boolean, ask: () -> T): T {
+    val first = ask()
+    if (complete(first)) return first
+    news()
+    return ask()
+}
+
+/**
+ * Whether a server that refused a sign-in said it's about something that passes (too many connections, a mailbox
+ * in use, maintenance), not about the name or password. The codes are RFC 5530's; without one it goes by the words.
+ */
+internal fun refusedForNow(said: String): Boolean {
+    val code = Regex("\\[([A-Z-]+)[^\\]]*]", RegexOption.IGNORE_CASE).findAll(said).map { it.groupValues[1].uppercase() }.toSet()
+    if (code.any { it == "AUTHENTICATIONFAILED" || it == "AUTHORIZATIONFAILED" || it == "EXPIRED" || it == "WEBALERT" }) return false
+    if (code.any { it == "UNAVAILABLE" || it == "INUSE" || it == "LIMIT" || it == "SERVERBUG" }) return true
+    val s = said.lowercase()
+    return listOf("too many", "maximum number of connections", "connection limit", "temporar", "try again later", "server busy", "internal error").any { it in s }
+}

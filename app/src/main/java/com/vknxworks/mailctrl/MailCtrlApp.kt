@@ -25,6 +25,7 @@ class MailCtrlApp : Application() {
         super.onCreate()
         instance = this
         container = AppContainer(this)
+        container.finishReset()
         val c = container
         c.notifier.createChannels()
         // Passwords are sealed with the app PIN only while notifications are off: background checks need them.

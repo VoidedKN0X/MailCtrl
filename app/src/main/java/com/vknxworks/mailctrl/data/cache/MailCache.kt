@@ -525,16 +525,16 @@ class MailCache(
 
     // ------------------------------------------------------------------ syncing
 
-    /** What the phone has of a folder: its numbering and the newest [limit] message numbers. Null the first time. */
+    /** What the phone has of a folder: its numbering and its message numbers, the newest [limit] apart from the rest. Null the first time. */
     suspend fun known(accountId: String, folder: String, limit: Int): KnownRange? = withContext(Dispatchers.IO) {
         val db = readableDatabase
         val validity = db.rawQuery("SELECT validity FROM folder_sync WHERE account = ? AND folder = ?", arrayOf(accountId, folder))
             .use { c -> if (c.moveToFirst()) c.getLong(0) else null } ?: return@withContext null
         val uids = db.rawQuery(
-            "SELECT uid FROM messages WHERE account = ? AND folder = ? ORDER BY uid DESC LIMIT $limit",
+            "SELECT uid FROM messages WHERE account = ? AND folder = ? ORDER BY uid DESC",
             arrayOf(accountId, folder),
         ).use { c -> buildList { while (c.moveToNext()) add(c.getLong(0)) } }
-        KnownRange(validity, uids)
+        KnownRange(validity, uids.take(limit), uids.drop(limit))
     }
 
     /** Applies what changed on the server to a folder's list, all at once. */

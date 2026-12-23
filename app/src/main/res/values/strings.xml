@@ -63,6 +63,7 @@
     <string name="subject_control_chars">The subject contains a line break or another hidden control character. Retype the subject and try again.</string>
     <string name="html_crashed">This message couldn\'t be displayed.</string>
     <string name="error_connect">Can\'t reach the server. Check the address, the port and your connection (or your VPN).</string>
+    <string name="error_busy">The mail server doesn\'t let MailCtrl in right now. Your password isn\'t the problem: try again in a while.</string>
     <string name="error_generic">Something went wrong</string>
     <string name="error_load_title">Couldn\'t load this</string>
     <string name="error_locked">MailCtrl is locked. Unlock it to check this account.</string>
@@ -145,11 +146,16 @@
     <string name="lock_fingerprint_title">Unlock MailCtrl</string>
     <string name="lock_fingerprint_unavailable">Set up a fingerprint on this phone first</string>
     <string name="lock_forgot">Forgot PIN?</string>
-    <string name="lock_forgot_body">The PIN can\'t be recovered. Confirm it\'s you with your phone\'s own screen lock to turn the app lock off. Drafts encrypted with the old PIN are deleted, and accounts whose password was sealed with it ask for their password again. Your mail stays on your servers.</string>
+    <string name="lock_forgot_body">The PIN can\'t be recovered. Confirm with your phone\'s PIN, pattern or password to turn the app lock off. Drafts encrypted with the old PIN are deleted, and accounts whose password was sealed with it ask for their password again. Everything else stays.</string>
+    <string name="lock_erase_body">The PIN can\'t be recovered, and this phone\'s screen lock can\'t confirm it\'s you: it wasn\'t there when you last entered the PIN, or it was removed since. Without that, the app lock can only go together with everything MailCtrl keeps:\n\n• your accounts and their passwords\n• mail, drafts and messages waiting to be sent that are kept on this phone\n• your OpenPGP keys and S/MIME certificates (without a copy elsewhere, mail encrypted to them can\'t be read any more)\n• MailCtrl\'s settings\n\nMail on your servers stays, and can be read by anyone who can sign in to them. Files and keys you saved elsewhere also stay.</string>
+    <string name="lock_erase_continue">Continue</string>
+    <string name="lock_erase_sure_title">Erase it for good?</string>
+    <string name="lock_erase_sure_body">This can\'t be undone. MailCtrl closes and starts as if it was just installed.</string>
+    <string name="lock_erase_confirm">Erase everything</string>
+    <string name="lock_erase_failed">Android didn\'t erase anything. Try again, or clear MailCtrl\'s storage in Android\'s settings.</string>
     <string name="lock_forgot_screen_lock">Your phone\'s screen lock is asked for first, so only you can reset it.</string>
     <string name="lock_reset_prompt_failed">Couldn\'t show the screen lock prompt</string>
     <string name="lock_forgot_confirm">Confirm and reset</string>
-    <string name="lock_forgot_no_screen_lock">The PIN can\'t be recovered, and this phone has no screen lock to confirm it\'s you. To start over, clear MailCtrl\'s storage in Android\'s settings and add your accounts again (your mail stays on your servers).</string>
     <string name="lock_forgot_title">Forgot your PIN?</string>
     <string name="lock_locked">Locked</string>
     <string name="lock_mismatch">The PINs didn\'t match. Start again.</string>

@@ -63,6 +63,7 @@
     <string name="subject_control_chars">Der Betreff enthält einen Zeilenumbruch oder ein anderes verstecktes Steuerzeichen. Gib den Betreff neu ein und versuche es erneut.</string>
     <string name="html_crashed">Diese Nachricht konnte nicht angezeigt werden.</string>
     <string name="error_connect">Server nicht erreichbar. Prüfe Adresse, Port und deine Verbindung (oder dein VPN).</string>
+    <string name="error_busy">Der Mailserver lässt MailCtrl gerade nicht zu. Es liegt nicht am Passwort: Versuche es später erneut.</string>
     <string name="error_generic">Etwas ist schiefgelaufen</string>
     <string name="error_load_title">Konnte nicht geladen werden</string>
     <string name="error_locked">MailCtrl ist gesperrt. Entsperre es, um dieses Konto abzurufen.</string>
@@ -145,11 +146,16 @@
     <string name="lock_fingerprint_title">MailCtrl entsperren</string>
     <string name="lock_fingerprint_unavailable">Richte zuerst einen Fingerabdruck auf diesem Telefon ein</string>
     <string name="lock_forgot">PIN vergessen?</string>
-    <string name="lock_forgot_body">Die PIN lässt sich nicht wiederherstellen. Bestätige mit der Displaysperre deines Telefons, dass du es bist, um die App-Sperre auszuschalten. Mit der alten PIN verschlüsselte Entwürfe werden gelöscht, und Konten, deren Passwort damit versiegelt war, fragen erneut nach ihrem Passwort. Deine E-Mails bleiben auf deinen Servern.</string>
+    <string name="lock_forgot_body">Die PIN kann nicht wiederhergestellt werden. Bestätige mit PIN, Muster oder Passwort deines Smartphones, um die App-Sperre auszuschalten. Mit der alten PIN verschlüsselte Entwürfe werden gelöscht, und Konten, deren Passwort damit versiegelt war, fragen erneut nach dem Passwort. Alles andere bleibt.</string>
+    <string name="lock_erase_body">Die PIN kann nicht wiederhergestellt werden, und die Displaysperre dieses Smartphones kann nicht bestätigen, dass du es bist: Sie war noch nicht da, als du die PIN zuletzt eingegeben hast, oder wurde seitdem entfernt. Die App-Sperre lässt sich dann nur zusammen mit allem entfernen, was MailCtrl aufbewahrt:\n\n• deine Konten und ihre Passwörter\n• Mails, Entwürfe und noch nicht gesendete Nachrichten auf diesem Smartphone\n• deine OpenPGP-Schlüssel und S/MIME-Zertifikate (ohne Kopie anderswo sind damit verschlüsselte Mails nicht mehr lesbar)\n• die Einstellungen von MailCtrl\n\nMails auf deinen Servern bleiben und sind für alle lesbar, die sich dort anmelden können. Auch Dateien und Schlüssel, die du anderswo gespeichert hast, bleiben.</string>
+    <string name="lock_erase_continue">Weiter</string>
+    <string name="lock_erase_sure_title">Endgültig löschen?</string>
+    <string name="lock_erase_sure_body">Das lässt sich nicht rückgängig machen. MailCtrl schließt sich und startet wie frisch installiert.</string>
+    <string name="lock_erase_confirm">Alles löschen</string>
+    <string name="lock_erase_failed">Android hat nichts gelöscht. Versuche es erneut oder lösche den Speicher von MailCtrl in den Android-Einstellungen.</string>
     <string name="lock_forgot_screen_lock">Zuerst wird die Displaysperre deines Smartphones abgefragt, damit nur du zurücksetzen kannst.</string>
     <string name="lock_reset_prompt_failed">Displaysperre konnte nicht angezeigt werden</string>
     <string name="lock_forgot_confirm">Bestätigen und zurücksetzen</string>
-    <string name="lock_forgot_no_screen_lock">Die PIN lässt sich nicht wiederherstellen, und dieses Telefon hat keine Displaysperre, um zu bestätigen, dass du es bist. Um neu anzufangen, lösche den Speicher von MailCtrl in den Android-Einstellungen und füge deine Konten erneut hinzu (deine E-Mails bleiben auf deinen Servern).</string>
     <string name="lock_forgot_title">PIN vergessen?</string>
     <string name="lock_locked">Gesperrt</string>
     <string name="lock_mismatch">Die PINs stimmen nicht überein. Fang noch einmal an.</string>

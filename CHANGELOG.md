@@ -4,6 +4,24 @@ What changed in each MailCtrl release. Every release on the [Releases page](http
 
 To publish a new version: bump `versionCode` and `versionName` in `app/build.gradle.kts`, add a section here, and push to `main`. Pushes without a version bump only build; they don't make a release.
 
+## v0.14.5 (2026-12-23)
+
+Checked before this release was published, on a Galaxy S9 (Android 16) with made-up accounts and mail, against a test server (Dovecot) and a stand-in:
+- "Forgot PIN?" without a linked screen lock: both questions, everything erased, also when MailCtrl was ended right after confirming, and a reset that was cut off being finished at the next start.
+- The four mail fixes below. No crash.
+- Not tried on a phone: resetting with the phone's own PIN, because the test phone has no screen lock. Only automatic tests cover that part.
+
+### Fixed
+- **"Forgot PIN?" can no longer be passed with a screen lock somebody else just set.** Whoever held a phone without a screen lock could set one and then use it to turn the app lock off. The app lock is now linked to the screen lock the phone has while you enter the app PIN. Removing that screen lock breaks the link; changing it doesn't.
+- **Without such a link, the app lock can only go together with everything MailCtrl keeps on the phone:** accounts, mail, drafts, messages waiting to be sent, and your OpenPGP keys and S/MIME certificates. MailCtrl first says exactly what is erased and what stays, asks twice, and then lets Android clear its storage. Mail on your servers stays. Nothing is ever erased by itself.
+- **A reset that is cut off is finished at the next start**, before anything is shown.
+- **Messages that arrived in the last minute can be opened, deleted and flagged.** MailCtrl could list a new message and then say it wasn't on the server any more, or skip a delete without telling you.
+- **Messages deleted on another device also disappear further down a long folder.** Only the newest 300 were compared.
+- **"Too many connections" is no longer taken for a wrong password.** MailCtrl now says that the server doesn't let it in for the moment. "Instant with an open connection" tries again by itself; before, it stopped until you turned it off and on.
+- **"Instant with an open connection" also notices new mail when another message was removed at the same moment.**
+
+Already using the app lock? The link is made the next time you unlock with your PIN. Resetting asks for the phone's PIN, pattern or password; a fingerprint isn't enough. Keep a copy of your OpenPGP private key somewhere safe: erasing MailCtrl deletes it here for good.
+
 ## v0.14.4 (2026-12-21)
 
 No change to the app itself.

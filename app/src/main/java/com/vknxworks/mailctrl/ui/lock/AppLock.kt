@@ -1,7 +1,5 @@
 package com.vknxworks.mailctrl.ui.lock
 
-import androidx.compose.ui.text.style.TextOverflow
-import com.vknxworks.mailctrl.ui.theme.pulseBackground
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -52,41 +50,48 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.WindowInfo
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import com.vknxworks.mailctrl.ui.theme.CtrlColors
-import com.vknxworks.mailctrl.ui.theme.CtrlType
-import com.vknxworks.mailctrl.container
-import com.vknxworks.mailctrl.data.lock.LockVault
-import com.vknxworks.mailctrl.ui.components.ConfirmDialog
-import com.vknxworks.mailctrl.ui.components.LoadingView
-import com.vknxworks.mailctrl.ui.components.PillButton
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withContext
-import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.platform.WindowInfo
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.vknxworks.mailctrl.R
+import com.vknxworks.mailctrl.container
+import com.vknxworks.mailctrl.data.lock.LockReset
+import com.vknxworks.mailctrl.data.lock.LockVault
+import com.vknxworks.mailctrl.data.lock.OwnerKey
+import com.vknxworks.mailctrl.ui.components.ConfirmDialog
+import com.vknxworks.mailctrl.ui.components.CtrlAlertDialog
+import com.vknxworks.mailctrl.ui.components.LoadingView
+import com.vknxworks.mailctrl.ui.components.PillButton
+import com.vknxworks.mailctrl.ui.components.GuardedScreen
+import com.vknxworks.mailctrl.ui.theme.CtrlColors
+import com.vknxworks.mailctrl.ui.theme.CtrlType
+import com.vknxworks.mailctrl.ui.theme.pulseBackground
 import javax.crypto.Cipher
 import kotlin.math.roundToInt
-import androidx.compose.ui.res.stringResource
-import com.vknxworks.mailctrl.R
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * App lock state: whether the app is unlocked, and when it locks again. The secrets live in [LockVault].
@@ -258,32 +263,25 @@ object AppLock {
         }
     }
 
-    fun screenLockAvailable(context: Context): Boolean = runCatching {
-        context.getSystemService(BiometricManager::class.java)?.canAuthenticate(
-            BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.DEVICE_CREDENTIAL,
-        ) == BiometricManager.BIOMETRIC_SUCCESS
-    }.getOrDefault(false)
-
     /**
-     * The phone's own screen lock (or a strong fingerprint). Only used for "Forgot PIN?", to prove it's the phone's
-     * owner before the app lock is reset, so resetting it is not open to anyone who picks the phone up.
-     * [onResult] gets null when confirmed, an empty string when cancelled, or an error message.
+     * The phone's own PIN, pattern or password, for "Forgot PIN?". [cipher] comes from [LockVault.ownerCipher]
+     * and only works once the screen lock that was linked to this app lock was entered, so that is what decides,
+     * not the prompt's word. [onResult] gets null when confirmed, or an error message; cancelling calls
+     * [onCancel] instead.
      */
-    fun screenLockAuthenticate(activity: Activity, onResult: (String?) -> Unit) {
+    fun screenLockAuthenticate(activity: Activity, cipher: Cipher, onCancel: () -> Unit, onResult: (String?) -> Unit) {
         // Replaces a prompt that is still marked as open; its late answer (if any) is ignored.
         val (signal, finish) = openPrompt()
         try {
             val prompt = BiometricPrompt.Builder(activity)
                 .setTitle(activity.getString(R.string.lock_reset_prompt_title))
                 .setSubtitle(activity.getString(R.string.lock_reset_prompt_subtitle))
-                .setAllowedAuthenticators(
-                    BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.DEVICE_CREDENTIAL,
-                )
+                .setAllowedAuthenticators(BiometricManager.Authenticators.DEVICE_CREDENTIAL)
                 .build()
-            prompt.authenticate(signal, activity.mainExecutor, object : BiometricPrompt.AuthenticationCallback() {
+            prompt.authenticate(BiometricPrompt.CryptoObject(cipher), signal, activity.mainExecutor, object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                     if (!finish()) return
-                    onResult(null)
+                    onResult(if (OwnerKey.proves(result.cryptoObject?.cipher)) null else activity.getString(R.string.lock_prompt_failed))
                 }
 
                 override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
@@ -291,7 +289,7 @@ object AppLock {
                     // Cancelled: just back to the lock screen, without an error message.
                     val cancelled = errorCode == BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED ||
                         errorCode == BiometricPrompt.BIOMETRIC_ERROR_CANCELED
-                    onResult(if (cancelled) "" else errString.toString())
+                    if (cancelled) onCancel() else onResult(errString.toString())
                 }
             })
         } catch (e: Exception) {
@@ -324,6 +322,11 @@ tailrec fun Context.findActivity(): Activity? = when (this) {
 fun AppLockGate(content: @Composable () -> Unit) {
     val context = LocalContext.current
     val c = context.container
+    // "Forgot PIN?" is erasing, or was cut off and goes on first: nothing to see until it's done.
+    if (c.vault.unfinishedReset != null) {
+        Box(Modifier.fillMaxSize())
+        return
+    }
     val stored by c.settings.stored.collectAsState(initial = null)
     if (stored == null) {
         LoadingView()
@@ -416,7 +419,7 @@ private fun PinLockScreen() {
     var message by remember { mutableStateOf<String?>(null) }
     var checking by remember { mutableStateOf(false) }
     var lockout by remember { mutableLongStateOf(vault.lockoutRemaining()) }
-    var forgetting by remember { mutableStateOf(false) }
+    var forgetting by rememberSaveable { mutableStateOf(ForgotStep.NONE) }
     val bioAvailable = remember(AppLock.lockCount, AppLock.returns) {
         vault.biometricEnabled && AppLock.biometricAvailable(context) && !vault.pinRequired()
     }
@@ -497,26 +500,101 @@ private fun PinLockScreen() {
         showConfirm = pin.length >= LockVault.PIN_MIN && pin.length != vault.pinLength,
         onBiometric = if (bioAvailable) ({ askFingerprint() }) else null,
         bottom = {
-            TextButton(onClick = { forgetting = true }) { Text(stringResource(R.string.lock_forgot)) }
+            TextButton(onClick = { scope.launch { forgetting = firstForgotStep(vault) } }) { Text(stringResource(R.string.lock_forgot)) }
         },
     )
-    if (forgetting) {
-        val canReset = AppLock.screenLockAvailable(context)
-        ConfirmDialog(
-            title = stringResource(R.string.lock_forgot_title),
-            body = stringResource(if (canReset) R.string.lock_forgot_body else R.string.lock_forgot_no_screen_lock),
-            confirm = stringResource(if (canReset) R.string.lock_forgot_confirm else R.string.close),
-            onDismiss = { forgetting = false },
-        ) {
-            forgetting = false
-            val a = activity ?: return@ConfirmDialog
-            if (!canReset || a.isFinishing || a.isDestroyed) return@ConfirmDialog
-            // Only the phone's owner may reset it: confirm with the phone's own screen lock first.
-            AppLock.screenLockAuthenticate(a) { error ->
-                if (error == null) scope.launch { c.resetLock() } else if (error.isNotEmpty()) message = error
-            }
-        }
+    ForgotPinDialogs(
+        step = forgetting,
+        onStep = { forgetting = it },
+        vault = vault,
+        title = stringResource(R.string.lock_forgot_title),
+        confirmBody = stringResource(R.string.lock_forgot_body),
+        eraseBody = stringResource(R.string.lock_erase_body),
+        onError = { message = it },
+        onErase = { c.resetLock(LockReset.ERASE) },
+    ) {
+        c.resetLock(LockReset.KEEP)
     }
+}
+
+/** Which "Forgot PIN?" question is showing. */
+enum class ForgotStep { NONE, CONFIRM, ERASE, ERASE_SURE }
+
+/** The first question: confirming with the screen lock when it can prove something, otherwise erasing. */
+suspend fun firstForgotStep(vault: LockVault): ForgotStep =
+    if (withContext(Dispatchers.IO) { vault.ownerCipher() } != null) ForgotStep.CONFIRM else ForgotStep.ERASE
+
+/**
+ * "Forgot PIN?". With the screen lock that was linked to the app lock, [onConfirmed] keeps what the app has.
+ * Without it, whoever holds the phone could be anybody: then the lock only goes together with everything the
+ * app keeps, after saying what that is and asking twice.
+ */
+@Composable
+fun ForgotPinDialogs(
+    step: ForgotStep,
+    onStep: (ForgotStep) -> Unit,
+    vault: LockVault,
+    title: String,
+    confirmBody: String,
+    eraseBody: String,
+    onError: (String) -> Unit,
+    onErase: () -> Unit,
+    onConfirmed: () -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    if (step == ForgotStep.NONE) return
+    CtrlAlertDialog(
+        onDismissRequest = { onStep(ForgotStep.NONE) },
+        title = { Text(if (step == ForgotStep.ERASE_SURE) stringResource(R.string.lock_erase_sure_title) else title) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                GuardedScreen()
+                Text(
+                    when (step) {
+                        ForgotStep.CONFIRM -> confirmBody
+                        ForgotStep.ERASE -> eraseBody
+                        else -> stringResource(R.string.lock_erase_sure_body)
+                    },
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                when (step) {
+                    ForgotStep.ERASE -> onStep(ForgotStep.ERASE_SURE)
+                    ForgotStep.ERASE_SURE -> {
+                        onStep(ForgotStep.NONE)
+                        onErase()
+                    }
+                    else -> scope.launch {
+                        val cipher = withContext(Dispatchers.IO) { vault.ownerCipher() }
+                        if (cipher == null) {
+                            // The screen lock was removed while the question was open.
+                            onStep(ForgotStep.ERASE)
+                            return@launch
+                        }
+                        onStep(ForgotStep.NONE)
+                        val a = context.findActivity() ?: return@launch
+                        if (a.isFinishing || a.isDestroyed) return@launch
+                        AppLock.screenLockAuthenticate(a, cipher, onCancel = {}) { error -> if (error == null) onConfirmed() else onError(error) }
+                    }
+                }
+            }) {
+                Text(
+                    stringResource(
+                        when (step) {
+                            ForgotStep.CONFIRM -> R.string.lock_forgot_confirm
+                            ForgotStep.ERASE -> R.string.lock_erase_continue
+                            else -> R.string.lock_erase_confirm
+                        },
+                    ),
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+        },
+        dismissButton = { TextButton(onClick = { onStep(ForgotStep.NONE) }) { Text(stringResource(R.string.cancel)) } },
+    )
 }
 
 /**

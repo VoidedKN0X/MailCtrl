@@ -34,14 +34,17 @@ import javax.crypto.spec.SecretKeySpec
  *     stops working when a new fingerprint is added.
  * - Wrong PINs lock the screen for 30 seconds after 5 tries, doubling up to 15 minutes. The counter
  *   survives restarts and the wait can't be skipped by changing the clock.
+ * - "Forgot PIN?" only keeps what the app has with the screen lock the phone had when the PIN was entered
+ *   ([OwnerKey]).
  * - The PIN is needed instead of the fingerprint after the phone restarts, and at least every 72 hours.
  *
  * Nothing here ever stores the PIN itself.
  */
-class LockVault(context: Context, private val aliasPrefix: String, prefsName: String = "app_lock_vault") {
+class LockVault(context: Context, private val aliasPrefix: String, prefsName: String = "app_lock_vault") : ResetNote {
     private val appContext = context.applicationContext
     private val prefs = appContext.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
     private val random = SecureRandom()
+    private val owner = OwnerKey("${aliasPrefix}_lock_owner", PhoneOwnerKeystore(appContext))
 
     private var _enabled by mutableStateOf(prefs.contains(K_PIN_WRAPPED))
     /** A PIN is set, so the app lock is on. */
@@ -50,6 +53,20 @@ class LockVault(context: Context, private val aliasPrefix: String, prefsName: St
     private var _bio by mutableStateOf(prefs.contains(K_BIO_WRAPPED))
     /** Fingerprint unlock is set up. */
     val biometricEnabled: Boolean get() = _enabled && _bio
+
+    private var _reset by mutableStateOf(prefs.getString(K_RESET, null))
+    /** A reset ("Forgot PIN?") that started and didn't finish yet: nothing is shown until it has. */
+    override val unfinishedReset: String? get() = _reset
+
+    override fun startReset(what: String) {
+        prefs.edit().putString(K_RESET, what).commit()
+        _reset = what
+    }
+
+    override fun cancelReset() {
+        prefs.edit().remove(K_RESET).commit()
+        _reset = null
+    }
 
     /** Number of digits in the PIN, so the lock screen can check it as soon as it's complete. */
     val pinLength: Int get() = prefs.getInt(K_PIN_LENGTH, 0)
@@ -74,6 +91,8 @@ class LockVault(context: Context, private val aliasPrefix: String, prefsName: St
         _enabled = true
         vaultKey = key
         markPinUsed()
+        owner.forget()
+        owner.link()
     }
 
     /** Changes the PIN while unlocked. The vault key stays the same, so nothing has to be encrypted again. */
@@ -120,10 +139,18 @@ class LockVault(context: Context, private val aliasPrefix: String, prefsName: St
         failedAttempts = 0
         vaultKey = key
         markPinUsed()
+        // Also for a lock set up before the link existed, or a phone that got a screen lock later.
+        owner.link()
         return PinResult.Ok
     }
 
     enum class PinResult { Ok, Wrong, LockedOut }
+
+    /**
+     * For "Forgot PIN?": a cipher that only the phone's screen lock can unlock, or null when no screen lock was
+     * linked to this app lock or it was removed since ([OwnerKey]). Asks the secure hardware: off the main thread.
+     */
+    fun ownerCipher(): Cipher? = owner.cipher()
 
     /** PBKDF2 stretches the PIN, then the hardware-only key mixes in a secret that never leaves the phone. */
     private fun deriveKek(pin: String, salt: ByteArray): ByteArray {
@@ -241,13 +268,15 @@ class LockVault(context: Context, private val aliasPrefix: String, prefsName: St
     }
 
     /** Turns the lock off and forgets every key. Decrypt what you need with [open] first. */
-    fun disable() {
+    override fun disable() {
         close()
         deleteKey(bioAlias)
         deleteKey(pepperAlias)
+        owner.forget()
         prefs.edit().clear().commit()
         _enabled = false
         _bio = false
+        _reset = null
     }
 
     /** Encrypts [plain] with the vault key. Only while unlocked. */
@@ -342,6 +371,7 @@ class LockVault(context: Context, private val aliasPrefix: String, prefsName: St
         private const val K_BIO_WRAPPED = "bio_wrapped_key"
         private const val K_PIN_AT = "pin_used_elapsed"
         private const val K_PIN_BOOT = "pin_used_boot"
+        private const val K_RESET = "reset"
         private const val K_FAILED = "pin_failed"
         private const val K_LOCKOUT_REMAINING = "lockout_remaining"
         private const val K_LOCKOUT_BASE = "lockout_base_elapsed"
