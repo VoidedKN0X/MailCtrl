@@ -4,6 +4,13 @@ What changed in each MailCtrl release. Every release on the [Releases page](http
 
 To publish a new version: bump `versionCode` and `versionName` in `app/build.gradle.kts`, add a section here, and push to `main`. Pushes without a version bump only build; they don't make a release.
 
+## v0.14.6 (2026-12-23)
+
+Checked before this release was published, with test builds on a Samsung Galaxy S9, a made-up account and a stand-in mail server: updating from 0.14.5 with the app lock on keeps the account and the messages, and tapping Inbox after scrolling down goes back to the top (Folders and Search had too little on them to scroll; the side rail was not tried).
+
+### Fixed
+- **Tap the tab you're on to go back to the top** of its page, in the bar at the bottom and in the side rail in landscape. Until now that did nothing.
+
 ## v0.14.5 (2026-12-23)
 
 Checked before this release was published, on a Galaxy S9 (Android 16) with made-up accounts and mail, against a test server (Dovecot) and a stand-in:
