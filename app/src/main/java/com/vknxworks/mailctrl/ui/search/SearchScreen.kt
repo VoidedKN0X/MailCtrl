@@ -48,6 +48,8 @@ import com.vknxworks.mailctrl.ui.components.ctrlFieldColors
 import com.vknxworks.mailctrl.ui.components.friendlyMessage
 import com.vknxworks.mailctrl.ui.inbox.MessageList
 import com.vknxworks.mailctrl.ui.nav.LocalNavigator
+import com.vknxworks.mailctrl.ui.nav.SearchRoute
+import com.vknxworks.mailctrl.ui.nav.rememberTabListState
 import com.vknxworks.mailctrl.ui.theme.Gutter
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -167,6 +169,7 @@ fun SearchScreen() {
                 modifier = Modifier.padding(bottom = LocalBottomClearance.current),
             )
             else -> MessageList(
+                state = rememberTabListState(SearchRoute),
                 headers = list.orEmpty(),
                 accountNames = null,
                 refreshing = searching,

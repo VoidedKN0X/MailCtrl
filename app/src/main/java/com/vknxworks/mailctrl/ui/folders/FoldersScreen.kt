@@ -63,7 +63,9 @@ import com.vknxworks.mailctrl.ui.inbox.folderIcon
 import com.vknxworks.mailctrl.ui.inbox.folderName
 import com.vknxworks.mailctrl.ui.nav.AccountSetupRoute
 import com.vknxworks.mailctrl.ui.nav.DraftsRoute
+import com.vknxworks.mailctrl.ui.nav.FoldersRoute
 import com.vknxworks.mailctrl.ui.nav.LocalNavigator
+import com.vknxworks.mailctrl.ui.nav.rememberTabScrollState
 import com.vknxworks.mailctrl.ui.theme.CtrlColors
 import com.vknxworks.mailctrl.ui.theme.CtrlType
 import com.vknxworks.mailctrl.ui.theme.Gutter
@@ -110,7 +112,7 @@ fun FoldersScreen() {
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         TabTitle(stringResource(R.string.tab_folders))
         PullToRefreshBox(isRefreshing = refreshing, onRefresh = { refresh() }, modifier = Modifier.fillMaxSize()) {
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp + LocalBottomClearance.current)) {
+            Column(Modifier.fillMaxSize().verticalScroll(rememberTabScrollState(FoldersRoute)).padding(bottom = 24.dp + LocalBottomClearance.current)) {
                 if (settings.unifiedInbox && accounts.size > 1) {
                     Group {
                         GroupRow(

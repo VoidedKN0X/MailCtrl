@@ -3,6 +3,8 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.graphicsLayer
 
+import com.vknxworks.mailctrl.ui.nav.InboxRoute
+import com.vknxworks.mailctrl.ui.nav.rememberTabListState
 import com.vknxworks.mailctrl.ui.theme.PulseRingHero
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -235,7 +237,7 @@ fun InboxScreen() {
     LaunchedEffect(Unit) { if (c.settings.current().notifyEnabled) access.askOnce() }
 
     val unread = if (selectedId != null) page?.unread ?: 0 else headers?.count { !it.seen } ?: 0
-    val listState = rememberLazyListState()
+    val listState = rememberTabListState(InboxRoute)
     val expandedFab by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 } }
     val names = remember(accounts, selectedId) {
         if (selectedId == null && accounts.size > 1) accounts.associate { it.id to AccountTag(it.title, accountColor(it)) } else null
