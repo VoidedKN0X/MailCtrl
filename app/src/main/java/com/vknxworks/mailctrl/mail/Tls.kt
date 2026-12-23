@@ -101,7 +101,7 @@ class ServerTrust(private val host: String, private val pinned: Collection<Strin
         fun matchesHost(cert: X509Certificate, host: String): Boolean {
             val h = host.trim().trimEnd('.').lowercase(Locale.ROOT)
             val names = runCatching { cert.subjectAlternativeNames }.getOrNull().orEmpty()
-            // Literal addresses only (no name lookup): 192.168.1.10 or an IPv6 address.
+            // Literal addresses only (no name lookup): 192.168.0.10 or an IPv6 address.
             val isIp = Regex("^\\d{1,3}(\\.\\d{1,3}){3}$").matches(h) ||
                 (h.contains(':') && h.all { it.isDigit() || it == '.' || it == ':' || it in 'a'..'f' })
             if (isIp) {
