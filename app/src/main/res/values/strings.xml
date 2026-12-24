@@ -88,6 +88,8 @@
     <string name="flagged">Flagged</string>
     <string name="folder_drafts">Drafts</string>
     <string name="folder_empty">Nothing in this folder</string>
+    <string name="list_closed">Your list can\'t be opened right now</string>
+    <string name="list_closed_body">This phone\'s secure storage doesn\'t answer. Your mail is still there, and MailCtrl keeps trying.</string>
     <string name="folder_inbox">Inbox</string>
     <string name="folder_junk">Junk</string>
     <string name="folder_sent">Sent</string>

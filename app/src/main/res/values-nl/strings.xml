@@ -89,6 +89,8 @@
     <string name="flagged">Gemarkeerd</string>
     <string name="folder_drafts">Concepten</string>
     <string name="folder_empty">Niets in deze map</string>
+    <string name="list_closed">Je lijst kan nu niet geopend worden</string>
+    <string name="list_closed_body">De beveiligde opslag van deze telefoon antwoordt niet. Je mail is er nog, en MailCtrl blijft het proberen.</string>
     <string name="folder_inbox">Inbox</string>
     <string name="folder_junk">Ongewenst</string>
     <string name="folder_sent">Verzonden</string>

@@ -88,6 +88,8 @@
     <string name="flagged">Markiert</string>
     <string name="folder_drafts">Entwürfe</string>
     <string name="folder_empty">Nichts in diesem Ordner</string>
+    <string name="list_closed">Deine Liste lässt sich gerade nicht öffnen</string>
+    <string name="list_closed_body">Der sichere Speicher dieses Telefons antwortet nicht. Deine Mails sind noch da, und MailCtrl versucht es weiter.</string>
     <string name="folder_inbox">Posteingang</string>
     <string name="folder_junk">Spam</string>
     <string name="folder_sent">Gesendet</string>

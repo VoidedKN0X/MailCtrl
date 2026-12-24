@@ -16,6 +16,7 @@ import com.vknxworks.mailctrl.mail.KnownRange
 import com.vknxworks.mailctrl.mail.MessageHeader
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -85,7 +86,7 @@ class ListVersions(private val all: Int = 0, private val folders: Map<String, In
 class MailCache(
     context: Context,
     private val dataKey: DataKeyStore,
-    scope: CoroutineScope,
+    private val scope: CoroutineScope,
 ) : SQLiteOpenHelper(context, "mailcache.db", null, 3) {
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -265,9 +266,29 @@ class MailCache(
                 }
             }
         }
-        // Not while the phone's secure storage only doesn't answer right now.
-        if (unreadable.isNotEmpty() && dataKey.state == DataKeyStore.State.OPEN) dropUnreadable(unreadable)
+        if (unreadable.isNotEmpty()) {
+            // Not while the phone's secure storage only doesn't answer right now: then they're read once it does.
+            if (dataKey.state == DataKeyStore.State.OPEN) dropUnreadable(unreadable) else readAgainLater()
+        }
         return list
+    }
+
+    private val _closed = MutableStateFlow(false)
+    /** Lists are on the phone but can't be read right now, so an empty one doesn't mean there is no mail. */
+    val closed: StateFlow<Boolean> = _closed.asStateFlow()
+
+    /** Asks the secure storage again, with longer and longer pauses, and has the lists read once it answers. */
+    private fun readAgainLater() {
+        if (!_closed.compareAndSet(expect = false, update = true)) return
+        scope.launch(Dispatchers.IO) {
+            var pause = 1_500L
+            while (dataKey.toSave() == null) {
+                delay(pause)
+                pause = (pause * 2).coerceAtMost(60_000L)
+            }
+            _closed.value = false
+            changedEverywhere()
+        }
     }
 
     /**

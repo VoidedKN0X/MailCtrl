@@ -39,6 +39,7 @@ import androidx.compose.material.icons.outlined.DoneAll
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Inbox
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
@@ -169,6 +170,7 @@ fun InboxScreen() {
     // further down as you scroll, so a change doesn't read (and decrypt) every message the phone has of it.
     // The list only reads again when one of the inboxes it shows changed.
     val lists by c.cache.listVersions.collectAsStateWithLifecycle()
+    val closed by c.cache.closed.collectAsStateWithLifecycle()
     val listVersion = lists.of(ids, MailActions.INBOX)
     var floor by rememberSaveable(selectedId) { mutableStateOf<Long?>(null) }
     var floorMoves by remember(selectedId) { mutableIntStateOf(0) }
@@ -320,6 +322,8 @@ fun InboxScreen() {
             ) {
                 if (problems.any { it.accountId in ids }) {
                     MessageView(Icons.Outlined.CloudOff, stringResource(R.string.error_load_title), null, actionLabel = stringResource(R.string.retry), onAction = { refresh() })
+                } else if (closed) {
+                    MessageView(Icons.Outlined.Lock, stringResource(R.string.list_closed), stringResource(R.string.list_closed_body))
                 } else {
                     InboxZero(Modifier.padding(bottom = LocalBottomClearance.current))
                 }
@@ -399,6 +403,7 @@ fun FolderScreen(accountId: String, folder: String) {
     // Read from the newest message down to a floor that moves down as you scroll (see InboxScreen), and only
     // again when this folder's list changed.
     val lists by c.cache.listVersions.collectAsStateWithLifecycle()
+    val closed by c.cache.closed.collectAsStateWithLifecycle()
     val listVersion = lists.of(accountId, folder)
     var floor by rememberSaveable(accountId, folder) { mutableStateOf<Long?>(null) }
     var floorMoves by remember(accountId, folder) { mutableIntStateOf(0) }
@@ -511,6 +516,8 @@ fun FolderScreen(accountId: String, folder: String) {
             // Not known to be empty when the server couldn't be asked.
             if (problem != null) {
                 MessageView(Icons.Outlined.CloudOff, stringResource(R.string.error_load_title), null, actionLabel = stringResource(R.string.retry), onAction = { refresh() })
+            } else if (closed) {
+                MessageView(Icons.Outlined.Lock, stringResource(R.string.list_closed), stringResource(R.string.list_closed_body))
             } else {
                 MessageView(Icons.Outlined.Inbox, stringResource(R.string.folder_empty), null)
             }

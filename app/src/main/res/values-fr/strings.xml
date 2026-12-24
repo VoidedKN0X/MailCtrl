@@ -88,6 +88,8 @@
     <string name="flagged">Suivi</string>
     <string name="folder_drafts">Brouillons</string>
     <string name="folder_empty">Rien dans ce dossier</string>
+    <string name="list_closed">Votre liste ne peut pas être ouverte pour le moment</string>
+    <string name="list_closed_body">Le stockage sécurisé de ce téléphone ne répond pas. Vos messages sont toujours là, et MailCtrl continue d\'essayer.</string>
     <string name="folder_inbox">Boîte de réception</string>
     <string name="folder_junk">Indésirables</string>
     <string name="folder_sent">Envoyés</string>
