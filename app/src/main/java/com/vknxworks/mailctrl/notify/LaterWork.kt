@@ -93,6 +93,9 @@ object Sending {
     /** How often it's tried again by itself. */
     const val MAX_TRIES = 5
 
+    /** While the server can't be reached at all: with ever longer pauses, a day or more. Then you're told. */
+    private const val MAX_UNREACHED = 12
+
     suspend fun send(context: Context, c: AppContainer, id: String, tries: Int): SendResult {
         fun text(res: Int) = context.getString(res)
         val claimed = try {
@@ -170,7 +173,7 @@ object Sending {
             end = SendEnd.HELD
         } catch (e: Throwable) {
             // Only when the server was never reached is another try certain not to send it twice.
-            if (LaterWork.neverConnected(e) && tries < MAX_TRIES) {
+            if (LaterWork.neverConnected(e) && tries < MAX_UNREACHED) {
                 end = SendEnd.LATER
             } else {
                 error = e.friendlyMessage()

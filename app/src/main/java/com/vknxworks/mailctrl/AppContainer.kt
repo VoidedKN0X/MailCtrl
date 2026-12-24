@@ -218,6 +218,7 @@ class AppContainer(val context: Context) {
                     outbox.reschedule(item.id, now)
                     LaterWork.send(context, item.id, now)
                 }
+                sendDue()
             }
         }
     }
@@ -277,6 +278,20 @@ class AppContainer(val context: Context) {
             else -> r.error?.let { if (back) str(R.string.send_failed, it) else it } ?: return
         }
         withContext(Dispatchers.Main) { Toast.makeText(context, say, if (r.end == SendEnd.SENT) Toast.LENGTH_SHORT else Toast.LENGTH_LONG).show() }
+    }
+
+    /**
+     * MailCtrl is opened: what is due goes now, rather than after WorkManager's next pause. One that is being sent
+     * already is left alone.
+     */
+    suspend fun sendDue() {
+        if (backgroundBlocked()) return
+        val now = System.currentTimeMillis()
+        outbox.load().filter { it.sendAt <= now && it.error == null }.forEach { item ->
+            val r = runCatching { Sending.send(context, this, item.id, tries = 0) }.getOrNull()
+            // WorkManager may have found it busy meanwhile and be done with it.
+            if (r?.end == SendEnd.LATER || r?.end == SendEnd.COPY_LATER) LaterWork.send(context, item.id, now)
+        }
     }
 
     /** Sends a waiting message now instead of at its time. */

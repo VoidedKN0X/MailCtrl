@@ -88,6 +88,7 @@ class MailCtrlApp : Application() {
                 signInAhead()
                 // Snoozed messages whose time passed while the phone slept show again as soon as MailCtrl opens.
                 c.appScope.launch { runCatching { c.wakeSnoozed() } }
+                c.appScope.launch { runCatching { c.sendDue() } }
             }
 
             override fun onStop(owner: LifecycleOwner) {
