@@ -59,6 +59,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.WindowInfo
@@ -433,6 +434,7 @@ private fun LockBadge() {
 @Composable
 private fun PinLockScreen() {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val c = context.container
     val vault = c.vault
     val activity = context.findActivity()
@@ -467,17 +469,17 @@ private fun PinLockScreen() {
         if (a.isFinishing || a.isDestroyed) return
         val cipher = vault.biometricUnlockCipher() ?: run {
             message = when {
-                vault.fingerprintsChanged -> context.getString(if (vault.pinKeyLost) R.string.lock_lost_fingerprint_changed else R.string.lock_fingerprint_changed)
-                vault.pinKeyLost -> context.getString(R.string.lock_lost_fingerprint_failed)
+                vault.fingerprintsChanged -> resources.getString(if (vault.pinKeyLost) R.string.lock_lost_fingerprint_changed else R.string.lock_fingerprint_changed)
+                vault.pinKeyLost -> resources.getString(R.string.lock_lost_fingerprint_failed)
                 else -> null
             }
             if (vault.pinKeyLost) fingerprintFailed = true
             return
         }
-        AppLock.biometricPrompt(a, context.getString(R.string.lock_fingerprint_title), context.getString(R.string.lock_fingerprint_subtitle), cipher, onError = { message = it }) { unlocked ->
+        AppLock.biometricPrompt(a, resources.getString(R.string.lock_fingerprint_title), resources.getString(R.string.lock_fingerprint_subtitle), cipher, onError = { message = it }) { unlocked ->
             when {
                 !vault.unlockWithBiometric(unlocked) -> {
-                    message = context.getString(if (vault.pinKeyLost) R.string.lock_lost_fingerprint_failed else R.string.lock_fingerprint_failed)
+                    message = resources.getString(if (vault.pinKeyLost) R.string.lock_lost_fingerprint_failed else R.string.lock_fingerprint_failed)
                     if (vault.pinKeyLost) fingerprintFailed = true
                 }
                 vault.pinKeyLost -> AppLock.renewing = true
@@ -510,13 +512,13 @@ private fun PinLockScreen() {
                 LockVault.PinResult.NotTried -> {
                     keyLost = withContext(Dispatchers.Default) { vault.checkPinKey() } == LockVault.PinKey.Lost
                     tryPin = false
-                    message = if (keyLost) null else context.getString(R.string.lock_no_answer)
+                    message = if (keyLost) null else resources.getString(R.string.lock_no_answer)
                 }
                 LockVault.PinResult.Wrong, LockVault.PinResult.LockedOut -> {
                     keyLost = withContext(Dispatchers.Default) { vault.checkPinKey() } == LockVault.PinKey.Lost
                     if (keyLost) tryPin = false
                     lockout = vault.lockoutRemaining()
-                    message = if (keyLost) null else context.getString(R.string.lock_wrong_pin)
+                    message = if (keyLost) null else resources.getString(R.string.lock_wrong_pin)
                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                     for (x in listOf(18f, -14f, 10f, -6f, 0f)) shake.animateTo(x, tween(45))
                 }
@@ -548,7 +550,7 @@ private fun PinLockScreen() {
                     scope.launch {
                         keyLost = withContext(Dispatchers.Default) { vault.checkPinKey() } == LockVault.PinKey.Lost
                         asking = false
-                        if (keyLost) message = context.getString(R.string.lock_key_still_lost)
+                        if (keyLost) message = resources.getString(R.string.lock_key_still_lost)
                     }
                 },
             ) { Text(stringResource(R.string.lock_try_again), color = CtrlColors.AccentText) }
@@ -697,6 +699,7 @@ private fun PinSetupScreen(
     verifyOnly: Boolean = false,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val vault = context.container.vault
     val activity = context.findActivity()
     val scope = rememberCoroutineScope()
@@ -730,7 +733,7 @@ private fun PinSetupScreen(
     fun finish(newPin: String) {
         busy = true
         scope.launch {
-            runCatching { onDone(newPin) }.onFailure { busy = false; wrong(context.getString(R.string.lock_save_failed)) }
+            runCatching { onDone(newPin) }.onFailure { busy = false; wrong(resources.getString(R.string.lock_save_failed)) }
         }
     }
 
@@ -750,14 +753,14 @@ private fun PinSetupScreen(
                         if (verifyOnly) finish(entered) else step = 1
                     } else {
                         lockout = vault.lockoutRemaining()
-                        wrong(context.getString(if (result == LockVault.PinResult.NotTried) R.string.lock_no_answer else R.string.lock_wrong_pin))
+                        wrong(resources.getString(if (result == LockVault.PinResult.NotTried) R.string.lock_no_answer else R.string.lock_wrong_pin))
                     }
                 }
             }
             1 -> {
                 if (pin.length < LockVault.PIN_MIN) return
                 if (pin.toSet().size == 1 || "0123456789012".contains(pin) || "9876543210987".contains(pin)) {
-                    wrong(context.getString(R.string.lock_too_easy))
+                    wrong(resources.getString(R.string.lock_too_easy))
                     return
                 }
                 first = pin
@@ -769,7 +772,7 @@ private fun PinSetupScreen(
                 if (pin != first) {
                     first = ""
                     step = 1
-                    wrong(context.getString(R.string.lock_mismatch))
+                    wrong(resources.getString(R.string.lock_mismatch))
                     return
                 }
                 finish(pin)

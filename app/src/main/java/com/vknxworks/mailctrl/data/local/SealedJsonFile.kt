@@ -108,8 +108,12 @@ class SealedJsonFile<T>(
         if (loaded && !unreadable) return
         val first = !loaded
         loaded = true
-        if (!file.exists() && tmp.exists() && open(tmp) != null) tmp.renameTo(file)
-        if (file.exists()) {
+        val only = if (!file.exists() && tmp.exists()) open(tmp) else null
+        if (only != null && !tmp.renameTo(file)) {
+            // It can't take the file's place now, but what it holds counts all the same.
+            unreadable = false
+            value = joined(only)
+        } else if (file.exists()) {
             val opened = open(file)
             unreadable = opened == null
             if (opened != null) value = joined(opened)

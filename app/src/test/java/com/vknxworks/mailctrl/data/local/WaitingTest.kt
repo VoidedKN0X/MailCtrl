@@ -173,5 +173,17 @@ class WaitingTest {
         assertTrue(pending().add(change.copy(uids = listOf(9))))
         assertArrayEquals(bytes, dir.listFiles()!!.single { it.name.startsWith("pending.bin.tmp.left-") }.readBytes())
         assertEquals(1, pending().all().size)
+
+        // It opens, but can't take the file's place at that moment: what it holds is not lost to the next save.
+        assertTrue(f.renameTo(tmp))
+        val waiting = pending()
+        assertTrue(dir.setWritable(false))
+        try {
+            assertEquals(1, waiting.all().size)
+        } finally {
+            dir.setWritable(true)
+        }
+        assertTrue(waiting.add(change.copy(uids = listOf(10))))
+        assertEquals(2, pending().all().size)
     }
 }

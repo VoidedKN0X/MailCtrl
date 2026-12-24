@@ -57,6 +57,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -379,6 +380,7 @@ private fun parseAddresses(text: String): List<Address>? {
 @Composable
 private fun ComposeForm(draftId: String, start: Start, loadProblem: String?) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val c = context.container
     val nav = LocalNavigator.current
     val accounts by c.accounts.accounts.collectAsStateWithLifecycle()
@@ -541,33 +543,33 @@ private fun ComposeForm(draftId: String, start: Start, loadProblem: String?) {
         val ccList = parseAddresses(cc)
         val bccList = parseAddresses(bcc)
         if (toList == null || ccList == null || bccList == null) {
-            Toast.makeText(context, context.getString(R.string.bad_address), Toast.LENGTH_LONG).show()
+            Toast.makeText(context, resources.getString(R.string.bad_address), Toast.LENGTH_LONG).show()
             return
         }
         if (toList.isEmpty() && ccList.isEmpty() && bccList.isEmpty()) {
-            Toast.makeText(context, context.getString(R.string.no_recipient), Toast.LENGTH_LONG).show()
+            Toast.makeText(context, resources.getString(R.string.no_recipient), Toast.LENGTH_LONG).show()
             return
         }
         if (subject.hasControlChars()) {
-            Toast.makeText(context, context.getString(R.string.subject_control_chars), Toast.LENGTH_LONG).show()
+            Toast.makeText(context, resources.getString(R.string.subject_control_chars), Toast.LENGTH_LONG).show()
             return
         }
         // Never sent unprotected by surprise: a missing key or certificate stops it here, with the reason.
         if (useSmime && (encrypt || sign)) {
             if (ownCert == null) {
-                Toast.makeText(context, context.getString(R.string.smime_error_no_own_cert), Toast.LENGTH_LONG).show()
+                Toast.makeText(context, resources.getString(R.string.smime_error_no_own_cert), Toast.LENGTH_LONG).show()
                 return
             }
             if (encrypt && missing.isNotEmpty()) {
-                Toast.makeText(context, context.getString(R.string.smime_error_missing_certs, missing.joinToString(", ")), Toast.LENGTH_LONG).show()
+                Toast.makeText(context, resources.getString(R.string.smime_error_missing_certs, missing.joinToString(", ")), Toast.LENGTH_LONG).show()
                 return
             }
         } else if ((encrypt || sign) && ownKey == null) {
-            Toast.makeText(context, context.getString(R.string.pgp_error_no_own_key), Toast.LENGTH_LONG).show()
+            Toast.makeText(context, resources.getString(R.string.pgp_error_no_own_key), Toast.LENGTH_LONG).show()
             return
         }
         if (encrypt && missing.isNotEmpty()) {
-            Toast.makeText(context, context.getString(R.string.pgp_error_missing_keys, missing.joinToString(", ")), Toast.LENGTH_LONG).show()
+            Toast.makeText(context, resources.getString(R.string.pgp_error_missing_keys, missing.joinToString(", ")), Toast.LENGTH_LONG).show()
             return
         }
         if (!useSmime && sign && signer == null && ownKey != null && !c.pgp.isOpen(ownKey.info.fingerprint)) {
@@ -576,11 +578,11 @@ private fun ComposeForm(draftId: String, start: Start, loadProblem: String?) {
         }
         // Never sent without a file that is still being added.
         if (adding > 0) {
-            Toast.makeText(context, context.getString(R.string.attachment_adding), Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, resources.getString(R.string.attachment_adding), Toast.LENGTH_SHORT).show()
             return
         }
         files.firstOrNull { it.id in gone }?.let {
-            Toast.makeText(context, context.getString(R.string.attachment_unreadable, it.name), Toast.LENGTH_LONG).show()
+            Toast.makeText(context, resources.getString(R.string.attachment_unreadable, it.name), Toast.LENGTH_LONG).show()
             return
         }
         val d = draft().copy(accountId = a.id, to = toList, cc = ccList, bcc = bccList, toText = null, ccText = null, bccText = null)
@@ -589,7 +591,7 @@ private fun ComposeForm(draftId: String, start: Start, loadProblem: String?) {
         val fwdFolder = start.forwardFolder
         val fwdUid = start.forwardUid
         finished = true
-        if (at == null) Toast.makeText(context, context.getString(R.string.sending), Toast.LENGTH_SHORT).show()
+        if (at == null) Toast.makeText(context, resources.getString(R.string.sending), Toast.LENGTH_SHORT).show()
         c.send(d, attachments = {
             val out = mutableListOf<OutgoingAttachment>()
             var total = 0L
