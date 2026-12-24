@@ -23,6 +23,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.vknxworks.mailctrl.R
+import com.vknxworks.mailctrl.mail.CID
+import com.vknxworks.mailctrl.mail.cidNames
 import com.vknxworks.mailctrl.ui.theme.CtrlColors
 import java.io.ByteArrayInputStream
 import java.util.concurrent.atomic.AtomicBoolean
@@ -39,9 +41,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 fun prepareHtml(html: String, inlineImages: Map<String, String>, remote: Boolean, dark: Boolean = false): String {
     // A <meta http-equiv="refresh"> would make the page try to go somewhere by itself: it's removed.
     val withInline = CID.replace(META_REFRESH.replace(html, "")) { m ->
-        val id = m.groupValues[1].trim()
-        val decoded = runCatching { java.net.URLDecoder.decode(id, "UTF-8") }.getOrDefault(id)
-        inlineImages[id] ?: inlineImages[decoded] ?: "data:,"
+        cidNames(m.groupValues[1]).firstNotNullOfOrNull { inlineImages[it] } ?: "data:,"
     }
     val net = if (remote) " https: http:" else ""
     val csp = "default-src 'none'; img-src data:$net; style-src 'unsafe-inline'$net; font-src data:$net; " +
@@ -77,9 +77,6 @@ private val DARK_STYLE = """
       picture img { filter: none; }
     </style>
 """.trimIndent()
-
-/** cid: links to pictures sent inside the message. */
-private val CID = Regex("""(?i)cid:([^"'\s>)]+)""")
 
 /** <meta http-equiv="refresh" …>, which redirects the page without a tap. */
 private val META_REFRESH = Regex("""(?is)<meta[^>]*http-equiv\s*=\s*["']?\s*refresh[^>]*>""")

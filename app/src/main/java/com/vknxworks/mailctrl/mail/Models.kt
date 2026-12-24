@@ -130,7 +130,19 @@ data class MessageBody(
     val smimeEncrypted: Boolean = false,
     /** What stood around the encrypted part of the message, which isn't shown with it. */
     val outside: Shown? = null,
-)
+) {
+    /** What is listed under the message: every attachment, except the pictures its text really shows. */
+    fun files(): List<Attachment> {
+        val used = CID.findAll(html.orEmpty()).flatMapTo(HashSet<String?>()) { cidNames(it.groupValues[1]) }
+        return attachments.filterNot { it.isInline && it.contentId in used && inlineImages.containsKey(it.contentId) }
+    }
+}
+
+/** cid: links to pictures sent inside the message. */
+val CID = Regex("""(?i)cid:([^"'\s>)]+)""")
+
+/** The names a cid: link can mean: as written, and decoded. */
+fun cidNames(link: String): List<String> = listOf(link, runCatching { java.net.URLDecoder.decode(link, "UTF-8") }.getOrDefault(link))
 
 /** OpenPGP in a received message, as found when it was opened. */
 sealed interface PgpPayload {
