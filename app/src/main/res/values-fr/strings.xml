@@ -625,7 +625,7 @@
     <string name="later_cancel">Annuler l\'envoi</string>
     <string name="later_cancel_title">Annuler l\'envoi de ce message ?</string>
     <string name="later_cancel_body">Il redevient un brouillon, avec ses pièces jointes.</string>
-    <string name="later_cancel_body_old">Il redevient un brouillon, sans ses pièces jointes : une version précédente de MailCtrl ne les gardait pas avec lui. Ajoutez-les à nouveau avant de l\'envoyer.</string>
+    <string name="later_cancel_body_old">Il redevient un brouillon. S\'il avait des pièces jointes, ajoutez-les à nouveau avant de l\'envoyer : une version précédente de MailCtrl ne les gardait pas avec lui.</string>
     <string name="later_already_sent">Ce message est déjà en cours d\'envoi.</string>
     <string name="later_cant_keep">Ce message ne peut pas être gardé chiffré sur ce téléphone pour le moment, il ne peut donc pas être programmé. C\'est toujours un brouillon.</string>
     <string name="later_unreadable">Ce message ne peut plus être lu sur ce téléphone. Il est laissé où il est ; annulez-le ici pour le retirer.</string>

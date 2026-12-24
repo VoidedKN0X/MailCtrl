@@ -626,7 +626,7 @@
     <string name="later_cancel">Verzenden annuleren</string>
     <string name="later_cancel_title">Het verzenden van dit bericht annuleren?</string>
     <string name="later_cancel_body">Het wordt weer een concept, met de bijlagen.</string>
-    <string name="later_cancel_body_old">Het wordt weer een concept, zonder de bijlagen: een eerdere versie van MailCtrl bewaarde ze er niet bij. Voeg ze opnieuw toe voor je het verzendt.</string>
+    <string name="later_cancel_body_old">Het wordt weer een concept. Had het bijlagen, voeg ze dan opnieuw toe voor je het verzendt: een eerdere versie van MailCtrl bewaarde ze er niet bij.</string>
     <string name="later_already_sent">Dat bericht wordt al verzonden.</string>
     <string name="later_cant_keep">Dit bericht kan nu niet versleuteld op deze telefoon bewaard worden, dus het kan niet gepland worden. Het is nog altijd een concept.</string>
     <string name="later_unreadable">Dit bericht kan op deze telefoon niet meer gelezen worden. Het blijft staan waar het staat; annuleer het hier om het weg te halen.</string>

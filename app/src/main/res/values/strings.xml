@@ -641,7 +641,7 @@
     <string name="later_cancel">Cancel sending</string>
     <string name="later_cancel_title">Cancel sending this message?</string>
     <string name="later_cancel_body">It becomes a draft again, with its attachments.</string>
-    <string name="later_cancel_body_old">It becomes a draft again, without its attachments: an earlier version of MailCtrl didn\'t keep them with it. Add them again before you send it.</string>
+    <string name="later_cancel_body_old">It becomes a draft again. If it had attachments, add them again before you send it: an earlier version of MailCtrl didn\'t keep them with it.</string>
     <string name="later_already_sent">That message is already being sent.</string>
     <string name="later_cant_keep">This message can\'t be kept encrypted on this phone right now, so it can\'t be scheduled. It\'s still a draft.</string>
     <string name="later_unreadable">This message can\'t be read on this phone any more. It\'s left where it is; cancel it here to remove it.</string>
