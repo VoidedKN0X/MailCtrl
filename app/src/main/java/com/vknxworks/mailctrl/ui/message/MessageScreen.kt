@@ -68,6 +68,8 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -530,7 +532,8 @@ private fun MessageContent(
 ) {
     val context = LocalContext.current
     val h = body.header
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+    // No stretching at the ends: that draws the page in a layer too (see [ShownPart]).
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState(), overscrollEffect = null)) {
         Text(
             h.subject.ifBlank { stringResource(R.string.no_subject) },
             style = MaterialTheme.typography.headlineSmall,
@@ -646,11 +649,19 @@ private fun ShownPart(part: Shown, pages: LivePages, first: Int, h: MessageHeade
             val least = with(density) { LivePages.leastHeight(pages.count, window.height.toDp().value, 80f).dp }
             // The height it had, kept while it has no web view and until a new one has loaded.
             var height by remember(window.width, remote) { mutableIntStateOf(0) }
+            // A web view that is wholly out of sight must not be drawn. While the page fades in or out Android draws it
+            // in a layer, and a web view outside of that makes Android's own drawing code end the app.
+            var inSight by remember { mutableStateOf(false) }
             Box(
                 Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 8.dp)
-                    .onGloballyPositioned { pages.placed(first + i, it.positionInWindow().y, it.size.height, window.height) }
+                    .onGloballyPositioned {
+                        pages.placed(first + i, it.positionInWindow().y, it.size.height, window.height)
+                        val seen = it.boundsInWindow()
+                        inSight = seen.width >= 1f && seen.height >= 1f
+                    }
+                    .drawWithContent { if (inSight) drawContent() }
                     .onSizeChanged { if (pages.count > LivePages.MAX) height = it.height }
                     .clip(CtrlCardShape)
                     .border(1.dp, CtrlColors.Outline, CtrlCardShape),
