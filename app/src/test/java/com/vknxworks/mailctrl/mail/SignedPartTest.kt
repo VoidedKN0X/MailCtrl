@@ -81,4 +81,21 @@ class SignedPartTest {
         assertEquals(21, b.html.size)
         for (i in 1..35) assertTrue("word$i", "word$i." in b.html.joinToString())
     }
+
+    @Test
+    fun nothingIsLeftOutWithoutAWord() {
+        fun mail(n: Int, kind: String, extra: Int = 0) = open(
+            "From: bob@example.org\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=m\r\n\r\n" +
+                (1..n).joinToString("") { "--m\r\nContent-Type: text/$kind\r\n\r\nword$it. ${"x".repeat(extra)}\r\n" } + "--m--\r\n",
+        ).let { it.html.joinToString("") + it.text.orEmpty() }
+        for (kind in listOf("html", "plain")) {
+            val all = mail(200, kind)
+            for (i in 1..200) assertTrue("$kind word$i", "word$i." in all)
+            assertTrue("[…]" !in all)
+            // More than is ever shown: it says so.
+            assertTrue("[…]" in mail(1005, kind))
+            val big = mail(3, kind, 3 * 1024 * 1024)
+            assertTrue("word1." in big && "word3." !in big && "[…]" in big)
+        }
+    }
 }
