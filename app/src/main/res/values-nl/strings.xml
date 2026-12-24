@@ -671,7 +671,7 @@
     <string name="snoozed_title">Uitgesteld</string>
     <string name="snoozed_footer">Tot dan verborgen in de lijsten op deze telefoon. Op de mailserver verandert niets, dus andere mailapps blijven ze tonen.</string>
     <string name="snoozed_until">Tot %1$s</string>
-    <string name="later_interrupted">Android stopte MailCtrl terwijl dit verzonden werd. Kijk in je map Verzonden voor je het opnieuw verstuurt.</string>
+    <string name="later_interrupted">MailCtrl werd gestopt terwijl dit verzonden werd, dus het kan al aangekomen zijn. MailCtrl kan dat niet weten en verstuurt het niet vanzelf opnieuw. Doe je dat zelf, dan komt het misschien twee keer aan.</string>
     <string name="later_maybe_sent">De verbinding viel op het allerlaatste weg, dus dit kan al aangekomen zijn. MailCtrl kan dat niet weten en verstuurt het niet vanzelf opnieuw. Doe je dat zelf, dan komt het misschien twee keer aan.</string>
     <string name="error_renumbered">De mailserver heeft de berichten van deze map opnieuw genummerd, dus er is niets gewijzigd. Vernieuw de lijst en probeer nog eens.</string>
     <string name="idle_title">Direct met een open verbinding</string>
