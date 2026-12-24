@@ -106,6 +106,7 @@ fun PgpBanners(
     /** Keep the S/MIME signer's certificate on the phone (to encrypt to them). */
     onKeepCert: ((Certificate) -> Unit)? = null,
 ) {
+    val all = view.whole != null && everything
     if (view.encrypted) {
         val locked = view.locked
         when {
@@ -124,6 +125,8 @@ fun PgpBanners(
                 view.error,
                 border = CtrlColors.Error,
             )
+            // With what stood around it on screen too, "only you can read it" isn't true of all of it.
+            all && view.partEncrypted -> {}
             else -> Banner(
                 Icons.Outlined.Lock,
                 CtrlColors.AccentText,
@@ -134,7 +137,8 @@ fun PgpBanners(
     } else if (view.error != null) {
         Banner(Icons.Outlined.ErrorOutline, CtrlColors.Error, stringResource(R.string.pgp_problem), view.error, border = CtrlColors.Error)
     }
-    if (view.whole != null && everything) {
+    if (all) {
+        if (view.signed && view.partEncrypted) Banner(Icons.Outlined.WarningAmber, CtrlColors.Muted, stringResource(R.string.enc_not_whole), stringResource(R.string.enc_not_whole_body))
         Banner(
             Icons.Outlined.WarningAmber,
             CtrlColors.Muted,
