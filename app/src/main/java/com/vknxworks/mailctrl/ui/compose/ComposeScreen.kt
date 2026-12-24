@@ -489,7 +489,7 @@ private fun ComposeForm(draftId: String, start: Start, loadProblem: String?) {
                 // Locking wipes the key right after this: saved straight away, while it can still be sealed.
                 runCatching { runBlocking { c.drafts.save(d) } }
             } else {
-                c.appScope.launchSave(c, d)
+                c.appScope.launchSave(c, d, tell = closed)
             }
         }
     }
@@ -945,10 +945,14 @@ private suspend fun copyOrTell(context: Context, store: DraftFiles, draftId: Str
     return copied.getOrNull()
 }
 
-private fun kotlinx.coroutines.CoroutineScope.launchSave(c: com.vknxworks.mailctrl.AppContainer, d: Draft) {
+private fun kotlinx.coroutines.CoroutineScope.launchSave(c: com.vknxworks.mailctrl.AppContainer, d: Draft, tell: Boolean) {
     c.draftFiles.hold(d.id)
     c.draftWork.add(d.id, launch {
-        runCatching { c.drafts.save(d) }
+        val kept = runCatching { c.drafts.save(d) }.getOrDefault(false)
+        // Locked: it's saved right after the unlock.
+        if (!kept && tell && !(c.vault.enabled && !c.vault.isOpen)) {
+            withContext(Dispatchers.Main) { Toast.makeText(c.context, str(R.string.draft_unsaved), Toast.LENGTH_LONG).show() }
+        }
         c.draftFiles.release(d.id)
     })
 }

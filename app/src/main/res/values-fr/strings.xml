@@ -288,6 +288,8 @@
     <string name="selected">Sélectionné</string>
     <string name="send">Envoyer</string>
     <string name="send_failed">Non envoyé : %1$s. Il est gardé dans vos brouillons.</string>
+    <string name="send_failed_unsaved">Non envoyé : %1$s. Le brouillon n\'existe que tant que MailCtrl reste ouvert.</string>
+    <string name="draft_unsaved">Ce brouillon ne peut pas être enregistré pour le moment. Il n\'existe que tant que MailCtrl reste ouvert.</string>
     <string name="sending">Envoi…</string>
     <string name="sent">Envoyé</string>
     <string name="sent_no_copy">Envoyé, mais aucune copie n\'a pu être placée dans le dossier Envoyés</string>

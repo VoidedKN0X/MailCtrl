@@ -17,6 +17,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 /** A message you started writing, kept on the phone until you send or delete it. */
 @Serializable
@@ -96,15 +97,23 @@ class DraftStore(context: Context, private val vault: LockVault) {
     /** How many drafts can't be opened though MailCtrl isn't locked: the phone lost the key, or can't use it now. */
     val unopened: StateFlow<Int> = _unopened.asStateFlow()
 
+    /**
+     * Drafts that couldn't be written (the secure storage doesn't answer, the storage is full): they stay here, listed
+     * like the others, and every next time it's tried again.
+     */
+    private val unsaved = ConcurrentHashMap<String, Draft>()
+
     init {
         reload()
     }
 
     /** Reads every draft again (after unlocking, the sealed ones open). */
     fun reload() {
-        val stored = prefs.all.values.filterIsInstance<String>()
+        unsaved.values.forEach { d -> if (write(d)) unsaved.remove(d.id, d) }
+        val waiting = unsaved.toMap()
+        val stored = prefs.all.filterKeys { it !in waiting }.values.filterIsInstance<String>()
         val opened = stored.mapNotNull(::decode)
-        _drafts.value = opened.sortedByDescending { it.updated }
+        _drafts.value = (opened + waiting.values).sortedByDescending { it.updated }
         _unopened.value = if (vault.enabled && !vault.isOpen) 0 else stored.size - opened.size
     }
 
@@ -128,25 +137,32 @@ class DraftStore(context: Context, private val vault: LockVault) {
     /** One after the other, in the order asked: a draft that is thrown away isn't saved again after that. */
     private val order = Mutex()
 
-    suspend fun save(d: Draft) = withContext(Dispatchers.IO) {
+    /** False when it couldn't be written: it's then only there as long as MailCtrl isn't ended. */
+    suspend fun save(d: Draft): Boolean = withContext(Dispatchers.IO) {
         order.withLock {
-            if (d.isEmpty) {
-                prefs.edit().remove(d.id).commit()
-            } else {
-                val stored = encode(d.copy(updated = System.currentTimeMillis())) ?: return@withLock
-                prefs.edit().putString(d.id, stored).commit()
-            }
+            unsaved.remove(d.id)
+            if (d.isEmpty) prefs.edit().remove(d.id).commit() else unsaved[d.id] = d.copy(updated = System.currentTimeMillis())
             reload()
+            !unsaved.containsKey(d.id)
         }
     }
 
-    /** The ids of every draft, also of those that can't be read now. */
-    fun ids(): Set<String> = prefs.all.keys.toSet()
+    /** Tries again to write what couldn't be written before. */
+    suspend fun retry() {
+        if (unsaved.isNotEmpty()) withContext(Dispatchers.IO) { order.withLock { reload() } }
+    }
+
+    private fun write(d: Draft): Boolean =
+        runCatching { encode(d)?.let { prefs.edit().putString(d.id, it).commit() } }.getOrNull() ?: false
+
+    /** The ids of every draft, also of those that can't be read or written now. */
+    fun ids(): Set<String> = prefs.all.keys + unsaved.keys
 
     fun get(id: String): Draft? = _drafts.value.firstOrNull { it.id == id }
 
     suspend fun delete(id: String) = withContext(Dispatchers.IO) {
         order.withLock {
+            unsaved.remove(id)
             prefs.edit().remove(id).commit()
             reload()
         }
@@ -155,7 +171,10 @@ class DraftStore(context: Context, private val vault: LockVault) {
     /** Drops the drafts of an account that was removed. */
     suspend fun deleteForAccount(accountId: String) = withContext(Dispatchers.IO) {
         val edit = prefs.edit()
-        _drafts.value.filter { it.accountId == accountId }.forEach { edit.remove(it.id) }
+        _drafts.value.filter { it.accountId == accountId }.forEach {
+            unsaved.remove(it.id)
+            edit.remove(it.id)
+        }
         edit.commit()
         reload()
     }
@@ -198,6 +217,7 @@ class DraftStore(context: Context, private val vault: LockVault) {
 
     /** "Forgot PIN?": drafts sealed with the old PIN can't be opened any more. */
     suspend fun dropSealed() = withContext(Dispatchers.IO) {
+        unsaved.clear()
         val edit = prefs.edit()
         prefs.all.forEach { (k, v) ->
             val plain = (v as? String)?.let(KeystoreCrypto::decrypt)

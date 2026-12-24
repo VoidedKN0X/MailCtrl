@@ -247,8 +247,10 @@ class AppContainer(val context: Context) {
         draftFiles.hold(id)
         try {
             // A draft first: a message that can't be kept as one goes on waiting.
-            drafts.save(waiting.draft)
-            check(id in drafts.ids()) { str(R.string.error_generic) }
+            if (!drafts.save(waiting.draft)) {
+                drafts.delete(id)
+                error(str(R.string.error_generic))
+            }
             if (outbox.cancel(id) == null) {
                 drafts.delete(id)
                 return null
@@ -285,6 +287,7 @@ class AppContainer(val context: Context) {
      * already is left alone.
      */
     suspend fun sendDue() {
+        runCatching { drafts.retry() }
         if (backgroundBlocked()) return
         val now = System.currentTimeMillis()
         outbox.load().filter { it.sendAt <= now && it.error == null }.forEach { item ->
@@ -404,10 +407,10 @@ class AppContainer(val context: Context) {
             } catch (e: Throwable) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 val reason = e.friendlyMessage()
-                runCatching { drafts.save(draft) }
+                val kept = runCatching { drafts.save(draft) }.getOrDefault(false)
                 if (account != null) notifier.sendFailed(account, draft.subject, reason)
                 withContext(Dispatchers.Main) {
-                    Toast.makeText(context, str(R.string.send_failed, reason), Toast.LENGTH_LONG).show()
+                    Toast.makeText(context, str(if (kept) R.string.send_failed else R.string.send_failed_unsaved, reason), Toast.LENGTH_LONG).show()
                 }
                 false
             } finally {

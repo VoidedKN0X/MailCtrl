@@ -288,6 +288,8 @@
     <string name="selected">Ausgewählt</string>
     <string name="send">Senden</string>
     <string name="send_failed">Nicht gesendet: %1$s. Sie bleibt in deinen Entwürfen.</string>
+    <string name="send_failed_unsaved">Nicht gesendet: %1$s. Der Entwurf ist nur da, solange MailCtrl geöffnet bleibt.</string>
+    <string name="draft_unsaved">Dieser Entwurf kann gerade nicht gespeichert werden. Er ist nur da, solange MailCtrl geöffnet bleibt.</string>
     <string name="sending">Wird gesendet…</string>
     <string name="sent">Gesendet</string>
     <string name="sent_no_copy">Gesendet, aber es konnte keine Kopie im Ordner „Gesendet“ abgelegt werden</string>

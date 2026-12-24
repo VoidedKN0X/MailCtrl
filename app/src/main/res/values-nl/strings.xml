@@ -289,6 +289,8 @@
     <string name="selected">Geselecteerd</string>
     <string name="send">Verzenden</string>
     <string name="send_failed">Niet verzonden: %1$s. Het is bewaard bij je concepten.</string>
+    <string name="send_failed_unsaved">Niet verzonden: %1$s. Het concept is er alleen zolang MailCtrl open blijft.</string>
+    <string name="draft_unsaved">Dit concept kan nu niet bewaard worden. Het is er alleen zolang MailCtrl open blijft.</string>
     <string name="sending">Verzenden…</string>
     <string name="sent">Verzonden</string>
     <string name="sent_no_copy">Verzonden, maar er kon geen kopie in de map Verzonden gezet worden</string>

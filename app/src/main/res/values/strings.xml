@@ -288,6 +288,8 @@
     <string name="selected">Selected</string>
     <string name="send">Send</string>
     <string name="send_failed">Not sent: %1$s. It\'s kept in your drafts.</string>
+    <string name="send_failed_unsaved">Not sent: %1$s. The draft is only there as long as MailCtrl stays open.</string>
+    <string name="draft_unsaved">This draft can\'t be saved right now. It\'s only there as long as MailCtrl stays open.</string>
     <string name="sending">Sending…</string>
     <string name="sent">Sent</string>
     <string name="sent_no_copy">Sent, but no copy could be put in the Sent folder</string>
