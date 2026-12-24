@@ -620,13 +620,13 @@
         <item quantity="one">%1$d concept kan nu niet worden geopend op deze telefoon. Het blijft bewaard zoals het is, en MailCtrl probeert het opnieuw bij elke start.</item>
         <item quantity="other">%1$d concepten kunnen nu niet worden geopend op deze telefoon. Ze blijven bewaard zoals ze zijn, en MailCtrl probeert het opnieuw bij elke start.</item>
     </plurals>
-    <string name="send_cant_keep">Dit bericht kan nu niet versleuteld op deze telefoon bewaard worden, dus het is niet verzonden. Het is nog altijd een concept.</string>
+    <string name="send_cant_keep">deze telefoon kan het nu niet versleuteld bewaren</string>
     <string name="send_not_noted">MailCtrl kon niet naar de opslag van deze telefoon schrijven en stopte voor het bericht vertrok</string>
     <string name="sent_copy_later">Verzonden. De kopie voor de map Verzonden volgt zo snel mogelijk</string>
     <string name="sent_remove_title">Dit bericht uit de lijst halen?</string>
     <string name="sent_remove_body">Het is verzonden. Alleen de kopie staat nog niet in de map Verzonden, en die komt er dan ook niet meer.</string>
     <string name="sent_remove">Weghalen</string>
-    <string name="send_waiting">Nu geen verbinding. Het bericht wacht en vertrekt vanzelf. Je ziet of annuleert het onder Jij, “Gepland en uitgesteld”</string>
+    <string name="send_waiting">Geen verbinding. Vertrekt later vanzelf. Zie Jij, “Gepland en uitgesteld”</string>
     <string name="later_subtitle">%1$d om later te verzenden, %2$d uitgesteld</string>
     <string name="later_empty">Niets gepland of uitgesteld</string>
     <string name="later_empty_body">Berichten die je later verzendt en berichten die je uitstelt, staan hier.</string>

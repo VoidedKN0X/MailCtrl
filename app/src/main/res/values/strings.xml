@@ -635,13 +635,13 @@
         <item quantity="one">%1$d draft can\'t be opened on this phone right now. It is kept as it is, and MailCtrl tries again each time it starts.</item>
         <item quantity="other">%1$d drafts can\'t be opened on this phone right now. They are kept as they are, and MailCtrl tries again each time it starts.</item>
     </plurals>
-    <string name="send_cant_keep">This message can\'t be kept encrypted on this phone right now, so it isn\'t sent. It\'s still a draft.</string>
+    <string name="send_cant_keep">this phone can\'t keep it encrypted right now</string>
     <string name="send_not_noted">MailCtrl couldn\'t write to this phone\'s storage, so it stopped before the message went out</string>
     <string name="sent_copy_later">Sent. The copy for the Sent folder follows as soon as possible</string>
     <string name="sent_remove_title">Remove this message from the list?</string>
     <string name="sent_remove_body">It has been sent. Only its copy isn\'t in the Sent folder yet, and it won\'t be put there any more.</string>
     <string name="sent_remove">Remove</string>
-    <string name="send_waiting">No connection now. The message waits and goes out by itself. See or cancel it under You, “Scheduled and snoozed”</string>
+    <string name="send_waiting">No connection. It goes out by itself later. See You, “Scheduled and snoozed”</string>
     <string name="later_subtitle">%1$d to send later, %2$d snoozed</string>
     <string name="later_empty">Nothing scheduled or snoozed</string>
     <string name="later_empty_body">Messages you send later and messages you snooze show here.</string>
