@@ -311,9 +311,13 @@ class MessageReader(private val tooLong: () -> String) {
         val html = mutableListOf<String>()
         val text = StringBuilder()
         var length = 0L
+        var cut = plan.size >= MAX_PIECES
         for ((t, h, version) in list) {
             length += (t?.length ?: 0) + (h?.length ?: 0)
-            if (length > TEXT_MAX) break
+            if (length > TEXT_MAX) {
+                cut = true
+                break
+            }
             // Every page is a web view of its own: of very many, the rest is shown as text.
             val page = h?.takeIf { html.size < PAGES_MAX } ?: t?.takeIf { anyHtml && !version }?.let(::textPage) ?: h?.let { textPage(it.replace(TAG, " ")) }
             if (page != null) if (html.size <= PAGES_MAX) html += page else html[PAGES_MAX] += page
@@ -321,6 +325,10 @@ class MessageReader(private val tooLong: () -> String) {
                 if (text.isNotEmpty() && !text.endsWith("\n")) text.append('\n')
                 text.append(t)
             }
+        }
+        if (cut) {
+            if (anyHtml) html += textPage(MORE)
+            text.append("\n$MORE\n")
         }
         out.html = html
         if (list.any { it.first != null }) out.text = text.toString()
@@ -422,7 +430,11 @@ class MessageReader(private val tooLong: () -> String) {
         private const val INLINE_MAX = 3L * 1024 * 1024
         private const val INLINE_TOTAL_MAX = 12L * 1024 * 1024
         private const val TEXT_MAX = 6L * 1024 * 1024
-        private const val MAX_PIECES = 40
+        /** Pieces of text that are read; what is left out is marked with [MORE]. */
+        private const val MAX_PIECES = 1000
+
+        /** Stands where the rest of a message isn't shown. */
+        private const val MORE = "[…]"
         private const val MAX_DEPTH = 80
         private const val PAGES_MAX = 20
         private val TAG = Regex("<[^>]*>")
