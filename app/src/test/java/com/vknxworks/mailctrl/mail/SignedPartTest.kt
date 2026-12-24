@@ -2,8 +2,13 @@ package com.vknxworks.mailctrl.mail
 
 import com.vknxworks.mailctrl.pgp.PgpEngine
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import javax.mail.FolderClosedException
+import javax.mail.MessagingException
+import javax.mail.Session
+import javax.mail.internet.MimeMessage
 
 /** Someone's signed message with other text put around it: that text must never look signed by them. */
 class SignedPartTest {
@@ -39,5 +44,16 @@ class SignedPartTest {
         assertTrue(p.more)
         assertEquals("real words", p.inside.text)
         assertEquals("real words\nthe list's footer", b.text)
+    }
+
+    /** A big message is read part by part from the server: when that breaks off, it isn't shown as an empty one. */
+    @Test
+    fun aLostConnectionIsNotAnEmptyMessage() {
+        val h = open("From: bob@example.org\r\n\r\nx").header
+        val lost = object : MimeMessage(null as Session?) {
+            override fun getContentType() = "multipart/mixed; boundary=m"
+            override fun getContent(): Any = throw FolderClosedException(null, "connection lost")
+        }
+        assertThrows(MessagingException::class.java) { reader.bodyFrom(h, lost, null) }
     }
 }

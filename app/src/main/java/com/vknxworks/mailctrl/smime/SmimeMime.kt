@@ -65,12 +65,13 @@ object SmimeMime {
 
     /** What a received message turned out to be. */
     sealed interface Found {
-        class Encrypted(val data: ByteArray) : Found
+        /** [path]: which part of the message it is. */
+        class Encrypted(val data: ByteArray, val path: String) : Found
 
         class Signed(val part: Part, val path: String, val boundary: String, val signature: ByteArray) : Found
 
         /** Signed with the message inside the signature. */
-        class Opaque(val data: ByteArray) : Found
+        class Opaque(val data: ByteArray, val path: String) : Found
     }
 
     /** Finds S/MIME in [part]: at the top, or inside a multipart (a mailing list may wrap it with a footer). */
@@ -84,10 +85,10 @@ object SmimeMime {
             val kind = ct.getParameter("smime-type")?.lowercase()
             val oid = SmimeEngine.kindOf(data)
             return when {
-                oid == CMSObjectIdentifiers.signedData -> Found.Opaque(data)
-                oid == CMSObjectIdentifiers.envelopedData || oid == CMSObjectIdentifiers.authEnvelopedData -> Found.Encrypted(data)
+                oid == CMSObjectIdentifiers.signedData -> Found.Opaque(data, path)
+                oid == CMSObjectIdentifiers.envelopedData || oid == CMSObjectIdentifiers.authEnvelopedData -> Found.Encrypted(data, path)
                 // Damaged, but labelled as an encrypted message: shown as one that can't be decrypted.
-                kind == "enveloped-data" || kind == "authenveloped-data" -> Found.Encrypted(data)
+                kind == "enveloped-data" || kind == "authenveloped-data" -> Found.Encrypted(data, path)
                 else -> null
             }
         }

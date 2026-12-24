@@ -11,6 +11,10 @@ import com.vknxworks.mailctrl.smime.Pkcs12
 import com.vknxworks.mailctrl.smime.SmimeEngine
 import com.vknxworks.mailctrl.smime.SmimeEngineTest
 import kotlinx.coroutines.runBlocking
+import org.bouncycastle.asn1.DEROctetString
+import org.bouncycastle.asn1.cms.CMSObjectIdentifiers
+import org.bouncycastle.asn1.cms.ContentInfo
+import org.bouncycastle.asn1.cms.SignedData
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Base64
@@ -100,20 +104,89 @@ class SignedViewTest {
 
     private val reader = MessageReader { "" }
 
+    /** An S/MIME signature with the message [content] inside it. */
+    private fun opaque(content: String): ByteArray {
+        val sd = SignedData.getInstance(ContentInfo.getInstance(SmimeEngine.sign(content.toByteArray(), smimeSigner)).content)
+        val with = SignedData(sd.digestAlgorithms, ContentInfo(CMSObjectIdentifiers.data, DEROctetString(content.toByteArray())), sd.certificates, sd.crLs, sd.signerInfos)
+        return ContentInfo(CMSObjectIdentifiers.signedData, with).getEncoded("DER")
+    }
+
+    /** With a signature that isn't good there's nothing to keep apart: all of it is shown, as not signed. */
+    @Test
+    fun nothingIsHiddenNextToABadSignature() {
+        val der = opaque(part("text/plain", REAL)).let { String(it, Charsets.ISO_8859_1).replace("The real words", "The fake words").toByteArray(Charsets.ISO_8859_1) }
+        val p7m = "Content-Type: application/pkcs7-mime; smime-type=signed-data; name=smime.p7m\r\nContent-Transfer-Encoding: base64\r\n\r\n${Base64.getMimeEncoder().encodeToString(der)}"
+        val raw = "From: Bob <bob@example.org>\r\nMIME-Version: 1.0\r\n" + multi("mixed", "mix-1", p7m, part("text/plain", EVIL))
+        val v = runBlocking { checker(listOf(bob)).read(reader.bodyFromRaw("a", "INBOX", 1, raw.toByteArray(), null, null)) }
+        assertTrue("${v.smimeSignature?.status} ${everything(v.body)}", !v.signed && v.partSigned && v.whole == null && EVIL in everything(v.body) && "fake words" in everything(v.body))
+    }
+
+    /** Everything around an encrypted part is left out of sight and said, whatever it is and whatever can be opened. */
+    @Test
+    fun whatStandsAroundAnEncryptedPartIsSaid() {
+        val real = part("text/plain; charset=utf-8", REAL)
+        val evil = part("text/plain; charset=utf-8", EVIL)
+        val file = "Content-Type: application/pdf; name=\"$EVIL.pdf\"\r\nContent-Disposition: attachment; filename=\"$EVIL.pdf\"\r\n\r\n%PDF"
+        val picture = "Content-Type: image/png; name=\"$EVIL.png\"\r\nContent-ID: <one>\r\nContent-Disposition: inline\r\nContent-Transfer-Encoding: base64\r\n\r\nAAAA"
+        fun mixed(vararg p: String) = multi("mixed", "mix-1", *p)
+        val block = crlf(PgpEngine.encrypt(REAL.toByteArray(), listOf(PgpEngine.encryptionKey(alice)!!), null))
+        val blockSigned = crlf(PgpEngine.encrypt(REAL.toByteArray(), listOf(PgpEngine.encryptionKey(alice)!!), PgpEngine.unlock(bob, CharArray(0))))
+        fun p7m(der: ByteArray, type: String) = "Content-Type: application/pkcs7-mime; smime-type=$type; name=smime.p7m\r\nContent-Transfer-Encoding: base64\r\n\r\n${Base64.getMimeEncoder().encodeToString(der)}"
+        val smime = p7m(SmimeEngine.encrypt(real.toByteArray(), listOf(smimeSigner.cert)), "enveloped-data")
+        val opaque = p7m(opaque(real), "signed-data")
+        val broken = p7m(byteArrayOf(1, 2, 3), "enveloped-data")
+        val inline = part("text/plain", block)
+        val cases = listOf(
+            Triple("inline, alone", inline, false),
+            Triple("inline, text around it", part("text/plain", "$EVIL\r\n$block\r\n$EVIL"), true),
+            Triple("inline and signed, text around it", part("text/plain", "$EVIL\r\n$blockSigned"), true),
+            Triple("inline, its own HTML version", multi("alternative", "a-1", inline, part("text/html", "<pre>${block.replace("\r\n", "<br>\r\n")}</pre>")), false),
+            Triple("inline, another HTML version", multi("alternative", "a-1", inline, part("text/html", "<p>$EVIL</p>")), true),
+            Triple("inline, a file", mixed(inline, file), true),
+            Triple("MIME, alone", encrypted(real, false), false),
+            Triple("MIME, text", mixed(evil, encrypted(real, false)), true),
+            Triple("MIME, a file", mixed(encrypted(real, false), file), true),
+            Triple("MIME, a picture", mixed(encrypted(real, false), picture), true),
+            Triple("S/MIME, alone", smime, false),
+            Triple("S/MIME, a file", mixed(smime, file), true),
+            Triple("S/MIME, text", mixed(smime, evil), true),
+            Triple("S/MIME that is broken, a file", mixed(broken, file), true),
+            Triple("S/MIME signed inside, alone", opaque, false),
+            Triple("S/MIME signed inside, a file", mixed(opaque, file), true),
+            Triple("S/MIME signed inside, text", mixed(opaque, evil), true),
+            Triple("S/MIME, signed inside with a file next to it", p7m(SmimeEngine.encrypt(mixed(opaque, file).toByteArray(), listOf(smimeSigner.cert)), "enveloped-data"), true),
+            Triple("PGP, an S/MIME signature in it", encrypted(mixed(real, opaque), false), false),
+        )
+        val bad = mutableListOf<String>()
+        for (state in listOf("open", "locked", "no key")) for ((name, mail, more) in cases) {
+            val raw = "From: Bob <bob@example.org>\r\nTo: Alice <alice@example.org>\r\nMIME-Version: 1.0\r\n$mail"
+            val v = runBlocking { checker(listOf(alice, bob), state).read(reader.bodyFromRaw("a", "INBOX", 1, raw.toByteArray(), null, null)) }
+            val open = v.error == null && v.locked == null
+            val shown = everything(v.body)
+            val rest = v.whole?.let(::everything)
+            if (EVIL in shown) bad += "$state, $name: shown as part of it: $shown"
+            if (open && REAL !in shown) bad += "$state, $name: not shown: $shown"
+            if (more != (rest != null) || rest != null && (EVIL !in rest || open && REAL !in rest)) bad += "$state, $name: everything: $rest"
+            if (v.whole?.attachments.orEmpty().any { it.name.startsWith("smime") || it.name.startsWith("encrypted") }) bad += "$state, $name: the encrypted part as a file"
+        }
+        assertTrue("${bad.size} problems:\n" + bad.joinToString("\n"), bad.isEmpty())
+    }
+
+    private fun checker(rings: List<org.bouncycastle.openpgp.PGPSecretKeyRing>, state: String = "open") = MessageChecker(
+        lookup = CertLookup { id -> rings.map(PgpEngine::publicOf).firstOrNull { it.getPublicKey(id) != null } },
+        secretKeys = { if (state == "no key") emptyList() else listOf(StoredKey(PgpEngine.info(alice), alice)) },
+        unlockedKey = { if (state == "locked") null else PgpEngine.unlock(alice, CharArray(0)) },
+        decryptedBody = reader::decryptedBody,
+        smimeVerify = { content, s -> SmimeEngine.verify(content, s).let { v -> SmimeSigView(v.status, null, false, null) to v.content } },
+        smimeDecrypt = { SmimeEngine.decrypt(it, listOf(smimeSigner)) },
+        say = { it.toString() },
+    )
+
     private fun everything(b: MessageBody) = "${b.text} ${b.html} ${b.attachments.joinToString { it.name }}"
 
     private fun problems(known: Boolean): List<String> = buildList {
         val rings = if (known) listOf(bob, alice) else listOf(alice)
-        val lookup = CertLookup { id -> rings.map(PgpEngine::publicOf).firstOrNull { it.getPublicKey(id) != null } }
-        val checker = MessageChecker(
-            lookup = lookup,
-            secretKeys = { listOf(StoredKey(PgpEngine.info(alice), alice)) },
-            unlockedKey = { PgpEngine.unlock(alice, CharArray(0)) },
-            decryptedBody = reader::decryptedBody,
-            smimeVerify = { content, s -> SmimeEngine.verify(content, s).let { v -> SmimeSigView(v.status, null, false, null) to v.content } },
-            smimeDecrypt = { SmimeEngine.decrypt(it, listOf(smimeSigner)) },
-            say = { it.toString() },
-        )
+        val checker = checker(rings)
         for (c in cases()) {
             val raw = "From: Bob <bob@example.org>\r\nTo: Alice <alice@example.org>\r\nSubject: ${c.name}\r\nMIME-Version: 1.0\r\n${c.mail}"
             val v: PgpView = runBlocking { checker.read(reader.bodyFromRaw("a", "INBOX", 1, raw.toByteArray(), null, null)) }

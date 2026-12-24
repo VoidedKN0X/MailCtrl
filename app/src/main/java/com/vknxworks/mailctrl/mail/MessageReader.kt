@@ -44,16 +44,15 @@ class MessageReader(private val tooLong: () -> String) {
         list.orEmpty().filterIsInstance<InternetAddress>().map { it.toAddress() }
 
     fun hasAttachments(p: Part): Boolean {
-        if (p.isMimeType("multipart/*")) return children(p).orEmpty().any(::hasAttachments)
+        if (p.isMimeType("multipart/*")) return children(p).any(::hasAttachments)
         return isAttachment(p)
     }
 
-    /** The parts of a multipart; null when it can't be taken apart (no boundary, or one that never comes). */
-    private fun children(p: Part): List<Part>? =
-        runCatching { (p.content as? Multipart)?.let { mp -> (0 until mp.count).map(mp::getBodyPart) } }.getOrNull()?.ifEmpty { null }
+    /** The parts of a multipart. Fails when it can't be read: a lost connection must not look like an empty message. */
+    private fun children(p: Part): List<Part> = (p.content as? Multipart)?.let { mp -> (0 until mp.count).map(mp::getBodyPart) }.orEmpty()
 
-    /** The type of a part, lower case. What says nothing sensible is text (RFC 2045, section 5.2). */
-    private fun typeOf(p: Part): String = runCatching { ContentType(p.contentType).baseType.lowercase() }.getOrNull()?.takeIf { it.length > 2 } ?: "text/plain"
+    /** The type of a part, lower case. */
+    private fun typeOf(p: Part): String = runCatching { ContentType(p.contentType).baseType.lowercase() }.getOrDefault("application/octet-stream")
 
     private fun nameOf(p: Part): String? = runCatching { p.fileName }.getOrNull()?.takeIf { it.isNotBlank() }
 
@@ -103,10 +102,12 @@ class MessageReader(private val tooLong: () -> String) {
         val parts = collectAll(source, "")
         val pgp = pgpPayload(source, raw != null, parts)
         // Encrypted: the parts are just the version line and the encrypted blob, nothing to show yet.
+        // What stands around it is kept apart: it wasn't encrypted, and has to be said.
         var outside: Shown? = null
         if (pgp is PgpPayload.Encrypted || pgp is PgpPayload.SmimeEncrypted || pgp is PgpPayload.SmimeOpaque) {
-            if (parts.text != null || parts.html != null) outside = Shown(parts.text, parts.html)
+            outside = parts.around()
             parts.attachments.clear()
+            parts.inlineImages.clear()
             parts.text = null
             parts.html = null
         }
@@ -137,14 +138,14 @@ class MessageReader(private val tooLong: () -> String) {
      */
     private fun pgpPayload(source: MimeMessage, exact: Boolean, parts: Collected): PgpPayload? {
         when (val found = runCatching { PgpMime.find(source) }.getOrNull()) {
-            is PgpMime.Found.Encrypted -> return PgpPayload.Encrypted(found.data)
+            is PgpMime.Found.Encrypted -> return PgpPayload.Encrypted(found.data).also { parts.own = found.own }
             is PgpMime.Found.Signed -> if (exact) signed(found, parts)?.let { return it }
             null -> Unit
         }
         // S/MIME: encrypted or opaque signed (smime.p7m), or signed with smime.p7s.
         when (val found = runCatching { SmimeMime.find(source) }.getOrNull()) {
-            is SmimeMime.Found.Encrypted -> return PgpPayload.SmimeEncrypted(found.data)
-            is SmimeMime.Found.Opaque -> return PgpPayload.SmimeOpaque(found.data)
+            is SmimeMime.Found.Encrypted -> return PgpPayload.SmimeEncrypted(found.data).also { parts.own = setOf(found.path) }
+            is SmimeMime.Found.Opaque -> return PgpPayload.SmimeOpaque(found.data).also { parts.own = setOf(found.path) }
             is SmimeMime.Found.Signed -> if (exact) signed(found, parts)?.let { return it }
             null -> Unit
         }
@@ -194,7 +195,7 @@ class MessageReader(private val tooLong: () -> String) {
             ?: when (val f = runCatching { SmimeMime.find(msg) }.getOrNull()) {
                 // S/MIME signs first and then encrypts, so the signature is inside.
                 is SmimeMime.Found.Signed -> signed(f, parts)
-                is SmimeMime.Found.Opaque -> PgpPayload.SmimeOpaque(f.data)
+                is SmimeMime.Found.Opaque -> PgpPayload.SmimeOpaque(f.data).also { parts.own = setOf(f.path) }
                 else -> null
             }
         // Protected headers: the real subject travels inside the encryption (the outer one can be a placeholder).
@@ -209,6 +210,12 @@ class MessageReader(private val tooLong: () -> String) {
             hasRemoteContent = html != null && REMOTE.containsMatchIn(html),
             pgp = null,
             decrypted = true,
+            // Around a message inside a signature, in what was encrypted. (Files there can't be opened: they are only named.)
+            outside = if (signed !is PgpPayload.SmimeOpaque) original.outside else {
+                val o = parts.around()
+                val named = o?.copy(text = (listOfNotNull(o.text) + o.attachments.map { it.name }).joinToString("\n").ifEmpty { null }, attachments = emptyList())
+                listOfNotNull(original.outside, named).reduceOrNull { a, b -> a + b }
+            },
         )
         return body to signed
     }
@@ -223,6 +230,14 @@ class MessageReader(private val tooLong: () -> String) {
         val inlineImages = mutableMapOf<String, String>()
         var inlineBytes = 0L
         val texts = mutableMapOf<String, String>()
+        /** The parts that are the encrypted message itself; everything else stands around it. */
+        var own: Set<String> = emptySet()
+
+        fun around(): Shown? {
+            val files = attachments.filter { it.path !in own }
+            if (text.isNullOrBlank() && html == null && files.isEmpty()) return null
+            return Shown(text, html, files, inlineImages.filterKeys { cid -> files.any { it.contentId == cid } })
+        }
     }
 
     /** One piece of a message's text: the paths of its plain and its HTML version. */
@@ -238,7 +253,7 @@ class MessageReader(private val tooLong: () -> String) {
     private fun pieces(p: Part, path: String, out: MutableList<Piece>, depth: Int) {
         val type = typeOf(p)
         if (type.startsWith("multipart/")) {
-            val kids = if (depth > MAX_DEPTH) return else children(p) ?: return
+            val kids = if (depth > MAX_DEPTH) return else children(p)
             // The parts of a multipart/related after the first belong to it (its pictures).
             if (type != "multipart/alternative" && type != "multipart/related") {
                 kids.forEachIndexed { i, c -> pieces(c, PgpMime.childPath(path, i), out, depth + 1) }
@@ -305,8 +320,7 @@ class MessageReader(private val tooLong: () -> String) {
     private fun collect(p: Part, path: String, wanted: Set<String>, out: Collected, depth: Int) {
         val type = typeOf(p)
         if (type.startsWith("multipart/")) {
-            val kids = if (depth > MAX_DEPTH) return else children(p)
-            kids?.forEachIndexed { i, c -> collect(c, PgpMime.childPath(path, i), wanted, out, depth + 1) }
+            if (depth <= MAX_DEPTH) children(p).forEachIndexed { i, c -> collect(c, PgpMime.childPath(path, i), wanted, out, depth + 1) }
             return
         }
         val cid = contentIdOf(p)

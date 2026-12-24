@@ -121,8 +121,8 @@ object PgpMime {
 
     /** What a received message turned out to be. */
     sealed interface Found {
-        /** PGP/MIME encrypted: the encrypted message. */
-        class Encrypted(val data: ByteArray) : Found
+        /** PGP/MIME encrypted: the encrypted message. [own]: the parts of the message that it is made of. */
+        class Encrypted(val data: ByteArray, val own: Set<String>) : Found
 
         /** PGP/MIME signed: the part of the message it is, with its [boundary], and the signature. */
         class Signed(val part: Part, val path: String, val boundary: String, val signature: ByteArray) : Found
@@ -135,7 +135,7 @@ object PgpMime {
         val mp = part.content as? Multipart ?: return null
         val protocol = ct.getParameter("protocol")?.trim()?.lowercase()
         if (ct.match("multipart/encrypted") && protocol == "application/pgp-encrypted" && mp.count >= 2) {
-            return Found.Encrypted(mp.getBodyPart(1).inputStream.use { it.readLimited() })
+            return Found.Encrypted(mp.getBodyPart(1).inputStream.use { it.readLimited() }, setOf(childPath(path, 0), childPath(path, 1)))
         }
         if (ct.match("multipart/signed") && protocol == "application/pgp-signature" && mp.count >= 2) {
             val boundary = ct.getParameter("boundary") ?: return null
