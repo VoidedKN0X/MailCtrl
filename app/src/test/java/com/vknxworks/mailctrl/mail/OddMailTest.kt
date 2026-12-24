@@ -35,8 +35,8 @@ class OddMailTest {
                 continue
             }
             if (o.subject != null && b.header.subject != o.subject) add("${o.name}: the subject is '${b.header.subject.take(80)}', not '${o.subject.take(80)}'")
-            if (o.text != null && b.text?.contains(o.text) != true && b.html?.contains(o.text) != true) {
-                add("${o.name}: no '${o.text}' in text '${b.text?.take(80)}' / html '${b.html?.take(120)}'")
+            if (o.text != null && b.text?.contains(o.text) != true && !b.html.joinToString("").contains(o.text)) {
+                add("${o.name}: no '${o.text}' in text '${b.text?.take(80)}' / html '${b.html.toString().take(120)}'")
             }
             val names = b.attachments.map { it.name }
             if (o.files != null && names != o.files) add("${o.name}: attachments $names, not ${o.files}")
@@ -199,6 +199,6 @@ class OddMailTest {
     fun versionsOfOneTextAreShownOnce() {
         val b = open((head("x") + parts("alternative", plain to "words", html to "<p>words</p>", "Content-Type: text/calendar" to "BEGIN:VCALENDAR")).toByteArray())
         assertEquals("words", b.text?.trim())
-        assertEquals("<p>words</p>", b.html?.trim())
+        assertEquals("<p>words</p>", b.html.joinToString("").trim())
     }
 }

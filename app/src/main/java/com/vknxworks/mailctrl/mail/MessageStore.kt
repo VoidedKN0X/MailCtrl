@@ -2,6 +2,7 @@ package com.vknxworks.mailctrl.mail
 
 import android.content.Context
 import com.vknxworks.mailctrl.data.crypto.KeystoreCrypto
+import com.vknxworks.mailctrl.data.crypto.SealedFile
 import java.io.File
 import java.security.MessageDigest
 import java.security.SecureRandom
@@ -45,21 +46,28 @@ class MessageStore(context: Context) {
         key?.let { return it }
         val stored = runCatching { keyFile.readText() }.getOrNull()
         val decoded = stored?.let { KeystoreCrypto.decrypt(it) }?.let { runCatching { android.util.Base64.decode(it, android.util.Base64.NO_WRAP) }.getOrNull() }
+        // The secure storage is busy: the copies are fine, they just can't be read this moment.
+        if (stored != null && decoded == null && !KeystoreCrypto.isLost(stored)) throw IllegalStateException("The message key can't be read now")
         val k = if (decoded != null && decoded.size == 32) {
+            // From before, with a key that a phone update can break: saved again with a newer one.
+            KeystoreCrypto.renewed(stored)?.let(::saveKey)
             SecretKeySpec(decoded, "AES")
         } else {
             // No key yet, or it can't be read any more (the Keystore was reset): copies made with it are unreadable.
             root.deleteRecursively()
             used.set(0)
             val bytes = ByteArray(32).also { random.nextBytes(it) }
-            val tmp = File(keyFile.path + ".tmp")
-            tmp.writeText(KeystoreCrypto.encrypt(android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)))
-            if (!tmp.renameTo(keyFile)) throw IllegalStateException("Can't save the message key")
+            if (!saveKey(KeystoreCrypto.encrypt(android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)))) throw IllegalStateException("Can't save the message key")
             SecretKeySpec(bytes, "AES")
         }
         key = k
         return k
     }
+
+    /** In one step: the old file or the new one, never half of one. */
+    private fun saveKey(text: String): Boolean = runCatching {
+        SealedFile.writeAtomic(keyFile, File(keyFile.path + ".tmp"), text.toByteArray(Charsets.US_ASCII))
+    }.isSuccess
 
     // ------------------------------------------------------------------ files
 
@@ -79,10 +87,13 @@ class MessageStore(context: Context) {
     fun get(accountId: String, folder: String, uid: Long): ByteArray? {
         val f = file(accountId, folder, uid)
         if (!f.exists()) return null
+        // Without the key for a moment, nothing is wrong with the copy.
+        val k = try { key() } catch (_: Exception) { return null }
+        if (!f.exists()) return null
         return try {
             val data = f.readBytes()
             val cipher = Cipher.getInstance(TRANSFORM)
-            cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, data, 0, IV))
+            cipher.init(Cipher.DECRYPT_MODE, k, GCMParameterSpec(128, data, 0, IV))
             cipher.updateAAD(label(accountId, folder, uid))
             val plain = cipher.doFinal(data, IV, data.size - IV)
             // Opened now: kept longer than copies nobody looked at.

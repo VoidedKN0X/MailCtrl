@@ -108,6 +108,20 @@ class PgpKeyStore(context: Context) {
         }
     }
 
+    /** Saved with the key of an earlier version: saved again with a newer one, while the old one still works. True when none are left. */
+    suspend fun renewKeys() = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val edit = prefs.edit()
+            var left = false
+            prefs.all.forEach { (k, v) ->
+                if (v !is String || !KeystoreCrypto.isOld(v)) return@forEach
+                val new = KeystoreCrypto.renewed(v)
+                if (new != null) edit.putString(k, new) else left = true
+            }
+            edit.commit() && !left
+        }
+    }
+
     suspend fun delete(fingerprint: String) = withContext(Dispatchers.IO) {
         load()
         mutex.withLock {

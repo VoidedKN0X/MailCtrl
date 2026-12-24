@@ -55,6 +55,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -94,6 +95,7 @@ import com.vknxworks.mailctrl.mail.Address
 import com.vknxworks.mailctrl.mail.Attachment
 import com.vknxworks.mailctrl.mail.MessageBody
 import com.vknxworks.mailctrl.mail.MessageHeader
+import com.vknxworks.mailctrl.mail.Shown
 import com.vknxworks.mailctrl.ui.components.ActionSheet
 import com.vknxworks.mailctrl.ui.components.Avatar
 import com.vknxworks.mailctrl.ui.components.ConfirmDialog
@@ -146,6 +148,8 @@ fun MessageScreen(accountId: String, folder: String, uid: Long) {
     var attempt by remember { mutableIntStateOf(0) }
     var state by remember { mutableStateOf<Loaded>(Loaded.Loading()) }
     var remote by remember { mutableStateOf(false) }
+    // Chosen in Settings, or for this sender; [remote] is a tap for this message.
+    var autoRemote by remember { mutableStateOf(false) }
     var linkToOpen by remember { mutableStateOf<String?>(null) }
     var more by remember { mutableStateOf(false) }
     var moving by remember { mutableStateOf(false) }
@@ -180,7 +184,7 @@ fun MessageScreen(accountId: String, folder: String, uid: Long) {
             if (body.header.seen) c.cache.setFlags(accountId, folder, listOf(uid), seen = true)
             c.notifier.cancel(body.header)
             // Pictures load by themselves only when you chose that: for all mail, or for this sender.
-            remote = saved.remoteContent == RemoteContent.ALWAYS ||
+            autoRemote = saved.remoteContent == RemoteContent.ALWAYS ||
                 (body.hasRemoteContent && c.pictureSenders.allowed(body.header.from?.email))
             Loaded.Ready(body)
         } catch (e: kotlinx.coroutines.CancellationException) {
@@ -214,6 +218,7 @@ fun MessageScreen(accountId: String, folder: String, uid: Long) {
                 }
                 // A new check starts with only the part that is signed or encrypted.
                 everything = false
+                remote = false
                 pgpView = v
                 // Answering or forwarding quotes what is on screen: the decrypted text, or only the signed part.
                 if (v.error == null && v.locked == null) c.lastOpened = v.body
@@ -271,12 +276,12 @@ fun MessageScreen(accountId: String, folder: String, uid: Long) {
                 val shown = view?.shown(everything)?.let { v -> v.copy(header = s.body.header.copy(subject = view.body.header.subject)) } ?: s.body
                 MessageContent(
                     shown,
-                    remote = remote,
+                    remote = shown.remoteAllowed(autoRemote, remote),
                     dark = settings.darkMessages && !originalColours && dark,
                     showDetails = details,
                     onToggleDetails = { details = !details },
                     onLoadRemote = { remote = true },
-                    onAlwaysRemote = s.body.header.from?.email?.takeIf { it.isNotBlank() }?.let { email ->
+                    onAlwaysRemote = s.body.header.from?.email?.takeIf { it.isNotBlank() && !shown.decrypted }?.let { email ->
                         {
                             remote = true
                             c.runTask { c.pictureSenders.set(email, true) }
@@ -297,7 +302,8 @@ fun MessageScreen(accountId: String, folder: String, uid: Long) {
                             everything = everything,
                             onEverything = { on ->
                                 everything = on
-                                c.lastOpened = view.shown(on)
+                                // One that can't be decrypted stays an encrypted message, and its answer too.
+                                c.lastOpened = view.shown(on).let { if (view.encrypted && !it.decrypted) it.copy(pgp = s.body.pgp) else it }
                             },
                             onUnlock = { unlocking = view.locked },
                             onLookup = s.body.header.from?.email?.takeIf { settings.wkdLookup }?.let { email -> { wkdEmail = email } },
@@ -357,7 +363,7 @@ fun MessageScreen(accountId: String, folder: String, uid: Long) {
                     c.runTask { c.pictureSenders.set(sender, false) }
                 })
             }
-            if (body.html != null && settings.darkMessages && dark) {
+            if (body.html.isNotEmpty() && settings.darkMessages && dark) {
                 add(SheetAction(stringResource(if (originalColours) R.string.dark_message_on else R.string.dark_message_off), Icons.Outlined.Contrast) {
                     originalColours = !originalColours
                 })
@@ -520,7 +526,6 @@ private fun MessageContent(
 ) {
     val context = LocalContext.current
     val h = body.header
-    val files = body.files()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Text(
             h.subject.ifBlank { stringResource(R.string.no_subject) },
@@ -562,7 +567,23 @@ private fun MessageContent(
         Spacer(Modifier.height(12.dp))
         pgp()
 
-        if (body.hasRemoteContent && !remote) {
+        if (body.hasRemoteContent && body.noRemote) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = Gutter, vertical = 4.dp)
+                    .clip(CtrlCardShape)
+                    .background(CtrlColors.Surface)
+                    .border(1.dp, CtrlColors.Outline, CtrlCardShape)
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Outlined.Image, null, Modifier.size(20.dp), tint = CtrlColors.Muted)
+                Spacer(Modifier.width(12.dp))
+                Text(stringResource(R.string.remote_never), style = MaterialTheme.typography.bodySmall, color = CtrlColors.Muted, modifier = Modifier.weight(1f))
+            }
+            Spacer(Modifier.height(8.dp))
+        } else if (body.hasRemoteContent && !remote) {
             Column(
                 Modifier
                     .fillMaxWidth()
@@ -588,37 +609,11 @@ private fun MessageContent(
             Spacer(Modifier.height(8.dp))
         }
 
-        val html = body.html
-        if (html != null) {
-            val page = remember(html, remote, body.inlineImages, dark) { prepareHtml(html, body.inlineImages, remote, dark) }
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp)
-                    .clip(CtrlCardShape)
-                    .border(1.dp, CtrlColors.Outline, CtrlCardShape),
-            ) {
-                HtmlView(page, remote, onLink, Modifier.fillMaxWidth().heightIn(min = 80.dp), dark = dark)
-            }
-        } else {
-            val text = body.text.orEmpty()
-            SelectionContainer {
-                Text(
-                    linkified(text, CtrlColors.AccentText, onLink),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = CtrlColors.Text,
-                    modifier = Modifier.fillMaxWidth().padding(start = Gutter, end = Gutter, top = 8.dp),
-                )
-            }
-        }
-
-        if (files.isNotEmpty()) {
-            Spacer(Modifier.height(16.dp))
-            Column(Modifier.padding(horizontal = Gutter), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                com.vknxworks.mailctrl.ui.components.SectionLabel(context.resources.getQuantityString(R.plurals.attachments_n, files.size, files.size))
-                files.forEach { AttachmentRow(h.accountId, h.folder, h.uid, it, onKeys) }
-            }
-        }
+        // What wasn't encrypted and what was, each under its own title.
+        body.apart?.toList()?.zip(listOf(R.string.part_not_encrypted, R.string.pgp_encrypted))?.filterNot { it.first.isEmpty }?.forEach { (part, title) ->
+            Text(stringResource(title).uppercase(), style = CtrlType.Label, color = CtrlColors.Muted, modifier = Modifier.padding(start = Gutter, end = Gutter, top = 12.dp, bottom = 8.dp))
+            ShownPart(part, h, remote, dark, onLink, onKeys)
+        } ?: ShownPart(body.shown, h, remote, dark, onLink, onKeys)
 
         Spacer(Modifier.height(20.dp))
         Row(Modifier.fillMaxWidth().padding(horizontal = Gutter), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -629,6 +624,45 @@ private fun MessageContent(
             CtrlSecondaryButton(stringResource(R.string.forward), onClick = { onReply(ComposeMode.FORWARD) }, icon = Icons.AutoMirrored.Outlined.Forward, modifier = Modifier.weight(1f))
         }
         Spacer(Modifier.height(32.dp))
+    }
+}
+
+/** The text and files of a message, or of a part of it. */
+@Composable
+private fun ShownPart(part: Shown, h: MessageHeader, remote: Boolean, dark: Boolean, onLink: (String) -> Unit, onKeys: (List<PGPKeyRing>) -> Unit) {
+    val files = part.files()
+    // Every page is a web view of its own, so nothing in one of them can reach the next.
+    part.html.forEachIndexed { i, html ->
+        key(i, html) {
+            if (i > 0) Spacer(Modifier.height(8.dp))
+            val page = remember(html, remote, part.inlineImages, dark) { prepareHtml(html, part.inlineImages, remote, dark) }
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp)
+                    .clip(CtrlCardShape)
+                    .border(1.dp, CtrlColors.Outline, CtrlCardShape),
+            ) {
+                HtmlView(page, remote, onLink, Modifier.fillMaxWidth().heightIn(min = 80.dp), dark = dark)
+            }
+        }
+    }
+    if (part.html.isEmpty() && (part.text != null || files.isEmpty())) {
+        SelectionContainer {
+            Text(
+                linkified(part.text.orEmpty(), CtrlColors.AccentText, onLink),
+                style = MaterialTheme.typography.bodyLarge,
+                color = CtrlColors.Text,
+                modifier = Modifier.fillMaxWidth().padding(start = Gutter, end = Gutter, top = 8.dp),
+            )
+        }
+    }
+    if (files.isNotEmpty()) {
+        Spacer(Modifier.height(16.dp))
+        Column(Modifier.padding(horizontal = Gutter), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            com.vknxworks.mailctrl.ui.components.SectionLabel(LocalContext.current.resources.getQuantityString(R.plurals.attachments_n, files.size, files.size))
+            files.forEach { AttachmentRow(h.accountId, h.folder, h.uid, it, onKeys) }
+        }
     }
 }
 

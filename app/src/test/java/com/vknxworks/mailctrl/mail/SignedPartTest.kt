@@ -56,4 +56,29 @@ class SignedPartTest {
         }
         assertThrows(MessagingException::class.java) { reader.bodyFrom(h, lost, null) }
     }
+
+    /** A message whose parts can't be found (no boundary, or one that never comes) opens as the text it is. */
+    @Test
+    fun aMissingOrWrongBoundaryStillOpens() {
+        val parts = "--m\r\nContent-Type: text/plain\r\n\r\nHello\r\n--m\r\nContent-Type: text/html\r\n\r\n<p>Hello</p>\r\n--m--\r\n"
+        fun mail(type: String, body: String = parts) = open("From: bob@example.org\r\nMIME-Version: 1.0\r\nContent-Type: $type\r\n\r\n$body")
+        // Without the name of the boundary it is still found.
+        mail("multipart/alternative").let { assertEquals("Hello" to listOf("<p>Hello</p>"), it.text to it.html) }
+        for (type in listOf("multipart/alternative; boundary=other", "multipart/mixed; boundary=\"\"", "multipart/signed; boundary=other; protocol=\"application/pgp-signature\"", "multipart/encrypted; boundary=other; protocol=\"application/pgp-encrypted\"")) {
+            assertTrue("$type: ${mail(type).text} ${mail(type).html}", "Hello" in "${mail(type).text} ${mail(type).html}")
+        }
+        assertEquals("just words", mail("multipart/mixed; boundary=m", "just words").text)
+        assertEquals("", mail("multipart/mixed; boundary=m", "").text)
+        // One broken part doesn't take the rest along.
+        val b = mail("multipart/mixed; boundary=o", "--o\r\nContent-Type: text/plain\r\n\r\nfirst\r\n--o\r\nContent-Type: multipart/alternative; boundary=x\r\n\r\nsecond\r\n--o--\r\n")
+        assertEquals("first\nsecond", b.text)
+    }
+
+    /** Of very many HTML parts, every word is still there. */
+    @Test
+    fun veryManyPagesAreAllReadable() {
+        val b = open("From: bob@example.org\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=m\r\n\r\n" + (1..35).joinToString("") { "--m\r\nContent-Type: text/html\r\n\r\n<p>word$it.</p>\r\n" } + "--m--\r\n")
+        assertEquals(21, b.html.size)
+        for (i in 1..35) assertTrue("word$i", "word$i." in b.html.joinToString())
+    }
 }

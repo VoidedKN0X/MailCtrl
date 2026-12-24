@@ -72,6 +72,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -86,6 +87,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vknxworks.mailctrl.BuildConfig
 import com.vknxworks.mailctrl.R
 import com.vknxworks.mailctrl.container
+import com.vknxworks.mailctrl.data.accounts.AccountStore
 import com.vknxworks.mailctrl.data.lock.LockVault
 import com.vknxworks.mailctrl.data.settings.AppSettings
 import com.vknxworks.mailctrl.data.settings.LockTimeout
@@ -117,6 +119,8 @@ import com.vknxworks.mailctrl.ui.nav.SettingsRoute
 import com.vknxworks.mailctrl.ui.theme.CtrlColors
 import com.vknxworks.mailctrl.ui.theme.CtrlType
 import com.vknxworks.mailctrl.ui.theme.Gutter
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 
 /** The choices for "Undo send": how many seconds a message waits before it really goes out. */
@@ -177,11 +181,12 @@ fun YouScreen() {
             Group(stringResource(R.string.group_accounts)) {
                 accounts.forEach { a ->
                     val tone = accountColor(a)
+                    val needsPassword by produceState(false, a.secretEnc) { value = withContext(Dispatchers.IO) { c.accounts.passwordState(a) } == AccountStore.PasswordState.UNREADABLE }
                     GroupRow(
                         a.title,
                         listOfNotNull(
                             a.email.takeIf { it != a.title },
-                            stringResource(R.string.account_password_needed).takeIf { c.accounts.needsPassword(a) },
+                            stringResource(R.string.account_password_needed).takeIf { needsPassword },
                             stringResource(R.string.account_unencrypted).takeIf { a.unencrypted },
                         ).joinToString("  ·  ").ifBlank { null },
                         icon = Icons.Outlined.AccountCircle,

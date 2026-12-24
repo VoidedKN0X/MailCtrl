@@ -414,8 +414,8 @@ class MailClient(private val context: Context, private val accounts: AccountStor
     }
 
     private fun passwordOf(a: Account): String {
-        if (accounts.needsPassword(a)) throw PasswordNeededException()
-        return accounts.password(a) ?: throw LockedException()
+        val (state, password) = accounts.readPassword(a)
+        return password ?: throw if (state == AccountStore.PasswordState.LOCKED) LockedException() else PasswordNeededException()
     }
 
     private fun connect(a: Account, password: String): IMAPStore {
@@ -1058,7 +1058,7 @@ class MailClient(private val context: Context, private val accounts: AccountStor
      */
     private val bodies = object : LruCache<String, MessageBody>(BODY_CACHE_BYTES) {
         override fun sizeOf(key: String, value: MessageBody): Int {
-            val text = (value.html?.length ?: 0) + (value.text?.length ?: 0)
+            val text = value.html.sumOf { it.length } + (value.text?.length ?: 0)
             val pictures = value.inlineImages.values.sumOf { it.length }
             return (text + pictures + (value.pgp?.size ?: 0)).coerceAtLeast(1)
         }

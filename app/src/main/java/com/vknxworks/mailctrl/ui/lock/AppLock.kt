@@ -108,6 +108,9 @@ object AppLock {
     /** A PIN screen shown on top of the app: turning the lock on or off, or changing the PIN. */
     var request by mutableStateOf<PinRequest?>(null)
 
+    /** Opened with the fingerprint because the PIN's key is lost: a PIN has to be chosen before the app shows anything. */
+    var renewing by mutableStateOf(false)
+
     /** Set by the app: wipes the vault key. */
     var onLocked: () -> Unit = {}
 
@@ -174,6 +177,8 @@ object AppLock {
 
     fun onBackground(enabled: Boolean, timeoutMillis: Long) {
         if (authenticating) return
+        // Left without choosing a PIN: closed again, and the fingerprint opens it next time as well.
+        if (renewing) lock()
         backgroundAt = SystemClock.elapsedRealtime()
         // Only right after the app opened something itself; leaving later still counts.
         exemptTrip = expectReturnAt > 0 && backgroundAt - expectReturnAt < 5_000
@@ -199,6 +204,7 @@ object AppLock {
 
     fun lock() {
         unlocked = false
+        renewing = false
         lockCount++
         request = null
         saveBeforeLock?.let { runCatching(it) }
@@ -207,6 +213,7 @@ object AppLock {
 
     fun markUnlocked() {
         backgroundAt = 0L
+        renewing = false
         unlocked = true
     }
 
@@ -339,6 +346,18 @@ fun AppLockGate(content: @Composable () -> Unit) {
         // is shown on a window that's going away; the app is locked and opens locked next time.
         vault.enabled && !AppLock.unlocked && (activity?.isFinishing == true || activity?.isDestroyed == true) ->
             Box(Modifier.fillMaxSize().pulseBackground())
+        vault.enabled && !AppLock.unlocked && AppLock.renewing -> PinSetupScreen(
+            title = stringResource(R.string.lock_renew_title),
+            intro = stringResource(R.string.lock_renew_intro, LockVault.PIN_MIN),
+            verifyCurrent = false,
+            cancellable = false,
+            onDone = { pin ->
+                check(withContext(Dispatchers.Default) { vault.changePin(pin) }) { "locked" }
+                // Locked while the PIN was being saved: the new PIN counts, and it is asked for now.
+                if (vault.isOpen) c.onUnlocked() else AppLock.lock()
+            },
+            onCancel = {},
+        )
         vault.enabled && !AppLock.unlocked -> PinLockScreen()
         else -> Box(Modifier.fillMaxSize()) {
             content()
@@ -356,7 +375,11 @@ fun AppLockGate(content: @Composable () -> Unit) {
                     intro = stringResource(R.string.lock_change_intro, LockVault.PIN_MIN),
                     verifyCurrent = true,
                     cancellable = true,
-                    onDone = { pin -> withContext(Dispatchers.Default) { vault.changePin(pin) }; AppLock.request = null },
+                    onDone = { pin ->
+                        // Locked meanwhile: the old PIN stays, and saying nothing would look as if the new one counts.
+                        check(withContext(Dispatchers.Default) { vault.changePin(pin) }) { "locked" }
+                        AppLock.request = null
+                    },
                     onCancel = { AppLock.request = null },
                 )
                 PinRequest.DISABLE -> PinSetupScreen(
@@ -381,7 +404,8 @@ private fun LockFrame(title: String, message: String, error: String?, actions: @
     // No other app's floating window over the lock screen, and no reading it by apps that aren't accessibility tools.
     com.vknxworks.mailctrl.ui.components.GuardedScreen(sensitive = true)
     Surface(Modifier.fillMaxSize().pulseBackground(), color = androidx.compose.ui.graphics.Color.Transparent, contentColor = androidx.compose.material3.MaterialTheme.colorScheme.onBackground) {
-        Box(Modifier.fillMaxSize().systemBarsPadding().padding(32.dp), contentAlignment = Alignment.Center) {
+        // Scrolls when it doesn't fit (the phone on its side, large text): the way back in may not be below the edge.
+        Box(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(32.dp), contentAlignment = Alignment.Center) {
             Column(
                 Modifier.widthIn(max = 360.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -420,6 +444,12 @@ private fun PinLockScreen() {
     var checking by remember { mutableStateOf(false) }
     var lockout by remember { mutableLongStateOf(vault.lockoutRemaining()) }
     var forgetting by rememberSaveable { mutableStateOf(ForgotStep.NONE) }
+    // The key behind the PIN can't be used, so no PIN opens this lock; what it protects is still there.
+    var keyLost by remember { mutableStateOf(vault.pinKeyLost) }
+    var tryPin by remember { mutableStateOf(false) }
+    var asking by remember { mutableStateOf(false) }
+    // The fingerprint was asked for and can't open it either.
+    var fingerprintFailed by remember { mutableStateOf(false) }
     val bioAvailable = remember(AppLock.lockCount, AppLock.returns) {
         vault.biometricEnabled && AppLock.biometricAvailable(context) && !vault.pinRequired()
     }
@@ -436,18 +466,32 @@ private fun PinLockScreen() {
         // Locked while leaving (Back on the first screen, swiped away): no prompt for a closing screen.
         if (a.isFinishing || a.isDestroyed) return
         val cipher = vault.biometricUnlockCipher() ?: run {
-            message = if (!vault.biometricEnabled) context.getString(R.string.lock_fingerprint_changed) else null
+            message = when {
+                vault.fingerprintsChanged -> context.getString(if (vault.pinKeyLost) R.string.lock_lost_fingerprint_changed else R.string.lock_fingerprint_changed)
+                vault.pinKeyLost -> context.getString(R.string.lock_lost_fingerprint_failed)
+                else -> null
+            }
+            if (vault.pinKeyLost) fingerprintFailed = true
             return
         }
         AppLock.biometricPrompt(a, context.getString(R.string.lock_fingerprint_title), context.getString(R.string.lock_fingerprint_subtitle), cipher, onError = { message = it }) { unlocked ->
-            if (vault.unlockWithBiometric(unlocked)) c.onUnlocked() else message = context.getString(R.string.lock_fingerprint_failed)
+            when {
+                !vault.unlockWithBiometric(unlocked) -> {
+                    message = context.getString(if (vault.pinKeyLost) R.string.lock_lost_fingerprint_failed else R.string.lock_fingerprint_failed)
+                    if (vault.pinKeyLost) fingerprintFailed = true
+                }
+                vault.pinKeyLost -> AppLock.renewing = true
+                else -> c.onUnlocked()
+            }
         }
     }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val windowInfo = LocalWindowInfo.current
     // Offered on every lock and every time you come back to the lock screen, once the app is really on screen.
     LaunchedEffect(AppLock.lockCount, AppLock.returns) {
-        if (!bioAvailable) return@LaunchedEffect
+        // Asked of the secure hardware itself, before any PIN: a phone update can make the key behind it useless.
+        keyLost = withContext(Dispatchers.Default) { vault.checkPinKey() } == LockVault.PinKey.Lost
+        if (keyLost || !bioAvailable) return@LaunchedEffect
         awaitOnScreen(lifecycle, windowInfo)
         askFingerprint()
     }
@@ -463,9 +507,16 @@ private fun PinLockScreen() {
             pin = ""
             when (result) {
                 LockVault.PinResult.Ok -> c.onUnlocked()
+                LockVault.PinResult.NotTried -> {
+                    keyLost = withContext(Dispatchers.Default) { vault.checkPinKey() } == LockVault.PinKey.Lost
+                    tryPin = false
+                    message = if (keyLost) null else context.getString(R.string.lock_no_answer)
+                }
                 LockVault.PinResult.Wrong, LockVault.PinResult.LockedOut -> {
+                    keyLost = withContext(Dispatchers.Default) { vault.checkPinKey() } == LockVault.PinKey.Lost
+                    if (keyLost) tryPin = false
                     lockout = vault.lockoutRemaining()
-                    message = context.getString(R.string.lock_wrong_pin)
+                    message = if (keyLost) null else context.getString(R.string.lock_wrong_pin)
                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                     for (x in listOf(18f, -14f, 10f, -6f, 0f)) shake.animateTo(x, tween(45))
                 }
@@ -475,7 +526,39 @@ private fun PinLockScreen() {
 
     val activityForBack = activity
     BackHandler { activityForBack?.moveTaskToBack(true) }
-    PinPadScreen(
+    if (keyLost && !tryPin) {
+        val fingerprint = vault.biometricEnabled && AppLock.biometricAvailable(context)
+        LockFrame(
+            title = stringResource(R.string.lock_locked),
+            message = stringResource(R.string.lock_key_lost) + " " +
+                stringResource(if (fingerprint && !fingerprintFailed) R.string.lock_key_lost_fingerprint else R.string.lock_key_lost_forgot),
+            error = message,
+        ) {
+            if (fingerprint) PillButton(
+                stringResource(R.string.lock_use_fingerprint),
+                onClick = { message = null; askFingerprint() },
+                modifier = Modifier.fillMaxWidth(),
+                icon = Icons.Outlined.Fingerprint,
+            )
+            TextButton(
+                enabled = !asking,
+                onClick = {
+                    asking = true
+                    message = null
+                    scope.launch {
+                        keyLost = withContext(Dispatchers.Default) { vault.checkPinKey() } == LockVault.PinKey.Lost
+                        asking = false
+                        if (keyLost) message = context.getString(R.string.lock_key_still_lost)
+                    }
+                },
+            ) { Text(stringResource(R.string.lock_try_again), color = CtrlColors.AccentText) }
+            TextButton(onClick = { message = null; tryPin = true }) { Text(stringResource(R.string.lock_try_pin), color = CtrlColors.AccentText) }
+            // Only when the fingerprint doesn't do: this loses something.
+            if (!fingerprint || fingerprintFailed) {
+                TextButton(onClick = { scope.launch { forgetting = firstForgotStep(vault) } }) { Text(stringResource(R.string.lock_forgot), color = CtrlColors.Muted) }
+            }
+        }
+    } else PinPadScreen(
         title = stringResource(R.string.lock_locked),
         message = when {
             lockout > 0 -> stringResource(R.string.lock_too_many, ((lockout + 999) / 1000).toInt())
@@ -500,7 +583,9 @@ private fun PinLockScreen() {
         showConfirm = pin.length >= LockVault.PIN_MIN && pin.length != vault.pinLength,
         onBiometric = if (bioAvailable) ({ askFingerprint() }) else null,
         bottom = {
-            TextButton(onClick = { scope.launch { forgetting = firstForgotStep(vault) } }) { Text(stringResource(R.string.lock_forgot)) }
+            // With the PIN's key lost, this would delete what can still be saved.
+            if (keyLost) TextButton(onClick = { message = null; tryPin = false }) { Text(stringResource(R.string.lock_cancel), color = CtrlColors.Muted) }
+            else TextButton(onClick = { scope.launch { forgetting = firstForgotStep(vault) } }) { Text(stringResource(R.string.lock_forgot)) }
         },
     )
     ForgotPinDialogs(
@@ -623,7 +708,8 @@ private fun PinSetupScreen(
     var first by remember { mutableStateOf("") }
     var message by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
-    var lockout by remember { mutableLongStateOf(vault.lockoutRemaining()) }
+    // Only checking the current PIN waits; choosing a new one after the fingerprint opened the lock does not.
+    var lockout by remember { mutableLongStateOf(if (verifyCurrent) vault.lockoutRemaining() else 0L) }
 
     LaunchedEffect(lockout > 0) {
         while (lockout > 0) {
@@ -664,7 +750,7 @@ private fun PinSetupScreen(
                         if (verifyOnly) finish(entered) else step = 1
                     } else {
                         lockout = vault.lockoutRemaining()
-                        wrong(context.getString(R.string.lock_wrong_pin))
+                        wrong(context.getString(if (result == LockVault.PinResult.NotTried) R.string.lock_no_answer else R.string.lock_wrong_pin))
                     }
                 }
             }

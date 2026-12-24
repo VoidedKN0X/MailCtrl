@@ -11,7 +11,9 @@ import com.vknxworks.mailctrl.ui.lock.AppLock
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 
 /** A string from strings.xml, for code outside Compose (errors, notifications, toasts). */
@@ -57,6 +59,12 @@ class MailCtrlApp : Application() {
             c.settings.stored.map { it.notifyEnabled }.distinctUntilChanged().drop(1).collect {
                 if (!c.vault.enabled || c.vault.isOpen) runCatching { c.accounts.applySealing() }
             }
+        }
+
+        // Out of the way of the start itself.
+        c.appScope.launch {
+            kotlinx.coroutines.delay(3000)
+            withContext(Dispatchers.IO) { c.renewKeys() }
         }
 
         // "Keep messages on this phone": turned off, every copy is removed straight away.

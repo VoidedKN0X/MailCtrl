@@ -60,6 +60,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -79,6 +80,7 @@ import com.vknxworks.mailctrl.R
 import com.vknxworks.mailctrl.container
 import androidx.compose.material.icons.outlined.AlternateEmail
 import androidx.compose.material.icons.outlined.Close
+import com.vknxworks.mailctrl.data.accounts.AccountStore
 import com.vknxworks.mailctrl.data.accounts.Account
 import com.vknxworks.mailctrl.data.accounts.Identity
 import com.vknxworks.mailctrl.mail.hasControlChars
@@ -110,6 +112,8 @@ import com.vknxworks.mailctrl.ui.nav.LocalNavigator
 import com.vknxworks.mailctrl.ui.theme.CtrlColors
 import com.vknxworks.mailctrl.ui.theme.CtrlType
 import com.vknxworks.mailctrl.ui.theme.Gutter
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 
 /**
@@ -221,6 +225,9 @@ fun AccountSetupScreen(accountId: String?, first: Boolean) {
         if (nav != null) nav.back()
     }
 
+    // The phone can't open the saved password: it has to be typed, whatever else changes.
+    val needsPassword by produceState(false, existing?.secretEnc) { value = existing?.let { withContext(Dispatchers.IO) { c.accounts.passwordState(it) } } == AccountStore.PasswordState.UNREADABLE }
+
     fun submit() {
         if (busy) return
         error = null
@@ -243,7 +250,7 @@ fun AccountSetupScreen(accountId: String?, first: Boolean) {
         val a = build() ?: return
         val old = existing
         val needsTest = old == null || password.isNotEmpty() || a.imap != old.imap || a.smtp != old.smtp ||
-            a.trustedCerts != old.trustedCerts || c.accounts.needsPassword(old)
+            a.trustedCerts != old.trustedCerts || needsPassword
         if (needsTest && password.isEmpty()) {
             error = context.getString(R.string.setup_password_needed)
             return

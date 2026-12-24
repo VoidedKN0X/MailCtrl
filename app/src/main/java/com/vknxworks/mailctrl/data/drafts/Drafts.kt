@@ -118,6 +118,18 @@ class DraftStore(context: Context, private val vault: LockVault) {
         reload()
     }
 
+    /**
+     * Saved with the key of an earlier version: saved again with a newer one, while the old one still works. A draft
+     * that was changed or sent meanwhile is left alone. True when none are left.
+     */
+    suspend fun renewKeys() = withContext(Dispatchers.IO) {
+        prefs.all.forEach { (k, v) ->
+            val new = (v as? String)?.let(KeystoreCrypto::renewed) ?: return@forEach
+            order.withLock { if (prefs.getString(k, null) == v) prefs.edit().putString(k, new).commit() }
+        }
+        prefs.all.values.none { it is String && KeystoreCrypto.isOld(it) }
+    }
+
     /** The app lock was turned on: seal every draft with the PIN. */
     suspend fun sealAll() = rewrite()
 
@@ -147,7 +159,8 @@ class DraftStore(context: Context, private val vault: LockVault) {
         val edit = prefs.edit()
         prefs.all.forEach { (k, v) ->
             val plain = (v as? String)?.let(KeystoreCrypto::decrypt)
-            if (plain == null || LockVault.isSealed(plain)) edit.remove(k)
+            // One the phone can't open now may open again later, and tells nothing until then: it stays.
+            if (plain != null && LockVault.isSealed(plain)) edit.remove(k)
         }
         edit.commit()
         reload()

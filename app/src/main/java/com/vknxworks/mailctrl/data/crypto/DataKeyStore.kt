@@ -7,6 +7,8 @@ import java.security.SecureRandom
 interface KeyWrapper {
     fun wrap(plain: ByteArray): ByteArray
     fun unwrap(wrapped: ByteArray): ByteArray
+    /** Wrapped again with a newer hardware key when [wrapped] is from before, or null when there is nothing to do. */
+    fun renewed(wrapped: ByteArray): ByteArray? = null
 }
 
 /**
@@ -44,7 +46,10 @@ class DataKeyStore(dir: File, private val wrapper: KeyWrapper) {
             } catch (e: Throwable) {
                 null
             }
-            if (key == null) failed = true else cached = key
+            if (key == null) failed = true else {
+                cached = key
+                renew(key)
+            }
             return key
         }
         if (!create) return null
@@ -65,6 +70,16 @@ class DataKeyStore(dir: File, private val wrapper: KeyWrapper) {
             } catch (ignored: Throwable) {
             }
             return null
+        }
+    }
+
+    /** The same key under a newer hardware key, while the old one still works. Checked first; replaced in one step. */
+    private fun renew(key: ByteArray) {
+        try {
+            val new = wrapper.renewed(file.readBytes()) ?: return
+            if (wrapper.unwrap(new).contentEquals(key)) SealedFile.writeAtomic(file, tmp, new)
+        } catch (ignored: Throwable) {
+            // The old one still works; the next start tries again.
         }
     }
 
