@@ -20,6 +20,9 @@ import javax.net.ssl.SSLHandshakeException
 /** The connection broke after the whole message was handed over and before the server answered: it may have gone out. */
 class MaybeSentException(message: String, cause: Throwable) : Exception(message, cause)
 
+/** The connection broke before all of the message was handed over: it didn't go out, and can be tried again. */
+class NotHandedException(message: String, cause: Throwable) : Exception(message, cause)
+
 /** MailCtrl couldn't note that the message was being handed over, so it stopped before the server had all of it. */
 class NotNotedException : java.io.IOException("not noted")
 
@@ -67,6 +70,18 @@ object Handover {
     /** The connection to the server was never made: trying again can't do anything twice. */
     fun neverConnected(e: Throwable): Boolean =
         chain(e).any { it is UnknownHostException || it is ConnectException || it is NoRouteToHostException || it is MailConnectException }
+
+    /**
+     * The connection was lost (or never made), without a refusal. The mail library says "[EOF]" or "response: -1" when a
+     * server hangs up while it waits for an answer.
+     */
+    fun lost(e: Throwable): Boolean = !refused(e) &&
+        chain(e).none { it is SSLHandshakeException || it is UntrustedCertificateException || it is NotNotedException } &&
+        (hungUp(e) || chain(e).any { it is IOException })
+
+    fun hungUp(e: Throwable): Boolean = chain(e).any { it is MessagingException && HUNG_UP.containsMatchIn(it.message.orEmpty()) }
+
+    private val HUNG_UP = Regex("^\\s*\\[EOF]|response: (-1\\b|\\[EOF])")
 
     /** No connection, or it broke: the server didn't refuse, it can be tried again later. */
     fun unreachable(e: Throwable): Boolean = chain(e).none { it is SSLHandshakeException || it is UntrustedCertificateException } &&

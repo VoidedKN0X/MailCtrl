@@ -16,6 +16,7 @@ import com.vknxworks.mailctrl.container
 import com.vknxworks.mailctrl.mail.Handover
 import com.vknxworks.mailctrl.mail.LockedException
 import com.vknxworks.mailctrl.mail.MaybeSentException
+import com.vknxworks.mailctrl.mail.NotHandedException
 import com.vknxworks.mailctrl.mail.NotNotedException
 import com.vknxworks.mailctrl.ui.components.friendlyMessage
 import kotlinx.coroutines.CancellationException
@@ -75,7 +76,7 @@ enum class SendEnd {
     SENT_NO_COPY,
     /** Sent; the copy for the Sent folder is still to be saved. */
     COPY_LATER,
-    /** The server was never reached: it goes out later. */
+    /** The server never had all of it: it goes out later. */
     LATER,
     /** It certainly didn't go out. */
     FAILED,
@@ -172,8 +173,8 @@ object Sending {
             error = text(R.string.later_locked)
             end = SendEnd.HELD
         } catch (e: Throwable) {
-            // Only when the server was never reached is another try certain not to send it twice.
-            if (LaterWork.neverConnected(e) && tries < MAX_UNREACHED) {
+            // Only when the server never had all of it is another try certain not to send it twice.
+            if ((LaterWork.neverConnected(e) || e is NotHandedException) && tries < MAX_UNREACHED) {
                 end = SendEnd.LATER
             } else {
                 error = e.friendlyMessage()

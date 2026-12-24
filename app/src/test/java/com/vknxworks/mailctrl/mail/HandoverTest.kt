@@ -18,7 +18,7 @@ class HandoverTest {
         MailOptions.set()
     }
 
-    private enum class Break { NOTHING, AT_FROM, AT_RCPT, AT_DATA, IN_TEXT, BEFORE_ANSWER, REFUSE_TEXT, REFUSE_RCPT }
+    private enum class Break { NOTHING, AT_FROM, AT_RCPT, AT_DATA, IN_TEXT, BEFORE_ANSWER, AT_GREETING, REFUSE_FOR_NOW, REFUSE_TEXT, REFUSE_RCPT }
 
     private class Outcome(val error: Throwable?, val handed: Boolean, val marks: Int, val received: Boolean)
 
@@ -30,6 +30,7 @@ class HandoverTest {
                 s.soTimeout = 5_000
                 val r = s.getInputStream().bufferedReader(Charsets.ISO_8859_1)
                 fun say(x: String) = s.getOutputStream().run { write("$x\r\n".toByteArray()); flush() }
+                if (at == Break.AT_GREETING) return@use
                 say("220 test")
                 while (true) {
                     val l = r.readLine() ?: break
@@ -38,6 +39,7 @@ class HandoverTest {
                         l.startsWith("MAIL") -> if (at == Break.AT_FROM) return@use else say("250 ok")
                         l.startsWith("RCPT") -> when (at) {
                             Break.AT_RCPT -> return@use
+                            Break.REFUSE_FOR_NOW -> say("451 later please")
                             Break.REFUSE_RCPT -> say("550 no such person")
                             else -> say("250 ok")
                         }
@@ -95,6 +97,8 @@ class HandoverTest {
             // Whatever the server really received has been marked before.
             if (o.received) assertEquals("$at: marked", 1, o.marks)
             if (at in setOf(Break.AT_FROM, Break.AT_RCPT, Break.AT_DATA, Break.REFUSE_RCPT)) assertEquals("$at: not marked", 0, o.marks)
+            // Broken off before all of it was there: it goes out by itself later.
+            assertEquals("$at: tried again", at in setOf(Break.AT_GREETING, Break.AT_FROM, Break.AT_RCPT, Break.AT_DATA, Break.IN_TEXT), o.error != null && !o.handed && Handover.lost(o.error))
             if (at == Break.REFUSE_TEXT || at == Break.REFUSE_RCPT) assertFalse("$at: a refusal isn't kept for later", Handover.unreachable(o.error!!))
         }
     }

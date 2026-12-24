@@ -17,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.NotificationsActive
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -113,7 +114,12 @@ fun LaterScreen() {
                             trailing = {
                                 Row {
                                     IconButton(onClick = { c.runTask { c.sendNow(item.id) } }) {
-                                        Icon(Icons.AutoMirrored.Outlined.Send, stringResource(R.string.later_send_now), tint = CtrlColors.Muted)
+                                        if (item.sentAt != null) {
+                                            // Only its copy for the Sent folder is tried again.
+                                            Icon(Icons.Outlined.Refresh, stringResource(R.string.lock_try_again), tint = CtrlColors.Muted)
+                                        } else {
+                                            Icon(Icons.AutoMirrored.Outlined.Send, stringResource(R.string.later_send_now), tint = CtrlColors.Muted)
+                                        }
                                     }
                                     IconButton(onClick = { cancelling = item }) {
                                         Icon(Icons.Outlined.Close, stringResource(R.string.later_cancel), tint = CtrlColors.Muted)

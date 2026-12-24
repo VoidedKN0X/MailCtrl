@@ -1578,6 +1578,10 @@ class MailClient(private val context: Context, private val accounts: AccountStor
             runCatching(onAccepted)
         } catch (e: Exception) {
             if (mime.handed && !Handover.refused(e)) throw MaybeSentException(str(R.string.later_maybe_sent), e)
+            if (!mime.handed && trust.rejection() == null && Handover.lost(e)) {
+                val said = translate(e, trust)
+                throw NotHandedException(if (Handover.hungUp(e)) str(R.string.error_connect) else said.message ?: str(R.string.error_generic), e)
+            }
             throw translate(e, trust)
         } finally {
             runCatching { t.close() }
