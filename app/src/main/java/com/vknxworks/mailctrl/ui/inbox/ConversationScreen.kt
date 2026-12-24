@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Forum
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -42,6 +43,7 @@ fun ConversationScreen(accountId: String, folder: String, uid: Long) {
     val nav = LocalNavigator.current
     val scope = rememberCoroutineScope()
     val lists by c.cache.listVersions.collectAsStateWithLifecycle()
+    val closed by c.cache.closed.collectAsStateWithLifecycle()
     val sent = c.accounts.get(accountId)?.sentFolder?.takeIf { it != folder }
     val version = lists.of(accountId, folder) + (sent?.let { lists.of(accountId, it) } ?: 0)
     val messages by produceState<List<MessageHeader>?>(null, accountId, folder, uid, version) {
@@ -82,7 +84,11 @@ fun ConversationScreen(accountId: String, folder: String, uid: Long) {
             selection = selection,
             onOpen = { h -> nav.message(h.accountId, h.folder, h.uid) },
         ) {
-            MessageView(Icons.Outlined.Forum, stringResource(R.string.conversation_empty), null)
+            if (closed) {
+                MessageView(Icons.Outlined.Lock, stringResource(R.string.list_closed), stringResource(R.string.list_closed_body))
+            } else {
+                MessageView(Icons.Outlined.Forum, stringResource(R.string.conversation_empty), null)
+            }
         }
     }
 }

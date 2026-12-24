@@ -87,6 +87,8 @@ class MailCache(
     context: Context,
     private val dataKey: DataKeyStore,
     private val scope: CoroutineScope,
+    /** The secure storage answers again after it didn't. */
+    private val onAnswer: suspend () -> Unit = {},
 ) : SQLiteOpenHelper(context, "mailcache.db", null, 3) {
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -288,6 +290,7 @@ class MailCache(
             }
             _closed.value = false
             changedEverywhere()
+            onAnswer()
         }
     }
 

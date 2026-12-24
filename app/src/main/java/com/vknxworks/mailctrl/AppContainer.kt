@@ -75,7 +75,14 @@ class AppContainer(val context: Context) {
     // Made when first needed, so starting the app (or a background check) doesn't open what it won't use.
     // The data key encrypts the message list at rest; it's only read (off the main thread) when the list is.
     private val dataKey = DataKeyStore(context.noBackupFilesDir, KeystoreKeyWrapper())
-    val cache by lazy { MailCache(context, dataKey, appScope) }
+    val cache by lazy {
+        MailCache(context, dataKey, appScope) {
+            // What couldn't be read either: drafts, messages to send later, snoozed ones.
+            runCatching { drafts.reload() }
+            runCatching { snoozes.load() }
+            runCatching { sendDue() }
+        }
+    }
     /** Senders whose pictures always load, and the addresses you've mailed (for suggestions): encrypted, on the phone only. */
     val pictureSenders by lazy { PictureSenders(context.noBackupFilesDir, dataKey, appScope) }
     val mailed by lazy { MailedAddresses(context.noBackupFilesDir, dataKey, appScope) }
