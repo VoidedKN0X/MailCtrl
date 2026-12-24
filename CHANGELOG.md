@@ -4,6 +4,31 @@ What changed in each MailCtrl release. Every release on the [Releases page](http
 
 To publish a new version: bump `versionCode` and `versionName` in `app/build.gradle.kts`, add a section here, and push to `main`. Pushes without a version bump only build; they don't make a release.
 
+## v0.15.0 (2026-12-24)
+
+CHECKED
+
+### Security
+- **What was encrypted can't get out through what stands around it.** Pictures and links around an encrypted part could give away the decrypted text. Now nothing from the internet loads next to decrypted text, and in a decrypted mail only when you tap for it. If you use OpenPGP or S/MIME, update.
+- **Only what was signed stands under "Signed by", and only what was encrypted is called encrypted.** Text, files or pictures that somebody put around it are left out with a line that says so; "Show everything" shows them.
+- **Copies of messages, waiting mail and drafts are never written to the phone unencrypted,** also when the phone's secure storage doesn't work.
+
+### Added
+- **Send waits for a connection.** Without one, a message stays under your profile picture › Scheduled and snoozed and goes out by itself. You can cancel it there.
+- **Reading, flagging, archiving, moving and deleting without a connection.** It shows at once and is done on the server later. What another device did meanwhile is respected.
+- **Drafts keep their attachments,** as encrypted copies that go when the message is sent or thrown away.
+- **Make, rename and delete your own folders.** What is in a deleted folder goes to Trash.
+
+### Fixed
+- **A message isn't sent twice, and doesn't get lost,** when the connection breaks or MailCtrl is ended while sending. When it breaks at the very end, nobody can know whether it arrived: MailCtrl then says so and doesn't send it again by itself. The copy in Sent is saved later when that fails, without sending again.
+- **A phone update that breaks the secure key no longer locks you out.** With a fingerprint you can choose a PIN again. Nothing that can't be opened is thrown away; MailCtrl says how much there is and tries again at every start.
+- **Turning the phone keeps the message you're writing, its attachments, and your place in a mail.** In 0.14.6 the page looked empty after turning: the text was in your drafts, but the attachments were lost.
+- **All text of a message is shown,** also with several text parts, unusual character sets or damaged mail. Very long mail opens without MailCtrl closing.
+- **A folder that can't be reached is no longer shown as empty.**
+- **What you write is saved while you type,** and a draft that can't be written to the phone stays in the list and is tried again.
+
+Waiting messages from 0.14.6 still go out. Cancel one and it becomes a draft without its attachments; new ones keep them.
+
 ## v0.14.6 (2026-12-23)
 
 Checked before this release was published, with test builds on a Samsung Galaxy S9, a made-up account and a stand-in mail server: updating from 0.14.5 with the app lock on keeps the account and the messages, and tapping Inbox after scrolling down goes back to the top (Folders and Search had too little on them to scroll; the side rail was not tried).
