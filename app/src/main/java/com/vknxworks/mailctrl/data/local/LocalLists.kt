@@ -20,7 +20,7 @@ import java.io.File
  * in it until you add them from a message. Kept encrypted on the phone ([SealedJsonFile]).
  */
 class PictureSenders(dir: File, key: DataKeyStore, scope: CoroutineScope) {
-    private val file = SealedJsonFile(File(dir, "picture_senders.bin"), key, ListSerializer(String.serializer()), emptyList())
+    private val file = SealedJsonFile(File(dir, "picture_senders.bin"), key, ListSerializer(String.serializer()), emptyList()) { now, older -> older - now.toSet() + now }
     private val _senders = MutableStateFlow<List<String>>(emptyList())
 
     /** The addresses, lower case, in the order they were added. Empty until read from storage. */
@@ -44,7 +44,7 @@ class PictureSenders(dir: File, key: DataKeyStore, scope: CoroutineScope) {
         _senders.value = file.update { list -> if (always) (list - e + e).takeLast(MAX) else list - e }
     }
 
-    suspend fun clear() = withContext(Dispatchers.IO) { _senders.value = file.update { emptyList() } }
+    suspend fun clear() = withContext(Dispatchers.IO) { _senders.value = file.clear() }
 
     private companion object {
         const val MAX = 2000
@@ -117,7 +117,10 @@ object RecipientSuggestions {
  * on the phone ([SealedJsonFile]).
  */
 class MailedAddresses(dir: File, key: DataKeyStore, scope: CoroutineScope) {
-    private val file = SealedJsonFile(File(dir, "mailed_addresses.bin"), key, ListSerializer(MailedAddress.serializer()), emptyList())
+    private val file = SealedJsonFile(File(dir, "mailed_addresses.bin"), key, ListSerializer(MailedAddress.serializer()), emptyList()) { now, older ->
+        val have = now.map { it.email.lowercase() }.toSet()
+        now + older.filter { it.email.lowercase() !in have }
+    }
     private val _known = MutableStateFlow<List<MailedAddress>>(emptyList())
     val known: StateFlow<List<MailedAddress>> = _known.asStateFlow()
 
@@ -133,5 +136,5 @@ class MailedAddresses(dir: File, key: DataKeyStore, scope: CoroutineScope) {
         _known.value = file.update { list -> list.filterNot { it.email.equals(email, ignoreCase = true) } }
     }
 
-    suspend fun clear() = withContext(Dispatchers.IO) { _known.value = file.update { emptyList() } }
+    suspend fun clear() = withContext(Dispatchers.IO) { _known.value = file.clear() }
 }

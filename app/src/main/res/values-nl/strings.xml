@@ -627,7 +627,13 @@
     <string name="later_already_sent">Dat bericht wordt al verzonden.</string>
     <string name="later_cant_keep">Dit bericht kan nu niet versleuteld op deze telefoon bewaard worden, dus het kan niet gepland worden. Het is nog altijd een concept.</string>
     <string name="later_unreadable">Dit bericht kan op deze telefoon niet meer gelezen worden. Het blijft staan waar het staat; annuleer het hier om het weg te halen.</string>
-    <string name="later_list_unreadable">De bewaarde lijst met later te verzenden berichten kan nu niet gelezen worden op deze telefoon. Ze blijft zoals ze is, en er kan niets nieuws gepland worden.</string>
+    <plurals name="later_unopened">
+        <item quantity="one">%1$d later te verzenden bericht kan nu niet geopend worden op deze telefoon en wordt dus niet verzonden. Het blijft bewaard zoals het is, en MailCtrl probeert het bij elke start opnieuw.</item>
+        <item quantity="other">%1$d later te verzenden berichten kunnen nu niet geopend worden op deze telefoon en worden dus niet verzonden. Ze blijven bewaard zoals ze zijn, en MailCtrl probeert het bij elke start opnieuw.</item>
+    </plurals>
+    <string name="notify_send_unopened">Een bericht kon niet verzonden worden</string>
+    <string name="later_held">Dit bericht kon op zijn tijdstip niet geopend worden op deze telefoon en is dus niet verzonden. Verzend het nu, of annuleer het.</string>
+    <string name="snoozed_lost">De lijst met uitgestelde berichten kan nu niet geopend worden op deze telefoon. Ze staan gewoon in hun mappen.</string>
     <string name="later_locked">Wacht tot je MailCtrl ontgrendelt: het wachtwoord is verzegeld met de app-pincode.</string>
     <string name="undo_send">Verzenden ongedaan maken</string>
     <string name="undo_send_off">Uit: meteen verzenden</string>

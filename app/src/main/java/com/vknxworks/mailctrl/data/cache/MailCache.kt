@@ -7,6 +7,7 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import com.vknxworks.mailctrl.data.crypto.DataKeyStore
 import com.vknxworks.mailctrl.data.crypto.SealedFile
+import com.vknxworks.mailctrl.data.local.toSave
 import com.vknxworks.mailctrl.mail.Address
 import com.vknxworks.mailctrl.mail.FolderInfo
 import com.vknxworks.mailctrl.mail.FolderRole
@@ -177,7 +178,7 @@ class MailCache(
      * The data key, made the first time it's needed; null when there is none to be had (rows are then written
      * as before encryption). Asks the secure hardware the first time: only ever called on a background thread.
      */
-    private fun key(): ByteArray? = runCatching { dataKey.get(create = true) }.getOrNull()
+    private fun key(): ByteArray? = dataKey.toSave()
 
     /** Sender, recipients and subject sealed together, checked by opening them again; null when that fails. */
     private fun seal(key: ByteArray, plain: SealedHeader): ByteArray? = runCatching {

@@ -237,6 +237,23 @@ class Notifier(private val context: Context) {
         runCatching { nm.notify(TAG_PROBLEM, account.id.hashCode(), n) }
     }
 
+    /** It was time to send a message, and [count] of them can't be opened on this phone. */
+    fun sendUnopened(count: Int) {
+        if (!allowed(context)) return
+        val reason = context.resources.getQuantityString(R.plurals.later_unopened, count, count)
+        val n = Notification.Builder(context, CH_PROBLEMS)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setColor(color())
+            .setContentTitle(context.getString(R.string.notify_send_unopened))
+            .setContentText(reason)
+            .setStyle(Notification.BigTextStyle().bigText(reason))
+            .setAutoCancel(true)
+            .setContentIntent(openIntent(null, 7))
+            .setVisibility(Notification.VISIBILITY_PRIVATE)
+            .build()
+        runCatching { nm.notify(TAG_PROBLEM, R.string.notify_send_unopened, n) }
+    }
+
     companion object {
         const val CH_MAIL = "mail"
         const val CH_PROBLEMS = "problems"

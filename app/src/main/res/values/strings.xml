@@ -642,7 +642,13 @@
     <string name="later_already_sent">That message is already being sent.</string>
     <string name="later_cant_keep">This message can\'t be kept encrypted on this phone right now, so it can\'t be scheduled. It\'s still a draft.</string>
     <string name="later_unreadable">This message can\'t be read on this phone any more. It\'s left where it is; cancel it here to remove it.</string>
-    <string name="later_list_unreadable">The saved list of messages to send later can\'t be read on this phone right now. It\'s left as it is, and nothing new can be scheduled.</string>
+    <plurals name="later_unopened">
+        <item quantity="one">%1$d message to send later can\'t be opened on this phone right now, so it isn\'t sent. It is kept as it is, and MailCtrl tries again each time it starts.</item>
+        <item quantity="other">%1$d messages to send later can\'t be opened on this phone right now, so they aren\'t sent. They are kept as they are, and MailCtrl tries again each time it starts.</item>
+    </plurals>
+    <string name="notify_send_unopened">A message couldn\'t be sent</string>
+    <string name="later_held">This message couldn\'t be opened on this phone at its time, so it wasn\'t sent. Send it now, or cancel it.</string>
+    <string name="snoozed_lost">The list of snoozed messages can\'t be opened on this phone right now. They show in their folders.</string>
     <string name="later_locked">Waiting until you unlock MailCtrl: the password is sealed with the app PIN.</string>
     <string name="undo_send">Undo send</string>
     <string name="undo_send_off">Off: send at once</string>

@@ -29,6 +29,9 @@ data class Change(
  * What you did to mail without a connection: kept encrypted on the phone ([SealedJsonFile]) and done on the server as
  * soon as it can be reached, before a list is brought up to date. Every one of these can be done twice without harm
  * (message numbers are never used again), so one whose answer never came is simply done again.
+ *
+ * A list that can't be opened stays on storage and isn't used again when it opens later: by then you have seen the mail
+ * as it is on the server.
  */
 class PendingChanges(private val dir: File, private val key: DataKeyStore) {
     private fun open() = SealedJsonFile(File(dir, "pending.bin"), key, ListSerializer(Change.serializer()), emptyList())
@@ -42,11 +45,8 @@ class PendingChanges(private val dir: File, private val key: DataKeyStore) {
     /** Keeps [c] for later. False when that isn't possible on this phone, or the folder's numbering isn't known. */
     suspend fun add(c: Change): Boolean = withContext(Dispatchers.IO) {
         if (c.validity == 0L || c.uids.isEmpty()) return@withContext false
-        file.read()
-        if (file.unreadable) return@withContext false
-        file.update { list -> if (c in list) list else (list + c).takeLast(MAX) }
         // Only counts when it's really on storage now.
-        c in open().read()
+        file.save { list -> if (c in list) list else (list + c).takeLast(MAX) } && c in open().read()
     }
 
     suspend fun done(c: Change) = withContext(Dispatchers.IO) { file.update { it - c }; Unit }

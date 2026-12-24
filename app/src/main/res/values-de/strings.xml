@@ -626,7 +626,13 @@
     <string name="later_already_sent">Diese Nachricht wird bereits gesendet.</string>
     <string name="later_cant_keep">Diese Nachricht kann gerade nicht verschlüsselt auf diesem Telefon gespeichert werden und daher nicht geplant werden. Sie bleibt ein Entwurf.</string>
     <string name="later_unreadable">Diese Nachricht kann auf diesem Telefon nicht mehr gelesen werden. Sie bleibt, wo sie ist; brich sie hier ab, um sie zu entfernen.</string>
-    <string name="later_list_unreadable">Die gespeicherte Liste der später zu sendenden Nachrichten kann auf diesem Telefon gerade nicht gelesen werden. Sie bleibt, wie sie ist, und es kann nichts Neues geplant werden.</string>
+    <plurals name="later_unopened">
+        <item quantity="one">%1$d später zu sendende Nachricht kann auf diesem Telefon gerade nicht geöffnet werden und wird deshalb nicht gesendet. Sie bleibt unverändert erhalten, und MailCtrl versucht es bei jedem Start erneut.</item>
+        <item quantity="other">%1$d später zu sendende Nachrichten können auf diesem Telefon gerade nicht geöffnet werden und werden deshalb nicht gesendet. Sie bleiben unverändert erhalten, und MailCtrl versucht es bei jedem Start erneut.</item>
+    </plurals>
+    <string name="notify_send_unopened">Eine Nachricht konnte nicht gesendet werden</string>
+    <string name="later_held">Diese Nachricht konnte zu ihrer Zeit auf diesem Telefon nicht geöffnet werden und wurde deshalb nicht gesendet. Sende sie jetzt oder brich sie ab.</string>
+    <string name="snoozed_lost">Die Liste der zurückgestellten Nachrichten kann auf diesem Telefon gerade nicht geöffnet werden. Sie stehen in ihren Ordnern.</string>
     <string name="later_locked">Wartet, bis du MailCtrl entsperrst: Das Passwort ist mit der App-PIN versiegelt.</string>
     <string name="undo_send">Senden rückgängig machen</string>
     <string name="undo_send_off">Aus: sofort senden</string>

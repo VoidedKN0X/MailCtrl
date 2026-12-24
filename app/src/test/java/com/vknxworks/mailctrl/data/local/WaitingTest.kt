@@ -74,12 +74,14 @@ class WaitingTest {
         // The folder's numbering isn't known: the numbers could mean other messages later.
         assertFalse(pending().add(change.copy(validity = 0)))
         assertTrue(pending().add(change))
-        // A file that can't be opened is left alone.
+        // A file that can't be opened makes way for a new one, and stays as it is.
         val f = File(dir, "pending.bin")
         val bytes = f.readBytes().also { it[it.size - 1] = (it[it.size - 1] + 1).toByte() }
         f.writeBytes(bytes)
-        assertFalse(pending().add(change.copy(uids = listOf(9))))
-        assertArrayEquals(bytes, f.readBytes())
+        val more = change.copy(uids = listOf(9))
+        assertTrue(pending().add(more))
+        assertEquals(listOf(more), pending().all())
+        assertArrayEquals(bytes, dir.listFiles()!!.single { it.name.startsWith("pending.bin.unreadable-") }.readBytes())
     }
 
     /** A draft of an earlier version, and one whose recipient isn't an address yet. */

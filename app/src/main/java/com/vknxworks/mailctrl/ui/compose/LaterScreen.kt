@@ -35,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -67,6 +68,8 @@ fun LaterScreen() {
     val c = context.container
     val nav = LocalNavigator.current
     val waiting by c.outbox.items.collectAsStateWithLifecycle()
+    val unopened by c.outbox.unopened.collectAsStateWithLifecycle()
+    val snoozesLost by c.snoozes.lost.collectAsStateWithLifecycle()
     val snoozed by c.snoozes.items.collectAsStateWithLifecycle()
     val accounts by c.accounts.accounts.collectAsStateWithLifecycle()
     var cancelling by remember { mutableStateOf<OutboxItem?>(null) }
@@ -78,12 +81,15 @@ fun LaterScreen() {
 
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar(stringResource(R.string.later_title))
-        if (scheduled.isEmpty() && snoozed.isEmpty() && !c.outbox.unreadable) {
+        if (scheduled.isEmpty() && snoozed.isEmpty() && unopened == 0 && !snoozesLost) {
             MessageView(Icons.Outlined.Schedule, stringResource(R.string.later_empty), stringResource(R.string.later_empty_body))
         } else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
-            if (c.outbox.unreadable) {
+            listOfNotNull(
+                if (unopened > 0) pluralStringResource(R.plurals.later_unopened, unopened, unopened) else null,
+                if (snoozesLost) stringResource(R.string.snoozed_lost) else null,
+            ).forEach {
                 Text(
-                    stringResource(R.string.later_list_unreadable),
+                    it,
                     style = MaterialTheme.typography.bodySmall,
                     color = CtrlColors.Error,
                     modifier = Modifier.padding(horizontal = Gutter, vertical = 8.dp),

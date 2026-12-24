@@ -46,11 +46,21 @@ data class OutboxItem(
  * is locked.
  *
  * A waiting message exists nowhere else, so nothing here deletes what it can't read: a message file that
- * can't be opened stays where it is and its entry gets an error, until you cancel it yourself.
+ * can't be opened stays where it is and its entry gets an error, until you cancel it yourself. When the list itself
+ * can't be opened, [unopened] says how many messages that is about; new ones go in a new list, and the old one joins it
+ * once it opens. One whose time passed meanwhile isn't sent by itself any more ([hold]).
  */
-class Outbox(dir: File, private val key: DataKeyStore, scope: CoroutineScope) {
+class Outbox(
+    dir: File,
+    private val key: DataKeyStore,
+    scope: CoroutineScope,
+    /** The note for a message that was held back by [hold]. */
+    private val heldNote: () -> String = { "held" },
+) {
     private val root = File(dir, "outbox")
-    private val index = SealedJsonFile(File(root, "outbox.bin"), key, ListSerializer(OutboxItem.serializer()), emptyList())
+    private val index = SealedJsonFile(File(root, "outbox.bin"), key, ListSerializer(OutboxItem.serializer()), emptyList()) { now, older ->
+        now + older.filter { o -> now.none { it.id == o.id } }
+    }
     private val mutex = Mutex()
     /** Being sent right now: can't be cancelled any more. */
     private val sending = HashSet<String>()
@@ -58,18 +68,38 @@ class Outbox(dir: File, private val key: DataKeyStore, scope: CoroutineScope) {
     private val _items = MutableStateFlow<List<OutboxItem>>(emptyList())
     val items: StateFlow<List<OutboxItem>> = _items.asStateFlow()
 
-    /** The saved list can't be read on this phone right now; it's left alone and nothing can be scheduled. */
-    val unreadable: Boolean get() = index.unreadable
+    private val _unopened = MutableStateFlow(0)
+    /** How many waiting messages can't be opened on this phone (now): the list that has them can't be read. */
+    val unopened: StateFlow<Int> = _unopened.asStateFlow()
 
     init {
         scope.launch { runCatching { load() } }
     }
 
-    private fun file(id: String) = File(root, id.filter { it.isLetterOrDigit() || it == '-' }.take(80) + ".msg")
+    private fun file(id: String, end: String = MSG) = File(root, id.filter { it.isLetterOrDigit() || it == '-' }.take(80) + end)
 
-    private fun publish(list: List<OutboxItem>): List<OutboxItem> = list.sortedBy { it.sendAt }.also { _items.value = it }
+    private fun publish(list: List<OutboxItem>): List<OutboxItem> {
+        val listed = list.map { file(it.id).name }.toSet()
+        _unopened.value = if (!index.missing) 0 else root.listFiles().orEmpty().count { it.name.endsWith(MSG) && it.name !in listed }
+        return list.sortedBy { it.sendAt }.also { _items.value = it }
+    }
 
-    suspend fun load(): List<OutboxItem> = withContext(Dispatchers.IO) { mutex.withLock { publish(index.read()) } }
+    /** The list; a message that was held back while it couldn't be opened gets a note, so it waits for "Send now". */
+    private fun readList(): List<OutboxItem> {
+        val list = index.read()
+        if (list.none { it.error == null && file(it.id, HELD).exists() }) return list
+        return index.update { all -> all.map { if (it.error == null && file(it.id, HELD).exists()) it.copy(error = heldNote()) else it } }
+    }
+
+    suspend fun load(): List<OutboxItem> = withContext(Dispatchers.IO) { mutex.withLock { publish(readList()) } }
+
+    /** [id] is still kept here, but the list that has it can't be read. */
+    suspend fun isUnopened(id: String): Boolean = withContext(Dispatchers.IO) {
+        mutex.withLock { readList().none { it.id == id } && index.missing && file(id).exists() }
+    }
+
+    /** The time of [id] came while it couldn't be opened, and you're told so: from now on it only goes out when you say so. */
+    suspend fun hold(id: String) = withContext(Dispatchers.IO) { runCatching { file(id, HELD).createNewFile() }; Unit }
 
     /**
      * Keeps [raw] (the message as it will be sent) and lists [item]. False when it can't be kept encrypted on
@@ -78,8 +108,7 @@ class Outbox(dir: File, private val key: DataKeyStore, scope: CoroutineScope) {
     suspend fun add(item: OutboxItem, raw: ByteArray): Boolean = withContext(Dispatchers.IO) {
         mutex.withLock {
             index.read()
-            if (index.unreadable) return@withLock false
-            val k = runCatching { key.get(create = true) }.getOrNull() ?: return@withLock false
+            val k = key.toSave() ?: return@withLock false
             val sealed = SealedFile.sealChecked(k, raw) ?: return@withLock false
             val target = file(item.id)
             val written = runCatching {
@@ -87,9 +116,11 @@ class Outbox(dir: File, private val key: DataKeyStore, scope: CoroutineScope) {
                 SealedFile.writeAtomic(target, File(target.path + ".tmp"), sealed)
             }.isSuccess
             if (!written) return@withLock false
-            publish(index.update { list -> list.filterNot { it.id == item.id } + item })
-            // Only counts when the list really has it now (it's saved in one step, or not at all).
-            index.read().any { it.id == item.id }
+            // Only counts when the list really has it on storage now (it's saved in one step, or not at all).
+            val listed = index.save { list -> list.filterNot { it.id == item.id } + item }
+            if (!listed && index.read().none { it.id == item.id }) runCatching { target.delete() }
+            publish(index.read())
+            listed
         }
     }
 
@@ -99,10 +130,9 @@ class Outbox(dir: File, private val key: DataKeyStore, scope: CoroutineScope) {
      */
     suspend fun begin(id: String): Pair<OutboxItem, ByteArray?>? = withContext(Dispatchers.IO) {
         mutex.withLock {
-            val item = index.read().firstOrNull { it.id == id } ?: return@withLock null
+            val item = readList().firstOrNull { it.id == id } ?: return@withLock null
             if (!sending.add(id)) return@withLock null
-            val k = runCatching { key.get(create = false) }.getOrNull()
-            val raw = if (k == null) null else runCatching { SealedFile.open(k, file(id).readBytes()) }.getOrNull()
+            val raw = runCatching { key.open(file(id).readBytes()) }.getOrNull()
             item to raw
         }
     }
@@ -121,7 +151,7 @@ class Outbox(dir: File, private val key: DataKeyStore, scope: CoroutineScope) {
             sending.remove(id)
             if (sent) {
                 publish(index.update { list -> list.filterNot { it.id == id } })
-                runCatching { file(id).delete() }
+                drop(id)
             } else {
                 publish(index.update { list -> list.map { if (it.id == id) it.copy(error = error, handed = false) else it } })
             }
@@ -130,7 +160,10 @@ class Outbox(dir: File, private val key: DataKeyStore, scope: CoroutineScope) {
 
     /** A new time for a waiting message ("Send now"); its error is cleared. */
     suspend fun reschedule(id: String, sendAt: Long) = withContext(Dispatchers.IO) {
-        mutex.withLock { publish(index.update { list -> list.map { if (it.id == id) it.copy(sendAt = sendAt, error = null, handed = false) else it } }) }
+        mutex.withLock {
+            runCatching { file(id, HELD).delete() }
+            publish(index.update { list -> list.map { if (it.id == id) it.copy(sendAt = sendAt, error = null, handed = false) else it } })
+        }
     }
 
     /**
@@ -144,9 +177,19 @@ class Outbox(dir: File, private val key: DataKeyStore, scope: CoroutineScope) {
             publish(index.update { list -> list.filterNot { it.id == id } })
             // Still listed (the list couldn't be saved): the message stays too.
             if (index.read().any { it.id == id }) return@withLock null
-            runCatching { file(id).delete() }
+            drop(id)
             item
         }
+    }
+
+    private fun drop(id: String) = runCatching {
+        file(id).delete()
+        file(id, HELD).delete()
+    }
+
+    private companion object {
+        const val MSG = ".msg"
+        const val HELD = ".held"
     }
 }
 
@@ -166,7 +209,8 @@ data class Snoozed(
 /**
  * Snoozed messages: hidden from the lists on this phone until their time, then shown again (with a
  * notification). Nothing changes on the mail server, so other mail programs keep showing them. Kept encrypted
- * on the phone ([SealedJsonFile]).
+ * on the phone ([SealedJsonFile]). When the list can't be opened, its messages simply show in their folders again; a
+ * list that had to make way for a new one isn't used again, so they don't disappear a second time.
  */
 class SnoozeStore(dir: File, key: DataKeyStore, scope: CoroutineScope) {
     private val file = SealedJsonFile(File(dir, "snoozed.bin"), key, ListSerializer(Snoozed.serializer()), emptyList())
@@ -177,6 +221,10 @@ class SnoozeStore(dir: File, key: DataKeyStore, scope: CoroutineScope) {
     /** The keys ([MessageHeader.key]) of messages the lists leave out right now. */
     val hidden: StateFlow<Set<String>> = _hidden.asStateFlow()
 
+    private val _lost = MutableStateFlow(false)
+    /** The list can't be opened: what was snoozed shows in its folder. */
+    val lost: StateFlow<Boolean> = _lost.asStateFlow()
+
     init {
         scope.launch(Dispatchers.IO) { runCatching { publish(file.read()) } }
     }
@@ -184,6 +232,7 @@ class SnoozeStore(dir: File, key: DataKeyStore, scope: CoroutineScope) {
     private fun publish(list: List<Snoozed>): List<Snoozed> {
         val sorted = list.sortedBy { it.until }
         _items.value = sorted
+        _lost.value = file.unreadable
         _hidden.value = sorted.map { it.key }.toSet()
         return sorted
     }

@@ -626,7 +626,13 @@
     <string name="later_already_sent">Ce message est déjà en cours d\'envoi.</string>
     <string name="later_cant_keep">Ce message ne peut pas être gardé chiffré sur ce téléphone pour le moment, il ne peut donc pas être programmé. C\'est toujours un brouillon.</string>
     <string name="later_unreadable">Ce message ne peut plus être lu sur ce téléphone. Il est laissé où il est ; annulez-le ici pour le retirer.</string>
-    <string name="later_list_unreadable">La liste enregistrée des messages à envoyer plus tard ne peut pas être lue sur ce téléphone pour le moment. Elle est laissée telle quelle, et rien de nouveau ne peut être programmé.</string>
+    <plurals name="later_unopened">
+        <item quantity="one">%1$d message à envoyer plus tard ne peut pas être ouvert sur ce téléphone pour le moment et n\'est donc pas envoyé. Il est conservé tel quel, et MailCtrl réessaie à chaque démarrage.</item>
+        <item quantity="other">%1$d messages à envoyer plus tard ne peuvent pas être ouverts sur ce téléphone pour le moment et ne sont donc pas envoyés. Ils sont conservés tels quels, et MailCtrl réessaie à chaque démarrage.</item>
+    </plurals>
+    <string name="notify_send_unopened">Un message n\'a pas pu être envoyé</string>
+    <string name="later_held">Ce message n\'a pas pu être ouvert sur ce téléphone au moment prévu et n\'a donc pas été envoyé. Envoyez-le maintenant ou annulez-le.</string>
+    <string name="snoozed_lost">La liste des messages reportés ne peut pas être ouverte sur ce téléphone pour le moment. Ils apparaissent dans leurs dossiers.</string>
     <string name="later_locked">En attente du déverrouillage de MailCtrl : le mot de passe est scellé avec le code PIN d\'appli.</string>
     <string name="undo_send">Annuler l\'envoi</string>
     <string name="undo_send_off">Désactivé : envoyer aussitôt</string>

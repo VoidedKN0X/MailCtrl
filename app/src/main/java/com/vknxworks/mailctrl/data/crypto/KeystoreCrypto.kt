@@ -53,6 +53,21 @@ object KeystoreCrypto {
         return encryptWith(make(), plain)
     }
 
+    /** [encrypt] with a new key that nothing else uses. */
+    @Synchronized
+    fun encryptApart(plain: String): String {
+        val before = current
+        return encryptWith(make(), plain).also { if (before != null) current = before }
+    }
+
+    /** Removes the key of [encoded], a text just made with [encryptApart] that is not going to be used. */
+    @Synchronized
+    fun dropKeyOf(encoded: String) {
+        if (isOld(encoded)) return
+        val alias = OLD_ALIAS + "_" + encoded.removePrefix(PREFIX).substringBefore(':')
+        if (alias != current) store().deleteEntry(alias)
+    }
+
     /** Encrypts and opens it again before giving it back. */
     private fun encryptWith(alias: String, plain: String): String {
         val cipher = Cipher.getInstance(TRANSFORM)
@@ -67,15 +82,17 @@ object KeystoreCrypto {
     /** Made with the key of an earlier version. */
     fun isOld(encoded: String): Boolean = encoded.isNotEmpty() && !encoded.startsWith(PREFIX)
 
-    fun decrypt(encoded: String): String? = runCatching { open(encoded) }.recoverCatching {
+    fun decrypt(encoded: String): String? = runCatching { decryptOrThrow(encoded) }.getOrNull()
+
+    fun decryptOrThrow(encoded: String): String = runCatching { open(encoded) }.recoverCatching {
         // The secure storage is sometimes busy for a moment.
         Thread.sleep(200)
         open(encoded)
-    }.getOrNull()
+    }.getOrThrow()
 
     /** The key it was made with can't be used, and that isn't because the secure storage is busy. Never proof that it stays so. */
     fun isLost(encoded: String): Boolean {
-        val error = runCatching { open(encoded) }.recoverCatching { Thread.sleep(200); open(encoded) }.exceptionOrNull() ?: return false
+        val error = runCatching { decryptOrThrow(encoded) }.exceptionOrNull() ?: return false
         return !keystoreIsBusy(error)
     }
 

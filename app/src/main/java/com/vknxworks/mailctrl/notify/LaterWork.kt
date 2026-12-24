@@ -72,7 +72,15 @@ class OutboxWorker(context: Context, params: WorkerParameters) : CoroutineWorker
             throw e
         } catch (_: Throwable) {
             null
-        } ?: return Result.success()
+        }
+        if (claimed == null) {
+            // Gone, or already being sent. Or the list can't be opened: tried again for a few minutes, then you're told.
+            if (!runCatching { c.outbox.isUnopened(id) }.getOrDefault(false)) return Result.success()
+            if (runAttemptCount < 3) return Result.retry()
+            c.outbox.hold(id)
+            c.notifier.sendUnopened(c.outbox.unopened.value)
+            return Result.success()
+        }
         val (item, raw) = claimed
         // MailCtrl was ended while the server was taking this message: it may have gone out, so not by itself again.
         if (item.handed && item.error == null) {

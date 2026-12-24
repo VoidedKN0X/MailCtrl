@@ -86,7 +86,7 @@ class AppContainer(val context: Context) {
     val pictureSenders by lazy { PictureSenders(context.noBackupFilesDir, dataKey, appScope) }
     val mailed by lazy { MailedAddresses(context.noBackupFilesDir, dataKey, appScope) }
     /** Messages waiting to be sent (Send later, the Undo seconds) and snoozed messages: encrypted, on the phone only. */
-    val outbox by lazy { Outbox(context.noBackupFilesDir, dataKey, appScope) }
+    val outbox by lazy { Outbox(context.noBackupFilesDir, dataKey, appScope) { str(R.string.later_held) } }
     val snoozes by lazy { SnoozeStore(context.noBackupFilesDir, dataKey, appScope) }
 
     /** A message held for the Undo seconds: the bar at the bottom of the screen offers Undo until [PendingUndo.until]. */
