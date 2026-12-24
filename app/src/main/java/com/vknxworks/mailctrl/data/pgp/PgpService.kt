@@ -8,7 +8,6 @@ import com.vknxworks.mailctrl.data.settings.SettingsRepository
 import com.vknxworks.mailctrl.mail.MailClient
 import com.vknxworks.mailctrl.mail.MailException
 import com.vknxworks.mailctrl.mail.MessageBody
-import com.vknxworks.mailctrl.mail.PgpPayload
 import com.vknxworks.mailctrl.pgp.Armor
 import com.vknxworks.mailctrl.pgp.Autocrypt
 import com.vknxworks.mailctrl.pgp.KeyInfo
@@ -16,40 +15,17 @@ import com.vknxworks.mailctrl.pgp.KeyType
 import com.vknxworks.mailctrl.pgp.PgpEngine
 import com.vknxworks.mailctrl.pgp.PgpFailure
 import com.vknxworks.mailctrl.pgp.PgpOutgoing
-import com.vknxworks.mailctrl.pgp.SigCheck
 import com.vknxworks.mailctrl.pgp.UnlockedKey
 import com.vknxworks.mailctrl.pgp.Wkd
 import com.vknxworks.mailctrl.str
 import com.vknxworks.mailctrl.data.smime.SmimeService
-import com.vknxworks.mailctrl.data.smime.SmimeSigView
 import com.vknxworks.mailctrl.data.smime.friendly
 import com.vknxworks.mailctrl.smime.SmimeFailure
-import com.vknxworks.mailctrl.smime.SmimeSigStatus
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.bouncycastle.openpgp.PGPKeyRing
 import org.bouncycastle.openpgp.PGPPublicKeyRing
-import java.nio.charset.Charset
 import java.util.concurrent.ConcurrentHashMap
-
-/** A message as shown after OpenPGP: its (decrypted) content and what MailCtrl found out. */
-data class PgpView(
-    val body: MessageBody,
-    /** It was encrypted (whether or not it could be decrypted). */
-    val encrypted: Boolean = false,
-    val signature: SigCheck? = null,
-    /** It's encrypted to this key of yours, whose passphrase is needed. */
-    val locked: KeyInfo? = null,
-    /** Why it couldn't be decrypted or checked, for people. */
-    val error: String? = null,
-    /** It was S/MIME (encrypted with S/MIME, when [encrypted]). */
-    val smime: Boolean = false,
-    /** Its S/MIME signature, checked. */
-    val smimeSignature: SmimeSigView? = null,
-    /** The message was inside an S/MIME signature (opaque signed) and has been taken out of it. */
-    val unwrapped: Boolean = false,
-)
 
 /** A public key found in a message (Autocrypt) or elsewhere, offered for import. */
 class KeyOffer(val info: KeyInfo, val ring: PGPPublicKeyRing, /** You already have a different key for this address. */ val replaces: Boolean)
@@ -122,96 +98,20 @@ class PgpService(
 
     // ------------------------------------------------------------------ reading
 
+    private val checker = MessageChecker(
+        lookup = keys.lookup,
+        secretKeys = { keys.secretKeys() },
+        unlockedKey = ::unlockedKey,
+        decryptedBody = { body, inner -> mail().decryptedBody(body, inner) },
+        smimeVerify = { content, signature -> smime().verify(content, signature) },
+        smimeDecrypt = { smime().decrypt(it) },
+        say = { e -> if (e is SmimeFailure) e.friendly() else (e as PgpFailure).friendly() },
+    )
+
     /** Decrypts and checks [body] as far as it can. [key]: a key opened just now for this message. */
     suspend fun read(body: MessageBody, key: UnlockedKey? = null): PgpView = withContext(Dispatchers.Default) {
         keys.load()
-        try {
-            when (val p = body.pgp) {
-                null -> PgpView(body)
-                is PgpPayload.Signed -> PgpView(body, signature = check { PgpEngine.verifyDetached(p.content, p.signature, keys.lookup) })
-                is PgpPayload.InlineSigned -> {
-                    val charset = runCatching { Charset.forName(p.charset) }.getOrDefault(Charsets.UTF_8)
-                    val c = PgpEngine.parseCleartext(p.text, charset) ?: return@withContext PgpView(body)
-                    PgpView(body.copy(text = c.shown, pgp = null), signature = check { PgpEngine.verifyCleartext(c, keys.lookup) })
-                }
-                is PgpPayload.Encrypted -> decrypt(body, p.data, key) { dec ->
-                    val (inner, signed) = mail().decryptedBody(body, dec.data)
-                    inner to (dec.signature ?: (signed as? PgpPayload.Signed)?.let { s -> check { PgpEngine.verifyDetached(s.content, s.signature, keys.lookup) } })
-                }
-                is PgpPayload.SmimeSigned -> PgpView(body, smime = true, smimeSignature = smimeCheck(p.content, p.signature).first)
-                is PgpPayload.SmimeOpaque -> smimeOpaque(body, p.data, encrypted = false)
-                is PgpPayload.SmimeEncrypted -> smimeDecrypt(body, p.data)
-                is PgpPayload.InlineEncrypted -> {
-                    val block = INLINE_BLOCK.find(p.text)?.value ?: return@withContext PgpView(body)
-                    val hidden = body.copy(text = p.text.replace(block, "").trim().ifEmpty { null })
-                    decrypt(hidden, block.toByteArray(Charsets.US_ASCII), key) { dec ->
-                        val clear = String(dec.data, Charsets.UTF_8)
-                        // Signed in cleartext, then encrypted: check that signature too.
-                        val inner = PgpEngine.parseCleartext(clear)
-                        val text = p.text.replace(block, inner?.shown ?: clear)
-                        val sig = dec.signature ?: inner?.let { c -> check { PgpEngine.verifyCleartext(c, keys.lookup) } }
-                        body.copy(text = text, html = null, pgp = null, decrypted = true) to sig
-                    }
-                }
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: PgpFailure) {
-            PgpView(body.copy(pgp = null), encrypted = body.pgp is PgpPayload.Encrypted || body.pgp is PgpPayload.InlineEncrypted, error = e.friendly())
-        } catch (e: SmimeFailure) {
-            PgpView(body.copy(pgp = null), encrypted = body.pgp is PgpPayload.SmimeEncrypted, error = e.friendly(), smime = true)
-        }
-    }
-
-    /** An S/MIME signature check that never fails the whole message: a broken signature reads as "bad". */
-    private suspend fun smimeCheck(content: ByteArray?, signature: ByteArray): Pair<SmimeSigView, ByteArray?> = try {
-        smime().verify(content, signature)
-    } catch (e: SmimeFailure) {
-        SmimeSigView(if (e.kind == SmimeFailure.Kind.UNSUPPORTED) SmimeSigStatus.UNSUPPORTED else SmimeSigStatus.BAD, null, false, null) to null
-    }
-
-    /** An opaque S/MIME signature: check it and show the message inside it. */
-    private suspend fun smimeOpaque(body: MessageBody, data: ByteArray, encrypted: Boolean): PgpView {
-        val (sig, content) = smimeCheck(null, data)
-        if (content == null) return PgpView(body.copy(pgp = null), encrypted = encrypted, smime = true, smimeSignature = sig)
-        val (shown, _) = mail().decryptedBody(body, content)
-        return PgpView(shown.copy(decrypted = encrypted), encrypted = encrypted, smime = true, smimeSignature = sig, unwrapped = true)
-    }
-
-    /** An S/MIME encrypted message: decrypt it with your certificates, then check a signature inside. */
-    private suspend fun smimeDecrypt(body: MessageBody, data: ByteArray): PgpView {
-        val inner = smime().decrypt(data)
-        val (decrypted, signed) = mail().decryptedBody(body, inner)
-        val shown = decrypted.copy(smimeEncrypted = true)
-        return when (signed) {
-            is PgpPayload.SmimeSigned -> PgpView(shown, encrypted = true, smime = true, smimeSignature = smimeCheck(signed.content, signed.signature).first)
-            is PgpPayload.SmimeOpaque -> smimeOpaque(shown, signed.data, encrypted = true)
-            else -> PgpView(shown, encrypted = true, smime = true)
-        }
-    }
-
-    /** A signature check that never fails the whole message: a broken signature reads as "bad". */
-    private inline fun check(block: () -> SigCheck): SigCheck = try {
-        block()
-    } catch (e: PgpFailure) {
-        SigCheck(com.vknxworks.mailctrl.pgp.SigStatus.BAD, 0L)
-    }
-
-    private suspend fun decrypt(
-        body: MessageBody,
-        data: ByteArray,
-        key: UnlockedKey?,
-        show: (com.vknxworks.mailctrl.pgp.Decrypted) -> Pair<MessageBody, SigCheck?>,
-    ): PgpView {
-        val ids = PgpEngine.recipients(data)
-        val mine = keys.secretKeys().filter { k -> 0L in ids || ids.any { id -> k.ring.getPublicKey(id) != null } }
-        val locked = body.copy(text = if (body.pgp is PgpPayload.Encrypted) null else body.text, html = null, attachments = emptyList(), inlineImages = emptyMap(), hasRemoteContent = false)
-        if (mine.isEmpty()) return PgpView(locked, encrypted = true, error = str(R.string.pgp_error_no_secret_key))
-        val open = (listOfNotNull(key) + mine.mapNotNull { unlockedKey(it.info.fingerprint) }).distinctBy { it.fingerprint }
-        if (open.isEmpty()) return PgpView(locked, encrypted = true, locked = mine.first().info)
-        val dec = PgpEngine.decrypt(data, open, keys.lookup)
-        val (shown, sig) = show(dec)
-        return PgpView(shown, encrypted = true, signature = sig)
+        checker.read(body, key)
     }
 
     /** The sender's key from their Autocrypt header, when it's for their address and isn't on the phone yet. */
@@ -292,9 +192,5 @@ class PgpService(
         if (!account.autocrypt) return null
         val own = account.pgpKey?.let(keys::get) ?: return null
         return Autocrypt.build(account.email.trim().lowercase(), own.public.encoded)
-    }
-
-    private companion object {
-        val INLINE_BLOCK = Regex("(?m)^[ \\t]*-----BEGIN PGP MESSAGE-----[\\s\\S]*?-----END PGP MESSAGE-----")
     }
 }

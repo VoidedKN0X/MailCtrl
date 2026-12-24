@@ -9,6 +9,7 @@ import javax.mail.Multipart
 import javax.mail.Part
 import javax.mail.internet.ContentType
 import javax.mail.internet.MimeBodyPart
+import javax.mail.internet.MimeMessage
 import javax.mail.internet.MimeMultipart
 import javax.mail.util.ByteArrayDataSource
 
@@ -123,12 +124,12 @@ object PgpMime {
         /** PGP/MIME encrypted: the encrypted message. */
         class Encrypted(val data: ByteArray) : Found
 
-        /** PGP/MIME signed: its boundary (to find the signed bytes in the raw message) and the signature. */
-        class Signed(val boundary: String, val signature: ByteArray) : Found
+        /** PGP/MIME signed: the part of the message it is, with its [boundary], and the signature. */
+        class Signed(val part: Part, val path: String, val boundary: String, val signature: ByteArray) : Found
     }
 
     /** Finds PGP/MIME in [part]: at the top, or inside a multipart (a mailing list may wrap it with a footer). */
-    fun find(part: Part, depth: Int = 0): Found? {
+    fun find(part: Part, depth: Int = 0, path: String = ""): Found? {
         if (depth > 8 || !part.isMimeType("multipart/*")) return null
         val ct = runCatching { ContentType(part.contentType) }.getOrNull() ?: return null
         val mp = part.content as? Multipart ?: return null
@@ -138,14 +139,23 @@ object PgpMime {
         }
         if (ct.match("multipart/signed") && protocol == "application/pgp-signature" && mp.count >= 2) {
             val boundary = ct.getParameter("boundary") ?: return null
-            return Found.Signed(boundary, mp.getBodyPart(1).inputStream.use { it.readLimited() })
+            return Found.Signed(part, path, boundary, mp.getBodyPart(1).inputStream.use { it.readLimited() })
         }
-        for (i in 0 until mp.count) find(mp.getBodyPart(i), depth + 1)?.let { return it }
+        for (i in 0 until mp.count) find(mp.getBodyPart(i), depth + 1, childPath(path, i))?.let { return it }
         return null
     }
 
+    /** Where part [i] of the multipart at [path] sits. */
+    fun childPath(path: String, i: Int): String = if (path.isEmpty()) "${i + 1}" else "$path.${i + 1}"
+
+    /** What was signed in the `multipart/signed` [part]: taken from that part itself, never from elsewhere in the message. */
+    fun signedContent(part: Part, boundary: String): ByteArray? {
+        val raw = (part as? MimeBodyPart)?.rawInputStream ?: (part as? MimeMessage)?.rawInputStream ?: return null
+        return signedContent(raw.use { it.readLimited() }, boundary)
+    }
+
     /**
-     * The first part of a `multipart/signed` with [boundary], exactly as it is in [raw] (the whole message as
+     * The first part of a `multipart/signed` with [boundary], exactly as it is in [raw] (that multipart as
      * received): from after the first boundary line to just before the line break that comes before the next one.
      * That's what the sender signed (RFC 3156, section 5).
      */

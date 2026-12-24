@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Verified
@@ -97,6 +98,9 @@ fun PgpWorking() {
 fun PgpBanners(
     view: PgpView,
     from: Address?,
+    /** Of a message that is only partly signed, all of it is on screen; [onEverything] switches. */
+    everything: Boolean,
+    onEverything: (Boolean) -> Unit,
     onUnlock: () -> Unit,
     onLookup: (() -> Unit)?,
     /** Keep the S/MIME signer's certificate on the phone (to encrypt to them). */
@@ -130,8 +134,30 @@ fun PgpBanners(
     } else if (view.error != null) {
         Banner(Icons.Outlined.ErrorOutline, CtrlColors.Error, stringResource(R.string.pgp_problem), view.error, border = CtrlColors.Error)
     }
+    if (view.whole != null && everything) {
+        Banner(
+            Icons.Outlined.WarningAmber,
+            CtrlColors.Muted,
+            stringResource(if (view.signed) R.string.sig_not_whole else R.string.enc_not_whole),
+            stringResource(if (view.signed) R.string.sig_not_whole_body else R.string.enc_not_whole_body),
+            action = stringResource(if (view.signed) R.string.sig_part_only else R.string.enc_part_only),
+            onAction = { onEverything(false) },
+        )
+        return
+    }
     view.signature?.let { SignatureBanner(it, from, onLookup) }
     view.smimeSignature?.let { SmimeSignatureBanner(it, from, onKeepCert) }
+    if (view.partSigned) Banner(Icons.Outlined.WarningAmber, CtrlColors.Muted, stringResource(R.string.sig_not_whole), stringResource(R.string.sig_not_whole_body))
+    if (view.whole != null) {
+        Banner(
+            Icons.Outlined.Info,
+            CtrlColors.AccentText,
+            stringResource(if (view.signed) R.string.sig_part_shown else R.string.enc_part_shown),
+            stringResource(if (view.signed) R.string.sig_part_shown_body else R.string.enc_part_shown_body),
+            action = stringResource(R.string.sig_show_everything),
+            onAction = { onEverything(true) },
+        )
+    }
 }
 
 @Composable

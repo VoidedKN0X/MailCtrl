@@ -488,6 +488,17 @@
     <string name="pgp_sig_unknown_body">Sleutel %1$s staat niet op deze telefoon, dus de handtekening kan niet gecontroleerd worden</string>
     <string name="pgp_sig_bad">Ongeldige handtekening</string>
     <string name="pgp_sig_bad_body">Dit bericht is gewijzigd nadat het ondertekend werd, of de handtekening is vervalst</string>
+    <string name="sig_part_shown">Alleen het ondertekende deel wordt getoond</string>
+    <string name="sig_part_shown_body">Er staat meer in dit bericht dat niemand ondertekend heeft.</string>
+    <string name="sig_show_everything">Alles tonen</string>
+    <string name="sig_not_whole">Niet als geheel ondertekend</string>
+    <string name="sig_not_whole_body">Alleen een deel van dit bericht is ondertekend. Je ziet nu alles, ook wat niemand ondertekend heeft.</string>
+    <string name="enc_not_whole">Niet als geheel versleuteld</string>
+    <string name="enc_not_whole_body">Maar een deel van dit bericht was versleuteld. Wat je nu ziet is alles, ook wat iedereen onderweg kon lezen of wijzigen.</string>
+    <string name="enc_part_only">Alleen versleuteld deel</string>
+    <string name="enc_part_shown">Alleen het versleutelde deel is te zien</string>
+    <string name="enc_part_shown_body">Er staat meer in dit bericht dat niet versleuteld was.</string>
+    <string name="sig_part_only">Alleen het ondertekende deel</string>
     <string name="pgp_offer_title">De sleutel van de afzender zit in dit bericht</string>
     <string name="pgp_offer_replaces">Je hebt een andere sleutel voor dit adres</string>
     <string name="pgp_encrypt">Versleutelen</string>

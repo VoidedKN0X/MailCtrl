@@ -4,7 +4,6 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
 import android.os.SystemClock
-import android.util.Base64
 import android.util.LruCache
 import com.sun.mail.imap.IMAPFolder
 import com.sun.mail.imap.IMAPMessage
@@ -38,13 +37,11 @@ import kotlinx.coroutines.withContext
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
-import java.io.InputStream
 import java.net.ConnectException
 import java.net.InetAddress
 import java.net.NoRouteToHostException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
-import java.nio.charset.Charset
 import java.util.Date
 import java.util.Properties
 import java.util.UUID
@@ -159,6 +156,8 @@ data class NewMailResult(
  * every action, and dropped when the phone switches networks (Wi-Fi, mobile data, VPN), where they would hang.
  */
 class MailClient(private val context: Context, private val accounts: AccountStore, private val store: MessageStore) {
+    /** Takes messages apart; no server and no Android code in it. */
+    private val reader = MessageReader { str(R.string.message_too_long) }
 
     /** Messages are kept on the phone ("Keep messages on this phone"), so downloading ahead keeps many of them. */
     val keepsCopies: Boolean get() = store.enabled
@@ -759,24 +758,19 @@ class MailClient(private val context: Context, private val accounts: AccountStor
         add("Autocrypt")
     }
 
-    private fun InternetAddress.toAddress(): Address = Address(personal?.trim().orEmpty(), address?.trim().orEmpty())
-
-    private fun addresses(list: Array<javax.mail.Address>?): List<Address> =
-        list.orEmpty().filterIsInstance<InternetAddress>().map { it.toAddress() }
-
     private fun header(accountId: String, folder: IMAPFolder, m: Message): MessageHeader? = runCatching {
         MessageHeader(
             accountId = accountId,
             folder = folder.fullName,
             uid = folder.getUID(m),
-            from = addresses(runCatching { m.from }.getOrNull()).firstOrNull(),
-            to = addresses(runCatching { m.getRecipients(Message.RecipientType.TO) }.getOrNull()),
+            from = reader.addresses(runCatching { m.from }.getOrNull()).firstOrNull(),
+            to = reader.addresses(runCatching { m.getRecipients(Message.RecipientType.TO) }.getOrNull()),
             subject = runCatching { m.subject }.getOrNull()?.trim().orEmpty(),
             date = (runCatching { m.sentDate }.getOrNull() ?: runCatching { m.receivedDate }.getOrNull())?.time ?: 0L,
             seen = m.isSet(Flags.Flag.SEEN),
             flagged = m.isSet(Flags.Flag.FLAGGED),
             answered = m.isSet(Flags.Flag.ANSWERED),
-            hasAttachments = runCatching { hasAttachments(m) }.getOrDefault(false),
+            hasAttachments = runCatching { reader.hasAttachments(m) }.getOrDefault(false),
             size = runCatching { m.size.toLong() }.getOrDefault(-1L),
             messageId = runCatching { (m as? MimeMessage)?.messageID }.getOrNull()?.let { Threads.ids(it, 1).firstOrNull() },
             refs = runCatching { threadRefs(m) }.getOrDefault(emptyList()),
@@ -830,33 +824,6 @@ class MailClient(private val context: Context, private val accounts: AccountStor
     /** The whole message from a "BODY[]" answer, or null. */
     private fun FetchResponse.wholeMessage(): ByteArray? =
         getItem(BodyItem::class.java)?.takeIf { it.section.isNullOrEmpty() && it.origin <= 0 }?.byteArray?.newBytes
-
-    private fun hasAttachments(p: Part): Boolean {
-        if (p.isMimeType("multipart/*")) {
-            val mp = p.content as? Multipart ?: return false
-            return (0 until mp.count).any { hasAttachments(mp.getBodyPart(it)) }
-        }
-        return isAttachment(p)
-    }
-
-    private fun isAttachment(p: Part): Boolean {
-        // A PGP/MIME signature isn't a file for you to open.
-        if (p.isMimeType("application/pgp-signature") || p.isMimeType("application/pgp-encrypted")) return false
-        // Nor is an S/MIME signature (smime.p7s).
-        if (p.isMimeType("application/pkcs7-signature") || p.isMimeType("application/x-pkcs7-signature")) return false
-        val disposition = runCatching { p.disposition }.getOrNull()
-        if (Part.ATTACHMENT.equals(disposition, ignoreCase = true)) return true
-        if (p.isMimeType("message/rfc822")) return true
-        val name = runCatching { p.fileName }.getOrNull()
-        if (name.isNullOrBlank()) return false
-        // Pictures shown inside the message aren't attachments.
-        if (Part.INLINE.equals(disposition, ignoreCase = true) && contentIdOf(p) != null) return false
-        if (contentIdOf(p) != null && p.isMimeType("image/*") && disposition == null) return false
-        return true
-    }
-
-    private fun contentIdOf(p: Part): String? = (p as? MimePart)?.let { runCatching { it.contentID }.getOrNull() }
-        ?.trim()?.removePrefix("<")?.removeSuffix(">")?.takeIf { it.isNotBlank() }
 
     /** The newest [count] messages of an open folder, newest first. */
     private fun newest(a: Account, f: IMAPFolder, count: Int): MessagePage {
@@ -1023,17 +990,6 @@ class MailClient(private val context: Context, private val accounts: AccountStor
         decrypteds.evictAll()
     }
 
-    /** For reading kept copies of small messages: no server, just the MIME rules. */
-    private val parseSession: Session by lazy {
-        Session.getInstance(
-            Properties().apply {
-                put("mail.mime.address.strict", "false")
-                put("mail.mime.decodetext.strict", "false")
-                put("mail.mime.decodefilename", "true")
-            },
-        )
-    }
-
     /**
      * Reads one message. A small one (most mail) is downloaded whole in a single request and taken apart on the
      * phone; a big one part by part, so its attachments only download when you open them.
@@ -1051,132 +1007,17 @@ class MailClient(private val context: Context, private val accounts: AccountStor
         } else {
             null
         }
-        val source: MimeMessage = raw?.let { runCatching { MimeMessage(parseSession, ByteArrayInputStream(it)) }.getOrNull() } ?: m
-        return bodyFrom(h, source, raw) to raw
+        val source: MimeMessage = raw?.let { runCatching { MimeMessage(reader.parseSession, ByteArrayInputStream(it)) }.getOrNull() } ?: m
+        return reader.bodyFrom(h, source, raw) to raw
     }
 
     /**
-     * A message from its copy as received (downloaded ahead, or kept on the phone): taken apart on the phone, no
-     * server needed. The list's details ([known]) fill in what the copy can't tell, like the flags.
-     */
-    private fun bodyFromRaw(accountId: String, folder: String, uid: Long, raw: ByteArray, known: MessageHeader?, flags: FlagState?): MessageBody {
-        val source = MimeMessage(parseSession, ByteArrayInputStream(raw))
-        val h = MessageHeader(
-            accountId = accountId,
-            folder = folder,
-            uid = uid,
-            from = addresses(runCatching { source.from }.getOrNull()).firstOrNull() ?: known?.from,
-            to = addresses(runCatching { source.getRecipients(Message.RecipientType.TO) }.getOrNull()).ifEmpty { known?.to.orEmpty() },
-            subject = runCatching { source.subject }.getOrNull()?.trim() ?: known?.subject.orEmpty(),
-            date = known?.date?.takeIf { it > 0 } ?: runCatching { source.sentDate?.time }.getOrNull() ?: 0L,
-            seen = flags?.seen ?: known?.seen ?: false,
-            flagged = flags?.flagged ?: known?.flagged ?: false,
-            answered = flags?.answered ?: known?.answered ?: false,
-            hasAttachments = known?.hasAttachments ?: runCatching { hasAttachments(source) }.getOrDefault(false),
-            size = raw.size.toLong(),
-        )
-        return bodyFrom(h, source, raw)
-    }
-
-    /** A message's text, attachments and pictures, read from [source]: the parsed copy, or the server's message. */
-    private fun bodyFrom(h: MessageHeader, source: MimeMessage, raw: ByteArray?): MessageBody {
-        val parts = Collected()
-        collect(source, "", parts)
-        val pgp = pgpPayload(source, raw, parts)
-        // Encrypted: the parts are just the version line and the encrypted blob, nothing to show yet.
-        if (pgp is PgpPayload.Encrypted || pgp is PgpPayload.SmimeEncrypted || pgp is PgpPayload.SmimeOpaque) {
-            parts.attachments.clear()
-            parts.text = null
-            parts.html = null
-        }
-        val html = parts.html
-        val from = h.from?.email
-        return MessageBody(
-            header = h,
-            cc = addresses(runCatching { source.getRecipients(Message.RecipientType.CC) }.getOrNull()),
-            bcc = addresses(runCatching { source.getRecipients(Message.RecipientType.BCC) }.getOrNull()),
-            replyTo = addresses(runCatching { source.replyTo }.getOrNull()).filterNot { it.email.equals(from, ignoreCase = true) },
-            messageId = runCatching { source.messageID }.getOrNull(),
-            references = runCatching { source.getHeader("References")?.firstOrNull() }.getOrNull(),
-            html = html,
-            text = parts.text,
-            attachments = parts.attachments,
-            inlineImages = parts.inlineImages,
-            hasRemoteContent = html != null && REMOTE.containsMatchIn(html),
-            unsubscribe = runCatching { source.getHeader("List-Unsubscribe")?.firstOrNull() }.getOrNull()?.let { unsubscribeLink(it) },
-            pgp = pgp,
-            autocrypt = runCatching { source.getHeader("Autocrypt")?.firstOrNull() }.getOrNull()?.take(AUTOCRYPT_MAX),
-        )
-    }
-
-    /** PGP/MIME (encrypted or signed), or an inline encrypted or signed text, if the message has one. */
-    private fun pgpPayload(source: MimeMessage, raw: ByteArray?, parts: Collected): PgpPayload? {
-        when (val found = runCatching { PgpMime.find(source) }.getOrNull()) {
-            is PgpMime.Found.Encrypted -> return PgpPayload.Encrypted(found.data)
-            is PgpMime.Found.Signed -> {
-                // The signed bytes have to come from the message exactly as received.
-                val content = raw?.let { PgpMime.signedContent(it, found.boundary) }
-                if (content != null) return PgpPayload.Signed(content, found.signature)
-            }
-            null -> Unit
-        }
-        // S/MIME: encrypted or opaque signed (smime.p7m), or signed with smime.p7s.
-        when (val found = runCatching { SmimeMime.find(source) }.getOrNull()) {
-            is SmimeMime.Found.Encrypted -> return PgpPayload.SmimeEncrypted(found.data)
-            is SmimeMime.Found.Opaque -> return PgpPayload.SmimeOpaque(found.data)
-            is SmimeMime.Found.Signed -> {
-                val content = raw?.let { PgpMime.signedContent(it, found.boundary) }
-                if (content != null) return PgpPayload.SmimeSigned(content, found.signature)
-            }
-            null -> Unit
-        }
-        val text = parts.text ?: return null
-        // Only at the start of a line: a block quoted in a reply ("> -----BEGIN …") isn't this message's own.
-        return when {
-            INLINE_ENCRYPTED.containsMatchIn(text) -> PgpPayload.InlineEncrypted(text)
-            INLINE_SIGNED.containsMatchIn(text) -> PgpPayload.InlineSigned(text, parts.textCharset)
-            else -> null
-        }
-    }
-
-    /**
-     * A decrypted PGP/MIME message (its inner MIME part), read like any message: text, pictures and attachments.
-     * Returns the inner signature to check too, when it was signed and then encrypted as a separate step.
-     * The decrypted message is kept in memory only (until MailCtrl locks), so its attachments can be opened.
+     * A decrypted message (its inner MIME part), read like any message, and the inner signature to check too. It's
+     * kept in memory only (until MailCtrl locks), so its attachments can be opened.
      */
     fun decryptedBody(original: MessageBody, inner: ByteArray): Pair<MessageBody, PgpPayload?> {
         val h = original.header
-        val firstLine = String(inner, 0, minOf(inner.size, 200), Charsets.ISO_8859_1).substringBefore('\n')
-        // Some programs encrypt bare text instead of a MIME part.
-        if (!Regex("^[A-Za-z][A-Za-z0-9-]*:").containsMatchIn(firstLine)) {
-            return original.copy(text = String(inner, Charsets.UTF_8), html = null, attachments = emptyList(), inlineImages = emptyMap(), hasRemoteContent = false, pgp = null, decrypted = true) to null
-        }
-        val msg = MimeMessage(parseSession, ByteArrayInputStream(inner))
-        val parts = Collected()
-        collect(msg, "", parts)
-        decrypteds.put(bodyKey(h.accountId, h.folder, h.uid), inner)
-        val signed: PgpPayload? = (runCatching { PgpMime.find(msg) }.getOrNull() as? PgpMime.Found.Signed)?.let { f ->
-            PgpMime.signedContent(inner, f.boundary)?.let { PgpPayload.Signed(it, f.signature) }
-        } ?: when (val f = runCatching { SmimeMime.find(msg) }.getOrNull()) {
-            // S/MIME signs first and then encrypts, so the signature is inside.
-            is SmimeMime.Found.Signed -> PgpMime.signedContent(inner, f.boundary)?.let { PgpPayload.SmimeSigned(it, f.signature) }
-            is SmimeMime.Found.Opaque -> PgpPayload.SmimeOpaque(f.data)
-            else -> null
-        }
-        // Protected headers: the real subject travels inside the encryption (the outer one can be a placeholder).
-        val subject = runCatching { msg.getHeader("Subject")?.let { msg.subject } }.getOrNull()?.trim()
-        val html = parts.html
-        val body = original.copy(
-            header = if (subject.isNullOrEmpty()) h else h.copy(subject = subject),
-            html = html,
-            text = parts.text,
-            attachments = parts.attachments.map { it.copy(path = PGP_PATH + it.path) },
-            inlineImages = parts.inlineImages,
-            hasRemoteContent = html != null && REMOTE.containsMatchIn(html),
-            pgp = null,
-            decrypted = true,
-        )
-        return body to signed
+        return reader.decryptedBody(original, inner).also { decrypteds.put(bodyKey(h.accountId, h.folder, h.uid), inner) }
     }
 
     private fun keep(key: String, body: MessageBody, raw: ByteArray?) {
@@ -1195,7 +1036,7 @@ class MailClient(private val context: Context, private val accounts: AccountStor
         val key = bodyKey(accountId, folderName, uid)
         bodies.get(key)?.let { kept -> return shown(key, kept, markRead) }
         val local = withContext(Dispatchers.IO) {
-            store.get(accountId, folderName, uid)?.let { raw -> runCatching { bodyFromRaw(accountId, folderName, uid, raw, known, null) to raw }.getOrNull() }
+            store.get(accountId, folderName, uid)?.let { raw -> runCatching { reader.bodyFromRaw(accountId, folderName, uid, raw, known, null) to raw }.getOrNull() }
         }
         if (local != null) {
             keep(key, local.first, local.second)
@@ -1208,7 +1049,7 @@ class MailClient(private val context: Context, private val accounts: AccountStor
                     ?: throw MailException(str(R.string.error_message_gone))
                 val whole = answer.wholeMessage()
                 if (whole != null) {
-                    return@withStore bodyFromRaw(a.id, folderName, uid, whole, known, flagState(answer.getItem(FlagsItem::class.java))) to whole
+                    return@withStore reader.bodyFromRaw(a.id, folderName, uid, whole, known, flagState(answer.getItem(FlagsItem::class.java))) to whole
                 }
             }
             val m = f.again({ it != null }) { f.getMessageByUID(uid) } as? IMAPMessage ?: throw MailException(str(R.string.error_message_gone))
@@ -1279,7 +1120,7 @@ class MailClient(private val context: Context, private val accounts: AccountStor
                     } else {
                         runCatching {
                             val key = bodyKey(accountId, folderName, uid)
-                            val body = bodyFromRaw(accountId, folderName, uid, raw, h, null)
+                            val body = reader.bodyFromRaw(accountId, folderName, uid, raw, h, null)
                             // Opened (or flagged) meanwhile: that copy is newer than this one.
                             if (bodies.get(key) == null) keep(key, body, raw)
                         }
@@ -1288,91 +1129,6 @@ class MailClient(private val context: Context, private val accounts: AccountStor
             }
         }
     }
-
-    private class Collected {
-        var html: String? = null
-        var text: String? = null
-        /** The plain text's character set, for checking an inline signature over its exact bytes. */
-        var textCharset: String = "UTF-8"
-        val attachments = mutableListOf<Attachment>()
-        val inlineImages = mutableMapOf<String, String>()
-        var inlineBytes = 0L
-    }
-
-    private fun collect(p: Part, path: String, out: Collected) {
-        if (p.isMimeType("multipart/*")) {
-            val mp = p.content as? Multipart ?: return
-            for (i in 0 until mp.count) {
-                collect(mp.getBodyPart(i), if (path.isEmpty()) "${i + 1}" else "$path.${i + 1}", out)
-            }
-            return
-        }
-        val type = runCatching { ContentType(p.contentType).baseType.lowercase() }.getOrDefault("application/octet-stream")
-        val cid = contentIdOf(p)
-        val size = runCatching { p.size.toLong() }.getOrDefault(-1L)
-        when {
-            // OpenPGP's own parts (a signature, the "Version: 1" line) are handled by MailCtrl, not shown as files.
-            type == "application/pgp-signature" || type == "application/pgp-encrypted" -> Unit
-            // Likewise an S/MIME signature (smime.p7s).
-            SmimeMime.isSignaturePart(type) -> Unit
-            !isAttachment(p) && type == "text/html" && out.html == null -> out.html = readText(p)
-            !isAttachment(p) && type == "text/plain" && out.text == null -> {
-                out.text = readText(p)
-                out.textCharset = charsetOf(p).name()
-            }
-            !isAttachment(p) && type.startsWith("text/") -> Unit // other text versions (calendar, enriched): ignored
-            else -> {
-                val name = runCatching { p.fileName }.getOrNull()?.takeIf { it.isNotBlank() }
-                    ?: if (type == "message/rfc822") "message.eml" else "attachment"
-                val isInline = cid != null && type.startsWith("image/") && !Part.ATTACHMENT.equals(runCatching { p.disposition }.getOrNull(), true)
-                out.attachments += Attachment(path, name, type, size, cid, isInline)
-                // Pictures inside the message are fetched right away (small ones), so the message shows complete.
-                if (isInline && cid != null && size in 0..INLINE_MAX && out.inlineBytes + size <= INLINE_TOTAL_MAX) {
-                    runCatching {
-                        val bytes = p.inputStream.use { it.readLimited(INLINE_MAX) }
-                        out.inlineBytes += bytes.size
-                        out.inlineImages[cid] = "data:$type;base64," + Base64.encodeToString(bytes, Base64.NO_WRAP)
-                    }
-                }
-            }
-        }
-    }
-
-    private fun InputStream.readLimited(max: Long): ByteArray {
-        val out = java.io.ByteArrayOutputStream()
-        val buf = ByteArray(16 * 1024)
-        var total = 0L
-        while (true) {
-            val n = read(buf)
-            if (n < 0) break
-            total += n
-            if (total > max) throw MailException(str(R.string.error_too_big))
-            out.write(buf, 0, n)
-        }
-        return out.toByteArray()
-    }
-
-    /** A text part as a string, even when it names a character set the phone doesn't know. */
-    private fun readText(p: Part): String {
-        val raw = try {
-            p.inputStream.use { it.readLimited(TEXT_MAX) }
-        } catch (e: MailException) {
-            return str(R.string.message_too_long)
-        } catch (e: Exception) {
-            // An encoding the phone can't undo: show the text as it came, rather than nothing.
-            val rawStream = (p as? MimeBodyPart)?.rawInputStream ?: (p as? MimeMessage)?.rawInputStream ?: return ""
-            try {
-                rawStream.use { it.readLimited(TEXT_MAX) }
-            } catch (e2: MailException) {
-                return str(R.string.message_too_long)
-            }
-        }
-        return String(raw, charsetOf(p))
-    }
-
-    private fun charsetOf(p: Part): Charset = runCatching { ContentType(p.contentType).getParameter("charset") }.getOrNull()
-        ?.let { runCatching { Charset.forName(MimeUtility.javaCharset(it)) }.getOrNull() }
-        ?: Charsets.UTF_8
 
     /** Finds the part at [path] ("2", "1.3"; empty for a single-part message). */
     private fun resolve(m: Message, path: String): Part {
@@ -1417,13 +1173,13 @@ class MailClient(private val context: Context, private val accounts: AccountStor
             // Inside an encrypted message: only from the decrypted copy in memory.
             val inner = decrypteds.get(bodyKey(accountId, folderName, uid)) ?: throw MailException(str(R.string.pgp_attachment_locked))
             return withContext(Dispatchers.IO) {
-                writePart(resolve(MimeMessage(parseSession, ByteArrayInputStream(inner)), att.path.removePrefix(PGP_PATH)), att)
+                writePart(resolve(MimeMessage(reader.parseSession, ByteArrayInputStream(inner)), att.path.removePrefix(PGP_PATH)), att)
             }
         }
         val kept = raws.get(bodyKey(accountId, folderName, uid)) ?: withContext(Dispatchers.IO) { store.get(accountId, folderName, uid) }
         kept?.let { raw ->
             val local = withContext(Dispatchers.IO) {
-                runCatching { writePart(resolve(MimeMessage(parseSession, ByteArrayInputStream(raw)), att.path), att) }.getOrNull()
+                runCatching { writePart(resolve(MimeMessage(reader.parseSession, ByteArrayInputStream(raw)), att.path), att) }.getOrNull()
             }
             if (local != null) return local
         }
@@ -1759,7 +1515,7 @@ class MailClient(private val context: Context, private val accounts: AccountStor
         val password = passwordOf(a)
         val trust = ServerTrust.forServer(a.smtp.host, a.trustedCerts).also { it.clearRejection() }
         val sender = runCatching {
-            (MimeMessage(parseSession, ByteArrayInputStream(raw)).from?.firstOrNull() as? InternetAddress)?.address
+            (MimeMessage(reader.parseSession, ByteArrayInputStream(raw)).from?.firstOrNull() as? InternetAddress)?.address
         }.getOrNull()?.takeIf { a.isOwn(it) } ?: a.email
         val (session, proto) = session(a.smtp, smtp = true, trust = trust, from = sender)
         val mime = try {
@@ -1804,9 +1560,6 @@ class MailClient(private val context: Context, private val accounts: AccountStor
     }
 
     companion object {
-        private const val INLINE_MAX = 3L * 1024 * 1024
-        private const val INLINE_TOTAL_MAX = 12L * 1024 * 1024
-        private const val TEXT_MAX = 6L * 1024 * 1024
         private const val FORWARD_MAX = 25L * 1024 * 1024
 
         /** A connection used this recently is taken to still work, without asking the server. */
@@ -1842,9 +1595,6 @@ class MailClient(private val context: Context, private val accounts: AccountStor
         /** Signed or encrypted messages up to this size are downloaded whole, to check or decrypt them. */
         private const val PGP_WHOLE_MAX = 25 * 1024 * 1024
 
-        /** An Autocrypt header longer than this isn't a key MailCtrl wants (a normal one is a few kilobytes). */
-        private const val AUTOCRYPT_MAX = 64 * 1024
-
         /**
          * A connection waiting for new mail gives up when the server says nothing for this long (the app asks for
          * a sign of life well before, see IdleService), and is then made again.
@@ -1855,18 +1605,7 @@ class MailClient(private val context: Context, private val accounts: AccountStor
         const val HIDDEN_SUBJECT = "..."
 
         /** Attachments inside a decrypted message: their part path, marked so they're read from the decrypted copy. */
-        const val PGP_PATH = "pgp:"
-
-        private val INLINE_ENCRYPTED = Regex("(?m)^[ \\t]*-----BEGIN PGP MESSAGE-----")
-        private val INLINE_SIGNED = Regex("(?m)^[ \\t]*-----BEGIN PGP SIGNED MESSAGE-----")
-
-        /** Pictures, styles or frames from the internet in an HTML message. */
-        val REMOTE = Regex("""(?i)(\bsrc\s*=|\bsrcset\s*=|\bbackground\s*=|\bposter\s*=|url\s*\(|@import)\s*["']?\s*(https?:)?//""")
-
-        private fun unsubscribeLink(header: String): String? {
-            val links = Regex("<([^>]+)>").findAll(header).map { it.groupValues[1].trim() }.toList()
-            return links.firstOrNull { it.startsWith("https://", true) } ?: links.firstOrNull { it.startsWith("mailto:", true) }
-        }
+        const val PGP_PATH = MessageReader.PGP_PATH
     }
 }
 
