@@ -667,7 +667,7 @@
     <string name="snoozed_footer">Bis dahin in den Listen auf diesem Telefon ausgeblendet. Auf dem Mailserver ändert sich nichts, andere Mail-Apps zeigen sie also weiter an.</string>
     <string name="snoozed_until">Bis %1$s</string>
     <string name="later_interrupted">Android hat MailCtrl gestoppt, während dies gesendet wurde. Prüfe deinen Ordner „Gesendet“, bevor du es erneut sendest.</string>
-    <string name="later_maybe_sent">Die Verbindung brach beim Senden ab, die Nachricht ist also vielleicht doch hinausgegangen. Sieh im Ordner Gesendet nach, bevor du sie noch einmal sendest.</string>
+    <string name="later_maybe_sent">Die Verbindung brach ganz am Ende ab, die Nachricht ist also vielleicht schon angekommen. MailCtrl kann das nicht wissen und sendet sie nicht von selbst noch einmal. Wenn du es tust, kommt sie vielleicht zweimal an.</string>
     <string name="error_renumbered">Der Mailserver hat die Nachrichten dieses Ordners neu nummeriert, daher wurde nichts geändert. Aktualisiere die Liste und versuche es noch einmal.</string>
     <string name="idle_title">Sofort mit offener Verbindung</string>
     <string name="idle_subtitle">MailCtrl hält zu jedem Posteingang eine Verbindung offen, und der Mailserver meldet sofort, wenn E-Mails ankommen (IMAP IDLE). Kein ntfy nötig. Android zeigt währenddessen eine Benachrichtigung, und es braucht mehr Akku als der geplante Abruf.</string>

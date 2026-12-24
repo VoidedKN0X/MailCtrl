@@ -683,7 +683,7 @@
     <string name="snoozed_footer">Hidden from the lists on this phone until then. Nothing changes on the mail server, so other mail apps keep showing them.</string>
     <string name="snoozed_until">Until %1$s</string>
     <string name="later_interrupted">Android stopped MailCtrl while this was being sent. Check your Sent folder before you send it again.</string>
-    <string name="later_maybe_sent">The connection was lost while this was being sent, so it may have gone out. Check your Sent folder before you send it again.</string>
+    <string name="later_maybe_sent">The connection was lost at the very end, so this may already have arrived. MailCtrl can\'t tell, and doesn\'t send it again by itself. If you do, it may arrive twice.</string>
     <string name="error_renumbered">The mail server numbered the messages of this folder again, so nothing was changed. Refresh the list and try once more.</string>
     <!-- IMAP IDLE -->
     <string name="idle_title">Instant with an open connection</string>

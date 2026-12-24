@@ -667,7 +667,7 @@
     <string name="snoozed_footer">Masqués des listes sur ce téléphone jusque-là. Rien ne change sur le serveur de messagerie, les autres applis de messagerie continuent donc de les afficher.</string>
     <string name="snoozed_until">Jusqu\'à %1$s</string>
     <string name="later_interrupted">Android a arrêté MailCtrl pendant l\'envoi de ce message. Vérifiez votre dossier Envoyés avant de le renvoyer.</string>
-    <string name="later_maybe_sent">La connexion a été perdue pendant l\'envoi : le message est peut-être quand même parti. Vérifiez votre dossier Envoyés avant de le renvoyer.</string>
+    <string name="later_maybe_sent">La connexion a été perdue tout à la fin : le message est peut-être déjà arrivé. MailCtrl ne peut pas le savoir et ne le renvoie pas de lui-même. Si vous le renvoyez, il arrivera peut-être deux fois.</string>
     <string name="error_renumbered">Le serveur de messagerie a renuméroté les messages de ce dossier, rien n\'a donc été modifié. Actualisez la liste et réessayez.</string>
     <string name="idle_title">Instantané avec une connexion ouverte</string>
     <string name="idle_subtitle">MailCtrl garde une connexion ouverte vers chaque boîte de réception, et le serveur de messagerie le signale dès qu\'un e-mail arrive (IMAP IDLE). Pas besoin de ntfy. Android affiche une notification pendant ce temps, et cela consomme plus de batterie que la vérification programmée.</string>
