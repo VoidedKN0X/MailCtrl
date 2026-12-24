@@ -24,6 +24,11 @@ import javax.mail.util.ByteArrayDataSource
 
 /** PGP/MIME messages built the way MailCtrl sends them, written out, read back and checked. */
 class PgpMimeTest {
+    init {
+        // JavaMail reads its settings once, for all tests together.
+        com.vknxworks.mailctrl.mail.MailOptions.set()
+    }
+
     private val session = Session.getInstance(Properties())
 
     private companion object {

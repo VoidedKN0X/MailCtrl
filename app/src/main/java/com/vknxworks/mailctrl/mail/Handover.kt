@@ -1,0 +1,71 @@
+package com.vknxworks.mailctrl.mail
+
+import com.sun.mail.smtp.SMTPAddressFailedException
+import com.sun.mail.smtp.SMTPSendFailedException
+import com.sun.mail.smtp.SMTPSenderFailedException
+import com.sun.mail.util.MailConnectException
+import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
+import java.net.ConnectException
+import java.net.NoRouteToHostException
+import java.net.UnknownHostException
+import javax.mail.FolderClosedException
+import javax.mail.MessagingException
+import javax.mail.Session
+import javax.mail.StoreClosedException
+import javax.mail.internet.MimeMessage
+import javax.net.ssl.SSLHandshakeException
+
+/** The connection broke after the whole message was handed over and before the server answered: it may have gone out. */
+class MaybeSentException(message: String, cause: Throwable) : Exception(message, cause)
+
+/** The folder was numbered again on the server: the numbers on the phone mean other messages now. */
+class RenumberedException(message: String) : Exception(message)
+
+/** A message that tells when all of it has been written to the server, just before the line that ends it. */
+open class HandedMessage : MimeMessage {
+    constructor(session: Session) : super(session)
+    constructor(session: Session, from: InputStream) : super(session, from)
+
+    var onHanded: (() -> Unit)? = null
+
+    /** From here on only the server's answer tells whether it was accepted. */
+    @Volatile
+    var handed = false
+        private set
+
+    override fun writeTo(os: OutputStream, ignoreList: Array<out String>?) {
+        super.writeTo(os, ignoreList)
+        // Only the mail server gets it without the Bcc line; a copy for a folder or the outbox is written whole.
+        if (ignoreList != null) {
+            onHanded?.invoke()
+            handed = true
+        }
+    }
+}
+
+/** What a failure says about whether something was done. No Android code, so it's tested on the computer. */
+object Handover {
+    private fun chain(e: Throwable): Sequence<Throwable> = generateSequence(e) { x ->
+        ((x as? MessagingException)?.nextException ?: x.cause).takeIf { it !== x }
+    }.take(12)
+
+    /** The server answered with a refusal, so the message didn't go out. */
+    fun refused(e: Throwable): Boolean = chain(e).any {
+        when (it) {
+            is SMTPSendFailedException -> it.returnCode >= 400
+            is SMTPAddressFailedException -> it.returnCode >= 400
+            is SMTPSenderFailedException -> it.returnCode >= 400
+            else -> false
+        }
+    }
+
+    /** The connection to the server was never made: trying again can't do anything twice. */
+    fun neverConnected(e: Throwable): Boolean =
+        chain(e).any { it is UnknownHostException || it is ConnectException || it is NoRouteToHostException || it is MailConnectException }
+
+    /** No connection, or it broke: the server didn't refuse, it can be tried again later. */
+    fun unreachable(e: Throwable): Boolean = chain(e).none { it is SSLHandshakeException || it is UntrustedCertificateException } &&
+        chain(e).any { it is IOException || it is StoreClosedException || it is FolderClosedException || it is MailConnectException }
+}

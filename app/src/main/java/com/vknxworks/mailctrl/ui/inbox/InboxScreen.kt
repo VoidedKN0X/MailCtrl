@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.DoneAll
 import androidx.compose.material.icons.outlined.Edit
@@ -306,7 +307,11 @@ fun InboxScreen() {
                     }
                 } else null,
             ) {
-                InboxZero(Modifier.padding(bottom = LocalBottomClearance.current))
+                if (problems.any { it.accountId in ids }) {
+                    MessageView(Icons.Outlined.CloudOff, stringResource(R.string.error_load_title), null, actionLabel = stringResource(R.string.retry), onAction = { refresh() })
+                } else {
+                    InboxZero(Modifier.padding(bottom = LocalBottomClearance.current))
+                }
             }
         }
         if (selection.isEmpty()) {
@@ -482,7 +487,12 @@ fun FolderScreen(accountId: String, folder: String) {
             showRecipients = role == FolderRole.SENT || role == FolderRole.DRAFTS,
             onOpenThread = { h -> nav.navigate(ConversationRoute(h.accountId, h.folder, h.uid)) },
         ) {
-            MessageView(Icons.Outlined.Inbox, stringResource(R.string.folder_empty), null)
+            // Not known to be empty when the server couldn't be asked.
+            if (problem != null) {
+                MessageView(Icons.Outlined.CloudOff, stringResource(R.string.error_load_title), null, actionLabel = stringResource(R.string.retry), onAction = { refresh() })
+            } else {
+                MessageView(Icons.Outlined.Inbox, stringResource(R.string.folder_empty), null)
+            }
         }
     }
 

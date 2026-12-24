@@ -8,6 +8,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -38,8 +40,12 @@ data class Draft(
     /** The address it's sent from, when it isn't the account's own (one of its identities). */
     val from: String? = null,
     val updated: Long = System.currentTimeMillis(),
+    /** What was typed as recipients, for a field that isn't all addresses (yet); null: [to], [cc], [bcc] say it. */
+    val toText: String? = null,
+    val ccText: String? = null,
+    val bccText: String? = null,
 ) {
-    val isEmpty: Boolean get() = to.isEmpty() && cc.isEmpty() && bcc.isEmpty() && subject.isBlank() && body.isBlank()
+    val isEmpty: Boolean get() = listOf(toText, ccText, bccText).all { it.isNullOrBlank() } && to.isEmpty() && cc.isEmpty() && bcc.isEmpty() && subject.isBlank() && body.isBlank()
 }
 
 /**
@@ -80,21 +86,28 @@ class DraftStore(context: Context, private val vault: LockVault) {
         return KeystoreCrypto.encrypt(inner)
     }
 
+    /** One after the other, in the order asked: a draft that is thrown away isn't saved again after that. */
+    private val order = Mutex()
+
     suspend fun save(d: Draft) = withContext(Dispatchers.IO) {
-        if (d.isEmpty) {
-            prefs.edit().remove(d.id).commit()
-        } else {
-            val stored = encode(d.copy(updated = System.currentTimeMillis())) ?: return@withContext
-            prefs.edit().putString(d.id, stored).commit()
+        order.withLock {
+            if (d.isEmpty) {
+                prefs.edit().remove(d.id).commit()
+            } else {
+                val stored = encode(d.copy(updated = System.currentTimeMillis())) ?: return@withLock
+                prefs.edit().putString(d.id, stored).commit()
+            }
+            reload()
         }
-        reload()
     }
 
     fun get(id: String): Draft? = _drafts.value.firstOrNull { it.id == id }
 
     suspend fun delete(id: String) = withContext(Dispatchers.IO) {
-        prefs.edit().remove(id).commit()
-        reload()
+        order.withLock {
+            prefs.edit().remove(id).commit()
+            reload()
+        }
     }
 
     /** Drops the drafts of an account that was removed. */

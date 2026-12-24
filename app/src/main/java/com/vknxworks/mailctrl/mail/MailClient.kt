@@ -71,6 +71,7 @@ import javax.mail.internet.MimeUtility
 import javax.mail.search.BodyTerm
 import javax.mail.search.FlagTerm
 import javax.mail.search.FromStringTerm
+import javax.mail.search.HeaderTerm
 import javax.mail.search.OrTerm
 import javax.mail.search.RecipientStringTerm
 import javax.mail.search.SearchTerm
@@ -375,7 +376,7 @@ class MailClient(private val context: Context, private val accounts: AccountStor
     /** Turns what went wrong into something a person can act on. */
     private fun translate(e: Throwable, trust: ServerTrust?): Throwable {
         trust?.rejection()?.let { return it }
-        if (e is UntrustedCertificateException || e is AuthException || e is MailException || e is LockedException || e is PasswordNeededException) return e
+        if (e is UntrustedCertificateException || e is RenumberedException || e is AuthException || e is MailException || e is LockedException || e is PasswordNeededException) return e
         var cause: Throwable? = e
         while (cause != null) {
             when (cause) {
@@ -1229,10 +1230,31 @@ class MailClient(private val context: Context, private val accounts: AccountStor
         withContext(Dispatchers.IO) { store.remove(accountId, folderName, uids) }
     }
 
-    suspend fun setFlag(accountId: String, folderName: String, uids: Collection<Long>, flag: Flags.Flag, value: Boolean) {
+    /**
+     * [f] still has the numbering ([validity]) that the message numbers on the phone belong to (0: not known).
+     * Otherwise they mean other messages now, and nothing may be done to those.
+     */
+    private fun sameNumbers(f: IMAPFolder, validity: Long) {
+        if (validity != 0L && f.uidValidity != validity) throw RenumberedException(str(R.string.error_renumbered))
+    }
+
+    /** Whether [dest] has the message with this Message-ID; asked only when an answer about it was lost. */
+    private fun has(dest: Folder, messageId: String?): Boolean {
+        if (messageId.isNullOrBlank()) return false
+        val mine = !dest.isOpen
+        if (mine) dest.open(Folder.READ_ONLY)
+        try {
+            return dest.search(HeaderTerm("Message-ID", messageId)).isNotEmpty()
+        } finally {
+            if (mine) runCatching { dest.close(false) }
+        }
+    }
+
+    suspend fun setFlag(accountId: String, folderName: String, uids: Collection<Long>, flag: Flags.Flag, value: Boolean, validity: Long = 0) {
         if (uids.isEmpty()) return
         withStore(accountId) { _, link ->
             val f = link.folder(folderName, write = true)
+            sameNumbers(f, validity)
             // Messages removed meanwhile are skipped; with none left there's nothing to change.
             val msgs = f.byUids(uids)
             if (msgs.isEmpty()) return@withStore
@@ -1248,18 +1270,23 @@ class MailClient(private val context: Context, private val accounts: AccountStor
         if (unread.isNotEmpty()) f.setFlags(unread, Flags(Flags.Flag.SEEN), true)
     }
 
-    /** Moves messages to another folder of the same account. */
-    suspend fun move(accountId: String, folderName: String, uids: Collection<Long>, target: String) {
+    /** Moves messages to another folder of the same account. [again]: it was tried before, and may have been half done. */
+    suspend fun move(accountId: String, folderName: String, uids: Collection<Long>, target: String, validity: Long = 0, again: Boolean = false) {
         if (uids.isEmpty() || folderName == target) return
+        var tried = again
         withStore(accountId) { _, link ->
             val f = link.folder(folderName, write = true)
+            sameNumbers(f, validity)
             val msgs = f.byUids(uids)
             if (msgs.isEmpty()) return@withStore
             val dest = link.store.getFolder(target)
             if (f.can("MOVE")) {
                 f.moveMessages(msgs, dest)
             } else {
-                f.copyMessages(msgs, dest)
+                // Copied already when the connection broke before the original was deleted: not a second time.
+                val copy = if (tried) msgs.filterNot { m -> has(dest, runCatching { (m as? MimeMessage)?.messageID }.getOrNull()) }.toTypedArray() else msgs
+                tried = true
+                if (copy.isNotEmpty()) f.copyMessages(copy, dest)
                 f.setFlags(msgs, Flags(Flags.Flag.DELETED), true)
                 expunge(f, msgs)
             }
@@ -1272,15 +1299,16 @@ class MailClient(private val context: Context, private val accounts: AccountStor
     }
 
     /** Deletes messages: to the Trash folder, or for good when they're already there (or there is no Trash). */
-    suspend fun delete(accountId: String, folderName: String, uids: Collection<Long>) {
+    suspend fun delete(accountId: String, folderName: String, uids: Collection<Long>, validity: Long = 0, again: Boolean = false) {
         if (uids.isEmpty()) return
         val trash = accounts.get(accountId)?.trashFolder
         if (trash != null && trash != folderName) {
-            move(accountId, folderName, uids, trash)
+            move(accountId, folderName, uids, trash, validity, again)
             return
         }
         withStore(accountId) { _, link ->
             val f = link.folder(folderName, write = true)
+            sameNumbers(f, validity)
             val msgs = f.byUids(uids)
             if (msgs.isEmpty()) return@withStore
             f.setFlags(msgs, Flags(Flags.Flag.DELETED), true)
@@ -1326,13 +1354,13 @@ class MailClient(private val context: Context, private val accounts: AccountStor
     // ------------------------------------------------------------------ sending
 
     /** A message that names its own Message-ID: random, under your own domain, without the app's name in it. */
-    private class OutgoingMime(session: Session, private val domain: String) : MimeMessage(session) {
+    private class OutgoingMime(session: Session, private val domain: String) : HandedMessage(session) {
         override fun updateMessageID() {
             setHeader("Message-ID", "<${UUID.randomUUID()}@$domain>")
         }
     }
 
-    private fun build(session: Session, a: Account, out: OutgoingMessage): MimeMessage {
+    private fun build(session: Session, a: Account, out: OutgoingMessage): HandedMessage {
         // The account's own address, or one of its identities.
         val from = a.sender(out.from)
         val domain = from.email.substringAfterLast('@').ifBlank { "localhost" }
@@ -1465,23 +1493,39 @@ class MailClient(private val context: Context, private val accounts: AccountStor
         } catch (e: Exception) {
             throw MailException(str(R.string.error_build), e)
         }
+        deliver(a, password, session, proto, trust, mime, mime.allRecipients)
+        saveSent(a, mime)
+    }
+
+    /** Hands [mime] to the mail server. Throws [MaybeSentException] when it may have gone out all the same. */
+    private fun deliver(a: Account, password: String, session: Session, proto: String, trust: ServerTrust, mime: HandedMessage, to: Array<javax.mail.Address>) {
         val t = session.getTransport(proto)
         try {
             t.connect(a.smtp.host, a.smtp.port, a.smtp.username, password)
-            t.sendMessage(mime, mime.allRecipients)
+            t.sendMessage(mime, to)
         } catch (e: Exception) {
+            if (mime.handed && !Handover.refused(e)) throw MaybeSentException(str(R.string.later_maybe_sent), e)
             throw translate(e, trust)
         } finally {
             runCatching { t.close() }
         }
-        if (!a.saveSent) return@withContext true
-        val sent = a.sentFolder ?: return@withContext false
-        runCatching {
+    }
+
+    /** Keeps a copy of a sent message in the Sent folder, when the account wants that. False when it couldn't. */
+    private suspend fun saveSent(a: Account, mime: MimeMessage): Boolean {
+        if (!a.saveSent) return true
+        val sent = a.sentFolder ?: return false
+        var tried = false
+        return runCatching {
             // On the sync connection, which has no folder open, so appending needs no extra sign-in.
-            withStore(accountId, Lane.SYNC) { _, link ->
+            withStore(a.id, Lane.SYNC) { _, link ->
                 val f = link.store.getFolder(sent)
-                mime.setFlag(Flags.Flag.SEEN, true)
-                f.appendMessages(arrayOf<Message>(mime))
+                // The connection broke while it was being saved: only again when it isn't there.
+                if (!tried || !has(f, mime.messageID)) {
+                    tried = true
+                    mime.setFlag(Flags.Flag.SEEN, true)
+                    f.appendMessages(arrayOf<Message>(mime))
+                }
             }
         }.isSuccess
     }
@@ -1510,9 +1554,9 @@ class MailClient(private val context: Context, private val accounts: AccountStor
     /**
      * Sends a message made by [prepare], with the date of now. Its content isn't touched, so a signature made
      * when it was prepared still matches. Returns false when it was sent but the copy for the Sent folder
-     * couldn't be saved.
+     * couldn't be saved. [onHanded]: all of it was written to the server; from here on it may go out.
      */
-    suspend fun sendPrepared(accountId: String, raw: ByteArray): Boolean = withContext(Dispatchers.IO) {
+    suspend fun sendPrepared(accountId: String, raw: ByteArray, onHanded: (() -> Unit)? = null): Boolean = withContext(Dispatchers.IO) {
         val a = accounts.get(accountId) ?: throw MailException(str(R.string.error_no_account))
         val password = passwordOf(a)
         val trust = ServerTrust.forServer(a.smtp.host, a.trustedCerts).also { it.clearRejection() }
@@ -1521,30 +1565,15 @@ class MailClient(private val context: Context, private val accounts: AccountStor
         }.getOrNull()?.takeIf { a.isOwn(it) } ?: a.email
         val (session, proto) = session(a.smtp, smtp = true, trust = trust, from = sender)
         val mime = try {
-            MimeMessage(session, ByteArrayInputStream(raw)).apply { setHeader("Date", MailDateFormat().format(Date())) }
+            HandedMessage(session, ByteArrayInputStream(raw)).apply { setHeader("Date", MailDateFormat().format(Date())) }
         } catch (e: Exception) {
             throw MailException(str(R.string.error_build), e)
         }
         val recipients = mime.allRecipients
         if (recipients == null || recipients.isEmpty()) throw MailException(str(R.string.no_recipient))
-        val t = session.getTransport(proto)
-        try {
-            t.connect(a.smtp.host, a.smtp.port, a.smtp.username, password)
-            t.sendMessage(mime, recipients)
-        } catch (e: Exception) {
-            throw translate(e, trust)
-        } finally {
-            runCatching { t.close() }
-        }
-        if (!a.saveSent) return@withContext true
-        val sent = a.sentFolder ?: return@withContext false
-        runCatching {
-            withStore(accountId, Lane.SYNC) { _, link ->
-                val f = link.store.getFolder(sent)
-                mime.setFlag(Flags.Flag.SEEN, true)
-                f.appendMessages(arrayOf<Message>(mime))
-            }
-        }.isSuccess
+        mime.onHanded = onHanded
+        deliver(a, password, session, proto, trust, mime, recipients)
+        saveSent(a, mime)
     }
 
     /** The bytes of an attachment, for forwarding it. */

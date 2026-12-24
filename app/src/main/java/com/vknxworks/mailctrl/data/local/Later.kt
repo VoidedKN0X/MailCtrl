@@ -35,6 +35,8 @@ data class OutboxItem(
     val undo: Boolean = false,
     /** Why it couldn't be sent (it then waits for "Send now" or "Cancel"). */
     val error: String? = null,
+    /** The whole message was handed to the server, and its answer hasn't come (yet): it may have gone out. */
+    val handed: Boolean = false,
 )
 
 /**
@@ -105,6 +107,14 @@ class Outbox(dir: File, private val key: DataKeyStore, scope: CoroutineScope) {
         }
     }
 
+    /**
+     * All of [id] has been written to the server; noted on storage before the line that ends the message, so that a
+     * MailCtrl that is ended right now doesn't send it again by itself.
+     */
+    fun handed(id: String) {
+        index.update { list -> list.map { if (it.id == id) it.copy(handed = true) else it } }
+    }
+
     /** After [begin]: [sent] removes the message; otherwise it stays, with [error] when there is one. */
     suspend fun finish(id: String, sent: Boolean, error: String? = null) = withContext(Dispatchers.IO) {
         mutex.withLock {
@@ -113,14 +123,14 @@ class Outbox(dir: File, private val key: DataKeyStore, scope: CoroutineScope) {
                 publish(index.update { list -> list.filterNot { it.id == id } })
                 runCatching { file(id).delete() }
             } else {
-                publish(index.update { list -> list.map { if (it.id == id) it.copy(error = error) else it } })
+                publish(index.update { list -> list.map { if (it.id == id) it.copy(error = error, handed = false) else it } })
             }
         }
     }
 
     /** A new time for a waiting message ("Send now"); its error is cleared. */
     suspend fun reschedule(id: String, sendAt: Long) = withContext(Dispatchers.IO) {
-        mutex.withLock { publish(index.update { list -> list.map { if (it.id == id) it.copy(sendAt = sendAt, error = null) else it } }) }
+        mutex.withLock { publish(index.update { list -> list.map { if (it.id == id) it.copy(sendAt = sendAt, error = null, handed = false) else it } }) }
     }
 
     /**

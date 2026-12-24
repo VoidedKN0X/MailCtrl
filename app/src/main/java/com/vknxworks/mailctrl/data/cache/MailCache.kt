@@ -504,6 +504,12 @@ class MailCache(
             changed(accountId, folder)
         }
 
+    /** The unread messages of a folder that are on the phone. */
+    suspend fun unreadUids(accountId: String, folder: String): List<Long> = withContext(Dispatchers.IO) {
+        readableDatabase.rawQuery("SELECT uid FROM messages WHERE account = ? AND folder = ? AND seen = 0", arrayOf(accountId, folder))
+            .use { c -> buildList { while (c.moveToNext()) add(c.getLong(0)) } }
+    }
+
     suspend fun markFolderRead(accountId: String, folder: String) = withContext(Dispatchers.IO) {
         writableDatabase.update("messages", ContentValues().apply { put("seen", 1) }, "account = ? AND folder = ?", arrayOf(accountId, folder))
         changed(accountId, folder)

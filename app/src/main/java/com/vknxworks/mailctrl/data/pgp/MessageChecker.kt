@@ -35,6 +35,8 @@ data class PgpView(
     val unwrapped: Boolean = false,
     /** The signature is for a part of the message only, and just that part is in [body]: this is everything. */
     val whole: MessageBody? = null,
+    /** The signature can't be checked, and it is for a part of the message only: all of it is in [body]. */
+    val partSigned: Boolean = false,
 ) {
     /** What to show; [everything]: also what isn't signed, and then nothing may say "Signed by". */
     fun shown(everything: Boolean): MessageBody = whole?.takeIf { everything } ?: body
@@ -81,12 +83,12 @@ class MessageChecker(
     // ------------------------------------------------------------------ what a signature covers
 
     /** [inside]: what the signed bytes themselves show; [more]: the message has something else too. */
-    private fun PgpView.onlySigned(inside: Shown, more: Boolean): PgpView = (if (signed) cut(inside, more) else this).apartFromOutside()
+    private fun PgpView.onlySigned(inside: Shown, more: Boolean): PgpView = (if (signed) cut(inside, more) else copy(partSigned = more)).apartFromOutside()
 
     /** The same for a signed text in the plain text, next to other text, an HTML version or files. */
     private fun PgpView.onlySignedText(text: String): PgpView {
         val more = body.html != null || body.attachments.isNotEmpty() || body.text.orEmpty().trim() != text.trim()
-        return (if (signed) cut(Shown(text, null), more) else this).apartFromOutside()
+        return (if (signed) cut(Shown(text, null), more) else copy(partSigned = more && signature != null)).apartFromOutside()
     }
 
     private fun PgpView.cut(inside: Shown, more: Boolean): PgpView = copy(

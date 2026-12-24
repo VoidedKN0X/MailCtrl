@@ -122,6 +122,8 @@ class SignedViewTest {
             if (v.signed && EVIL in shown) add("${c.name}: under a signature: $shown")
             if (!known && "S/MIME" !in c.name) {
                 if (v.signed) add("${c.name}: signed by an unknown key")
+                // (Around an encrypted part it isn't shown at all without a good signature.)
+                if (c.more != v.partSigned && !c.name.startsWith("text around an encrypted")) add("${c.name}: said to be signed in part: ${v.partSigned}")
                 continue
             }
             if (c.signed != v.signed) add("${c.name}: signed ${v.signed}, ${v.signature?.status}")

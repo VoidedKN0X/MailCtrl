@@ -76,7 +76,7 @@ fun DraftsScreen() {
                         Column(Modifier.weight(1f)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
-                                    d.to.joinToString(", ") { it.display }.ifBlank { stringResource(R.string.no_recipients) },
+                                    (d.toText ?: d.to.joinToString(", ") { it.display }).ifBlank { stringResource(R.string.no_recipients) },
                                     style = MaterialTheme.typography.bodyLarge,
                                     color = CtrlColors.Text,
                                     maxLines = 1,

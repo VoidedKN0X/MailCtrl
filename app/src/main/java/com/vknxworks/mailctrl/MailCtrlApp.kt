@@ -23,6 +23,8 @@ class MailCtrlApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // Before anything of JavaMail is used: it reads these once.
+        com.vknxworks.mailctrl.mail.MailOptions.set()
         instance = this
         container = AppContainer(this)
         container.finishReset()

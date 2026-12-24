@@ -106,6 +106,7 @@ import com.vknxworks.mailctrl.ui.theme.CtrlColors
 import com.vknxworks.mailctrl.ui.theme.CtrlType
 import com.vknxworks.mailctrl.ui.theme.Gutter
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -197,9 +198,9 @@ private suspend fun buildStart(context: Context, route: ComposeRoute, fallbackAc
                 forwardFolder = restore?.forwardFolder,
                 forwardUid = restore?.forwardUid,
                 accountId = d.accountId,
-                to = d.to.joinToString(", ") { it.formatted() },
-                cc = d.cc.joinToString(", ") { it.formatted() },
-                bcc = d.bcc.joinToString(", ") { it.formatted() },
+                to = d.toText ?: d.to.joinToString(", ") { it.formatted() },
+                cc = d.ccText ?: d.cc.joinToString(", ") { it.formatted() },
+                bcc = d.bccText ?: d.bcc.joinToString(", ") { it.formatted() },
                 subject = d.subject,
                 body = d.body,
                 inReplyTo = d.inReplyTo,
@@ -437,6 +438,10 @@ private fun ComposeForm(draftId: String, start: Start, loadProblem: String?) {
         sign = sign,
         smime = useSmime && (encrypt || sign),
         from = account?.sender(fromEmail)?.email?.takeIf { !it.equals(account?.email, ignoreCase = true) },
+        // An address that isn't finished stays as it was typed.
+        toText = to.takeIf { parseAddresses(it) == null },
+        ccText = cc.takeIf { parseAddresses(it) == null },
+        bccText = bcc.takeIf { parseAddresses(it) == null },
     )
 
     // Unsent text is kept as a draft: when you leave, and before the app lock closes the screen.
@@ -461,6 +466,12 @@ private fun ComposeForm(draftId: String, start: Start, loadProblem: String?) {
             if (AppLock.saveBeforeLock === beforeLock) AppLock.saveBeforeLock = null
             keep(false)
         }
+    }
+
+    // And while you write, a moment after you stop typing: also when Android ends MailCtrl, nothing is lost.
+    LaunchedEffect(to, cc, bcc, subject, body) {
+        delay(AUTOSAVE_MS)
+        keep(false)
     }
 
     // The time picked for "Send later", kept while the passphrase is asked for.
@@ -507,7 +518,7 @@ private fun ComposeForm(draftId: String, start: Start, loadProblem: String?) {
             unlockFor = ownKey.info
             return
         }
-        val d = draft().copy(accountId = a.id, to = toList, cc = ccList, bcc = bccList)
+        val d = draft().copy(accountId = a.id, to = toList, cc = ccList, bcc = bccList, toText = null, ccText = null, bccText = null)
         val local = files.toList()
         val fwd = forwarded.toList()
         val fwdFolder = start.forwardFolder
@@ -874,4 +885,5 @@ private fun kotlinx.coroutines.CoroutineScope.launchDelete(c: com.vknxworks.mail
     launch { runCatching { c.drafts.delete(id) } }
 }
 
+private const val AUTOSAVE_MS = 2_000L
 private const val MAX_TOTAL = 25L * 1024 * 1024

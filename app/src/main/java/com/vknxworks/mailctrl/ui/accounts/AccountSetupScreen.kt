@@ -532,6 +532,8 @@ fun AccountSetupScreen(accountId: String?, first: Boolean) {
                 c.notifier.cancelAccount(id)
                 NotifyChecker.forget(context, id)
                 c.drafts.deleteForAccount(id)
+                c.pending.forgetAccount(id)
+                c.snoozes.forgetAccount(id)
                 c.cache.clearAccount(id)
                 c.messages.clearAccount(id)
                 c.accounts.remove(id)

@@ -626,6 +626,8 @@
     <string name="snoozed_footer">Tot dan verborgen in de lijsten op deze telefoon. Op de mailserver verandert niets, dus andere mailapps blijven ze tonen.</string>
     <string name="snoozed_until">Tot %1$s</string>
     <string name="later_interrupted">Android stopte MailCtrl terwijl dit verzonden werd. Kijk in je map Verzonden voor je het opnieuw verstuurt.</string>
+    <string name="later_maybe_sent">De verbinding viel weg terwijl dit verstuurd werd, dus het kan toch vertrokken zijn. Kijk in je map Verzonden voor je het opnieuw verstuurt.</string>
+    <string name="error_renumbered">De mailserver heeft de berichten van deze map opnieuw genummerd, dus er is niets gewijzigd. Vernieuw de lijst en probeer nog eens.</string>
     <string name="idle_title">Direct met een open verbinding</string>
     <string name="idle_subtitle">MailCtrl houdt een verbinding met elke inbox open, en de mailserver laat het weten zodra er mail aankomt (IMAP IDLE). Geen ntfy nodig. Android toont een melding terwijl dit loopt, en het verbruikt meer batterij dan de geplande controle.</string>
     <string name="idle_notification">Wachten op nieuwe mail</string>

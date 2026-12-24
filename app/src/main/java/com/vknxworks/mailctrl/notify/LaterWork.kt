@@ -1,6 +1,7 @@
 package com.vknxworks.mailctrl.notify
 
 import android.content.Context
+import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
@@ -11,21 +12,19 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.vknxworks.mailctrl.R
 import com.vknxworks.mailctrl.container
+import com.vknxworks.mailctrl.mail.Handover
 import com.vknxworks.mailctrl.mail.LockedException
 import com.vknxworks.mailctrl.ui.components.friendlyMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
-import java.net.ConnectException
-import java.net.NoRouteToHostException
-import java.net.UnknownHostException
 import java.util.concurrent.TimeUnit
-import javax.mail.MessagingException
 
 /** Schedules the work for "Send later", the Undo seconds and "Snooze" (Android's WorkManager; survives a restart). */
 object LaterWork {
     private fun sendName(id: String) = "mailctrl-outbox-$id"
     private const val SNOOZE = "mailctrl-snooze"
+    private const val CHANGES = "mailctrl-changes"
 
     /** Sends the waiting message [id] at [at] (or as soon after as the phone is online). */
     fun send(context: Context, id: String, at: Long) {
@@ -50,14 +49,15 @@ object LaterWork {
     }
 
     /** The connection to the server was never made, so the message certainly didn't go out: trying again is safe. */
-    fun neverConnected(e: Throwable): Boolean {
-        var cause: Throwable? = e
-        var depth = 0
-        while (cause != null && depth++ < 12) {
-            if (cause is UnknownHostException || cause is ConnectException || cause is NoRouteToHostException) return true
-            cause = if (cause is MessagingException) cause.nextException ?: cause.cause else cause.cause
-        }
-        return false
+    fun neverConnected(e: Throwable): Boolean = Handover.neverConnected(e)
+
+    /** Does what was done to mail without a connection, as soon as there is one ([PendingWorker]). */
+    fun changes(context: Context) {
+        val req = OneTimeWorkRequestBuilder<PendingWorker>()
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 1, TimeUnit.MINUTES)
+            .build()
+        WorkManager.getInstance(context).enqueueUniqueWork(CHANGES, ExistingWorkPolicy.KEEP, req)
     }
 }
 
@@ -74,6 +74,13 @@ class OutboxWorker(context: Context, params: WorkerParameters) : CoroutineWorker
             null
         } ?: return Result.success()
         val (item, raw) = claimed
+        // MailCtrl was ended while the server was taking this message: it may have gone out, so not by itself again.
+        if (item.handed && item.error == null) {
+            val note = applicationContext.getString(R.string.later_maybe_sent)
+            runCatching { c.outbox.finish(id, sent = false, error = note) }
+            c.accounts.get(item.accountId)?.let { c.notifier.sendFailed(it, item.draft.subject, note) }
+            return Result.success()
+        }
         // A message that failed before waits for "Send now" (which clears the note); it never goes out by itself.
         if (item.error != null) {
             runCatching { c.outbox.finish(id, sent = false, error = item.error) }
@@ -91,7 +98,7 @@ class OutboxWorker(context: Context, params: WorkerParameters) : CoroutineWorker
                 // Passwords are sealed with the app PIN and MailCtrl is locked: it goes out once you unlock.
                 c.backgroundBlocked() -> error = applicationContext.getString(R.string.later_locked)
                 else -> {
-                    c.mail.sendPrepared(item.accountId, raw)
+                    c.mail.sendPrepared(item.accountId, raw) { c.outbox.handed(id) }
                     sent = true
                 }
             }
@@ -119,6 +126,21 @@ class OutboxWorker(context: Context, params: WorkerParameters) : CoroutineWorker
     companion object {
         const val KEY_ID = "id"
         private const val MAX_TRIES = 5
+    }
+}
+
+/** Does on the server what you did to mail without a connection. */
+class PendingWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result {
+        val c = applicationContext.container
+        // Sealed passwords: it's done when you open MailCtrl.
+        if (c.backgroundBlocked()) return Result.success()
+        return if (c.actions.catchUpAll() || runAttemptCount >= MAX_TRIES) Result.success() else Result.retry()
+    }
+
+    private companion object {
+        /** After this it waits until MailCtrl opens or a list is refreshed. */
+        const val MAX_TRIES = 8
     }
 }
 

@@ -147,6 +147,7 @@ fun PgpBanners(
     }
     view.signature?.let { SignatureBanner(it, from, onLookup) }
     view.smimeSignature?.let { SmimeSignatureBanner(it, from, onKeepCert) }
+    if (view.partSigned) Banner(Icons.Outlined.WarningAmber, CtrlColors.Muted, stringResource(R.string.sig_not_whole), stringResource(R.string.sig_not_whole_body))
     if (view.whole != null) {
         Banner(
             Icons.Outlined.Info,

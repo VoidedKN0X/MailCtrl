@@ -2,15 +2,25 @@ package com.vknxworks.mailctrl.data
 
 import com.vknxworks.mailctrl.data.accounts.AccountStore
 import com.vknxworks.mailctrl.data.cache.MailCache
+import com.vknxworks.mailctrl.data.local.Change
+import com.vknxworks.mailctrl.data.local.PendingChanges
+import com.vknxworks.mailctrl.mail.AuthException
 import com.vknxworks.mailctrl.mail.FolderInfo
+import com.vknxworks.mailctrl.mail.Handover
+import com.vknxworks.mailctrl.mail.LockedException
 import com.vknxworks.mailctrl.mail.MailClient
 import com.vknxworks.mailctrl.mail.MessageHeader
+import com.vknxworks.mailctrl.mail.PasswordNeededException
+import com.vknxworks.mailctrl.mail.UntrustedCertificateException
 import android.os.SystemClock
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.ConcurrentHashMap
 import javax.mail.Flags
 
@@ -24,6 +34,9 @@ class MailActions(
     private val accounts: AccountStore,
     /** For reading ahead, which outlives the screen that started it. */
     private val scope: CoroutineScope,
+    private val pending: PendingChanges,
+    /** Something waits for a connection ([catchUpAll] does it). */
+    private val onWaiting: () -> Unit,
 ) {
     /** When each folder (and each account's folder list) was last brought up to date, on the phone's clock. */
     private val refreshed = ConcurrentHashMap<String, Long>()
@@ -43,9 +56,12 @@ class MailActions(
 
     /** Brings a folder's list up to date with the server, downloading only what changed. */
     suspend fun refresh(accountId: String, folder: String) {
+        catchUp(accountId)
         val known = cache.known(accountId, folder, SYNC_WINDOW)
         val sync = mail.sync(accountId, folder, known, PAGE)
-        cache.applySync(accountId, folder, sync)
+        // What was done meanwhile without the server knowing yet isn't undone in the list.
+        val leaving = pending.leaving(accountId, folder)
+        cache.applySync(accountId, folder, if (leaving.isEmpty()) sync else sync.copy(fresh = sync.fresh.filterNot { it.uid in leaving }))
         stamp("$accountId|$folder")
         if (mail.keepsCopies || folder == INBOX) readAhead(accountId, folder)
     }
@@ -109,24 +125,102 @@ class MailActions(
         }
     }
 
+    private suspend fun validity(accountId: String, folder: String): Long = cache.known(accountId, folder, 1)?.uidValidity ?: 0L
+
+    /** Does [c] on the server. [again]: it may have been (half) done before. */
+    private suspend fun onServer(c: Change, again: Boolean) {
+        when (c.what) {
+            Change.What.SEEN, Change.What.UNSEEN -> mail.setFlag(c.accountId, c.folder, c.uids, Flags.Flag.SEEN, c.what == Change.What.SEEN, c.validity)
+            Change.What.FLAGGED, Change.What.UNFLAGGED -> mail.setFlag(c.accountId, c.folder, c.uids, Flags.Flag.FLAGGED, c.what == Change.What.FLAGGED, c.validity)
+            Change.What.ANSWERED -> mail.setFlag(c.accountId, c.folder, c.uids, Flags.Flag.ANSWERED, true, c.validity)
+            Change.What.MOVE -> mail.move(c.accountId, c.folder, c.uids, c.target ?: return, c.validity, again)
+            Change.What.DELETE -> mail.delete(c.accountId, c.folder, c.uids, c.validity, again)
+        }
+    }
+
+    private val catching = ConcurrentHashMap<String, Mutex>()
+
+    /**
+     * Does what was done without a connection, in the order it was done. Throws when the server still can't be
+     * reached; what it refuses is dropped, and the refresh that follows shows how it is.
+     */
+    private suspend fun catchUp(accountId: String) {
+        if (pending.of(accountId).isEmpty()) return
+        catching.getOrPut(accountId) { Mutex() }.withLock {
+            for (c in pending.of(accountId)) {
+                try {
+                    onServer(c, again = true)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    if (later(e)) throw e
+                }
+                pending.done(c)
+            }
+        }
+    }
+
+    /** The server can't be reached, or MailCtrl can't sign in right now: not a refusal of what was asked. */
+    private fun later(e: Throwable): Boolean =
+        Handover.unreachable(e) || e is LockedException || e is PasswordNeededException || e is AuthException || e is UntrustedCertificateException
+
+    /** Does what waits for every account, for as far as possible. True when nothing is left. */
+    suspend fun catchUpAll(): Boolean {
+        pending.all().map { it.accountId }.distinct().forEach { runCatching { catchUp(it) } }
+        return pending.all().isEmpty()
+    }
+
+    /** On the server now, or, without a connection, as soon as there is one. The list on the phone shows it already. */
+    private suspend fun change(accountId: String, folder: String, uids: List<Long>, what: Change.What, target: String? = null) {
+        val c = Change(accountId, folder, validity(accountId, folder), uids, what, target)
+        try {
+            // First what still waits, so everything happens in the order you did it.
+            catchUp(accountId)
+            onServer(c, again = false)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (Handover.unreachable(e) && pending.add(c)) {
+                onWaiting()
+                return
+            }
+            runCatching { refresh(accountId, folder) }
+            throw e
+        }
+    }
+
     suspend fun setSeen(headers: Collection<MessageHeader>, seen: Boolean) = groups(headers) { acc, folder, uids ->
         cache.setFlags(acc, folder, uids, seen = seen)
-        onServer(acc, folder) { mail.setFlag(acc, folder, uids, Flags.Flag.SEEN, seen) }
+        change(acc, folder, uids, if (seen) Change.What.SEEN else Change.What.UNSEEN)
     }
 
     suspend fun setFlagged(headers: Collection<MessageHeader>, flagged: Boolean) = groups(headers) { acc, folder, uids ->
         cache.setFlags(acc, folder, uids, flagged = flagged)
-        onServer(acc, folder) { mail.setFlag(acc, folder, uids, Flags.Flag.FLAGGED, flagged) }
+        change(acc, folder, uids, if (flagged) Change.What.FLAGGED else Change.What.UNFLAGGED)
     }
 
     suspend fun markAnswered(accountId: String, folder: String, uid: Long) {
         cache.setFlags(accountId, folder, listOf(uid), answered = true)
-        runCatching { mail.setFlag(accountId, folder, listOf(uid), Flags.Flag.ANSWERED, true) }
+        runCatching { change(accountId, folder, listOf(uid), Change.What.ANSWERED) }
     }
 
     suspend fun markAllRead(accountId: String, folder: String) {
+        val unread = cache.unreadUids(accountId, folder)
         cache.markFolderRead(accountId, folder)
-        onServer(accountId, folder) { mail.markAllRead(accountId, folder) }
+        try {
+            catchUp(accountId)
+            mail.markAllRead(accountId, folder)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Without a connection: the ones on the phone, which are the ones you saw.
+            if (Handover.unreachable(e) && (unread.isEmpty() || pending.add(Change(accountId, folder, validity(accountId, folder), unread, Change.What.SEEN)))) {
+                onWaiting()
+                return
+            }
+            runCatching { refresh(accountId, folder) }
+            throw e
+        }
     }
 
     /** Hides messages from the list before the server is asked (for Undo). */
@@ -137,7 +231,7 @@ class MailActions(
 
     suspend fun delete(headers: Collection<MessageHeader>) = groups(headers) { acc, folder, uids ->
         cache.remove(acc, folder, uids)
-        onServer(acc, folder) { mail.delete(acc, folder, uids) }
+        change(acc, folder, uids, Change.What.DELETE)
     }
 
     /** Whether messages of this account can be archived (it has an Archive or All Mail folder). */
@@ -150,13 +244,13 @@ class MailActions(
         val target = accounts.get(acc)?.archiveFolder ?: return@groups
         if (target == folder) return@groups
         cache.remove(acc, folder, uids)
-        onServer(acc, folder) { mail.move(acc, folder, uids, target) }
+        change(acc, folder, uids, Change.What.MOVE, target)
     }
 
     suspend fun move(headers: Collection<MessageHeader>, target: String) = groups(headers) { acc, folder, uids ->
         if (target == folder) return@groups
         cache.remove(acc, folder, uids)
-        onServer(acc, folder) { mail.move(acc, folder, uids, target) }
+        change(acc, folder, uids, Change.What.MOVE, target)
     }
 
     /** Moves to the account's Junk folder. */
@@ -164,12 +258,13 @@ class MailActions(
         val target = accounts.get(acc)?.junkFolder ?: return@groups
         if (target == folder) return@groups
         cache.remove(acc, folder, uids)
-        onServer(acc, folder) { mail.move(acc, folder, uids, target) }
+        change(acc, folder, uids, Change.What.MOVE, target)
     }
 
     suspend fun emptyFolder(accountId: String, folder: String) {
-        cache.clearFolder(accountId, folder)
+        // The server first: until it has agreed, nothing is gone.
         onServer(accountId, folder) { mail.emptyFolder(accountId, folder) }
+        cache.clearFolder(accountId, folder)
     }
 
     companion object {

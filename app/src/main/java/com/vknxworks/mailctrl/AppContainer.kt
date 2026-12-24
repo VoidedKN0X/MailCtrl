@@ -12,6 +12,7 @@ import com.vknxworks.mailctrl.data.drafts.Draft
 import com.vknxworks.mailctrl.data.drafts.DraftStore
 import com.vknxworks.mailctrl.data.local.MailedAddresses
 import com.vknxworks.mailctrl.data.local.Outbox
+import com.vknxworks.mailctrl.data.local.PendingChanges
 import com.vknxworks.mailctrl.data.local.OutboxItem
 import com.vknxworks.mailctrl.data.local.PictureSenders
 import com.vknxworks.mailctrl.data.local.SnoozeStore
@@ -96,7 +97,9 @@ class AppContainer(val context: Context) {
     /** Messages kept on the phone, encrypted, so they open without the server. */
     val messages by lazy { com.vknxworks.mailctrl.mail.MessageStore(context) }
     val mail by lazy { MailClient(context, accounts, messages) }
-    val actions by lazy { MailActions(mail, cache, accounts, appScope) }
+    /** What was done to mail without a connection, until it's done on the server too. */
+    val pending by lazy { PendingChanges(context.noBackupFilesDir, dataKey) }
+    val actions by lazy { MailActions(mail, cache, accounts, appScope, pending) { LaterWork.changes(context) } }
     val drafts by lazy { DraftStore(context, vault) }
     val notifier = Notifier(context)
     /** OpenPGP keys (yours and your contacts'), read from storage in the background the first time they're needed. */
@@ -281,6 +284,8 @@ class AppContainer(val context: Context) {
     ) {
         appScope.launch {
             val account = accounts.get(draft.accountId)
+            // Until it's gone it's a draft: also when MailCtrl is ended halfway.
+            runCatching { drafts.save(draft) }
             val ok = try {
                 if (account == null) throw IllegalStateException(str(R.string.error_no_account))
                 if (draft.encrypt || draft.sign || account.autocrypt) pgpKeys.load()

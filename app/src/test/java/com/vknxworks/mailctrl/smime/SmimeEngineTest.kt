@@ -19,6 +19,11 @@ import java.io.ByteArrayOutputStream
  * alice@example.org). The certificates in these files expire, so nothing here checks dates.
  */
 class SmimeEngineTest {
+    init {
+        // JavaMail reads its settings once, for all tests together.
+        com.vknxworks.mailctrl.mail.MailOptions.set()
+    }
+
     private fun b64(s: String) = Base64.getDecoder().decode(s)
 
     private val inner = "Content-Type: text/plain; charset=utf-8\r\n\r\nHello from OpenSSL\r\n".toByteArray()

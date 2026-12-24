@@ -162,7 +162,7 @@ private fun AccountFolders(a: Account, folders: List<FolderInfo>, problem: Strin
                 } else {
                     Icon(Icons.Outlined.Refresh, null, Modifier.size(18.dp), tint = CtrlColors.Muted)
                     Spacer(Modifier.width(12.dp))
-                    Text(stringResource(R.string.no_folders), color = CtrlColors.Muted, style = MaterialTheme.typography.bodyMedium)
+                    Text(stringResource(if (problem != null) R.string.error_load_title else R.string.no_folders), color = CtrlColors.Muted, style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }
