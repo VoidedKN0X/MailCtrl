@@ -67,14 +67,14 @@ object SmimeMime {
     sealed interface Found {
         class Encrypted(val data: ByteArray) : Found
 
-        class Signed(val boundary: String, val signature: ByteArray) : Found
+        class Signed(val part: Part, val path: String, val boundary: String, val signature: ByteArray) : Found
 
         /** Signed with the message inside the signature. */
         class Opaque(val data: ByteArray) : Found
     }
 
     /** Finds S/MIME in [part]: at the top, or inside a multipart (a mailing list may wrap it with a footer). */
-    fun find(part: Part, depth: Int = 0): Found? {
+    fun find(part: Part, depth: Int = 0, path: String = ""): Found? {
         if (depth > 8) return null
         val ct = runCatching { ContentType(part.contentType) }.getOrNull() ?: return null
         val base = ct.baseType.lowercase()
@@ -96,14 +96,14 @@ object SmimeMime {
         val protocol = ct.getParameter("protocol")?.trim()?.lowercase()
         if (ct.match("multipart/signed") && protocol != null && isSignaturePart(protocol) && mp.count >= 2) {
             val boundary = ct.getParameter("boundary") ?: return null
-            return Found.Signed(boundary, mp.getBodyPart(1).inputStream.use { it.readLimited() })
+            return Found.Signed(part, path, boundary, mp.getBodyPart(1).inputStream.use { it.readLimited() })
         }
         // Only look inside mixed multiparts for a whole S/MIME part when it's the first one: an attached .p7m file
         // further down is an attachment, not this message.
         for (i in 0 until mp.count) {
             val child = mp.getBodyPart(i)
             if (i > 0 && !child.isMimeType("multipart/*")) continue
-            find(child, depth + 1)?.let { return it }
+            find(child, depth + 1, PgpMime.childPath(path, i))?.let { return it }
         }
         return null
     }

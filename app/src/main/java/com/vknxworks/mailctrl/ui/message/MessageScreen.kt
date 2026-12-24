@@ -158,6 +158,8 @@ fun MessageScreen(accountId: String, folder: String, uid: Long) {
     // OpenPGP: what decrypting and checking found, a key in the message to import, and the dialogs for them.
     var pgpView by remember { mutableStateOf<PgpView?>(null) }
     var pgpBusy by remember { mutableStateOf(false) }
+    // Of a message that is only partly signed, all of it is shown (then nothing says "Signed by").
+    var everything by remember { mutableStateOf(false) }
     var pgpRun by remember { mutableIntStateOf(0) }
     var offer by remember { mutableStateOf<KeyOffer?>(null) }
     var unlocking by remember { mutableStateOf<KeyInfo?>(null) }
@@ -211,9 +213,9 @@ fun MessageScreen(accountId: String, folder: String, uid: Long) {
                     }
                 }
                 pgpView = v
-                // Answering or forwarding quotes the decrypted text (or the text taken out of an S/MIME signature).
+                // Answering or forwarding quotes what is on screen: the decrypted text, or only the signed part.
+                if (v.error == null && v.locked == null) c.lastOpened = v.shown(everything)
                 if (v.body.decrypted || v.unwrapped) {
-                    c.lastOpened = v.body
                     // An encrypted subject: the list shows the real one from now on (kept encrypted on the phone).
                     val real = v.body.header.subject
                     if (real.isNotBlank() && real != b.header.subject) runCatching { c.cache.revealSubject(accountId, folder, uid, real) }
@@ -264,7 +266,7 @@ fun MessageScreen(accountId: String, folder: String, uid: Long) {
             is Loaded.Ready -> {
                 // The decrypted content, with the flags as they are now.
                 val view = pgpView
-                val shown = view?.body?.let { v -> v.copy(header = s.body.header.copy(subject = v.header.subject)) } ?: s.body
+                val shown = view?.shown(everything)?.let { v -> v.copy(header = s.body.header.copy(subject = view.body.header.subject)) } ?: s.body
                 MessageContent(
                     shown,
                     remote = remote,
@@ -290,6 +292,11 @@ fun MessageScreen(accountId: String, folder: String, uid: Long) {
                         PgpBanners(
                             view,
                             s.body.header.from,
+                            everything = everything,
+                            onEverything = { on ->
+                                everything = on
+                                c.lastOpened = view.shown(on)
+                            },
                             onUnlock = { unlocking = view.locked },
                             onLookup = s.body.header.from?.email?.takeIf { settings.wkdLookup }?.let { email -> { wkdEmail = email } },
                             onKeepCert = { cert ->

@@ -497,6 +497,12 @@
     <string name="pgp_sig_unknown_body">Key %1$s isn\'t on this phone, so the signature can\'t be checked</string>
     <string name="pgp_sig_bad">Bad signature</string>
     <string name="pgp_sig_bad_body">This message was changed after it was signed, or the signature is forged</string>
+    <string name="sig_part_shown">Only the signed part is shown</string>
+    <string name="sig_part_shown_body">There is more in this message that nobody signed.</string>
+    <string name="sig_show_everything">Show everything</string>
+    <string name="sig_not_whole">Not signed as a whole</string>
+    <string name="sig_not_whole_body">Only a part of this message is signed. What you see now is all of it, also what nobody signed.</string>
+    <string name="sig_part_only">Signed part only</string>
     <string name="pgp_offer_title">The sender\'s key is in this message</string>
     <string name="pgp_offer_replaces">You have a different key for this address</string>
 

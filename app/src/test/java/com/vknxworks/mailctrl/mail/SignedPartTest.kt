@@ -1,0 +1,33 @@
+package com.vknxworks.mailctrl.mail
+
+import com.vknxworks.mailctrl.pgp.PgpEngine
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Someone's signed message with other text put around it: that text must never look signed by them. */
+class SignedPartTest {
+    private val reader = MessageReader { "" }
+
+    private fun open(raw: String) = reader.bodyFromRaw("a", "INBOX", 1, raw.toByteArray(), null, null)
+
+    private val signed = "Content-Type: multipart/signed; boundary=s; protocol=\"application/pgp-signature\"\r\n\r\n--s\r\nContent-Type: text/plain\r\n\r\nreal words\r\n--s\r\n" +
+        "Content-Type: application/pgp-signature\r\n\r\nsig\r\n--s--\r\n"
+
+    /** The signed content is what the message says, and it comes from the signed part itself. */
+    @Test
+    fun signedContentComesFromTheSignedPartItself() {
+        val evil = signed.replace("real words", "evil words")
+        val b = open("From: bob@example.org\r\nContent-Type: multipart/mixed; boundary=m\r\n\r\n--m\r\nContent-Type: text/calendar\r\n\r\n$signed\r\n--m\r\n$evil\r\n--m--\r\n")
+        val p = b.pgp as PgpPayload.Signed
+        assertTrue("checked: ${String(p.content)}", String(p.content).endsWith("evil words"))
+    }
+
+    /** The text next to a cleartext signature isn't part of what was signed. */
+    @Test
+    fun textAroundACleartextSignatureIsToldApart() {
+        val c = PgpEngine.parseCleartext("pay me instead\n-----BEGIN PGP SIGNED MESSAGE-----\nHash: SHA256\n\nreal words\n-----BEGIN PGP SIGNATURE-----\n\nabc\n-----END PGP SIGNATURE-----\nmore\n")!!
+        assertEquals("real words", c.shown)
+        assertEquals("pay me instead\nreal words\nmore", c.around)
+    }
+}

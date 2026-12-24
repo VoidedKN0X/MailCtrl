@@ -487,6 +487,12 @@
     <string name="pgp_sig_unknown_body">La clé %1$s n\'est pas sur ce téléphone, la signature ne peut donc pas être vérifiée</string>
     <string name="pgp_sig_bad">Signature invalide</string>
     <string name="pgp_sig_bad_body">Ce message a été modifié après sa signature, ou la signature est falsifiée</string>
+    <string name="sig_part_shown">Seule la partie signée est affichée</string>
+    <string name="sig_part_shown_body">Ce message contient encore du contenu que personne n\'a signé.</string>
+    <string name="sig_show_everything">Tout afficher</string>
+    <string name="sig_not_whole">Non signé dans son ensemble</string>
+    <string name="sig_not_whole_body">Seule une partie de ce message est signée. Vous voyez maintenant tout, y compris ce que personne n\'a signé.</string>
+    <string name="sig_part_only">Partie signée seulement</string>
     <string name="pgp_offer_title">La clé de l\'expéditeur est dans ce message</string>
     <string name="pgp_offer_replaces">Vous avez une autre clé pour cette adresse</string>
     <string name="pgp_encrypt">Chiffrer</string>

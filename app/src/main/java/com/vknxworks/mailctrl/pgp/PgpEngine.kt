@@ -666,32 +666,46 @@ object PgpEngine {
 
     /** A cleartext-signed text ("-----BEGIN PGP SIGNED MESSAGE-----"), as it reads and as it was signed. */
     class Cleartext(
-        /** The text with the armor lines taken out, for showing. */
+        /** The signed text itself, with the armor lines taken out, for showing. */
         val shown: String,
+        /** The whole text without the armor lines, when there is more than what was signed. */
+        val around: String?,
         /** What was signed: the signed lines, trailing spaces removed, joined with CRLF. */
         val signed: ByteArray,
         val signature: ByteArray,
     )
 
     /** Reads an inline-signed text. [charset] is the text's own, so the signed bytes match the sender's. */
-    fun parseCleartext(text: String, charset: Charset = Charsets.UTF_8): Cleartext? {
+    fun parseCleartext(text: String, charset: Charset = Charsets.UTF_8): Cleartext? = cleartext(text, { it }, { it.toByteArray(charset) })
+
+    /** The same from the bytes as they came, which is what was signed; [decode] makes them text for showing. */
+    fun parseCleartext(raw: ByteArray, decode: (ByteArray) -> String): Cleartext? =
+        cleartext(String(raw, Charsets.ISO_8859_1), { decode(it.toByteArray(Charsets.ISO_8859_1)) }, { it.toByteArray(Charsets.ISO_8859_1) })
+
+    private fun cleartext(text: String, show: (String) -> String, bytes: (String) -> ByteArray): Cleartext? {
         val lines = text.split("\r\n", "\n", "\r")
         val start = lines.indexOfFirst { it.trim() == "-----BEGIN PGP SIGNED MESSAGE-----" }
         if (start < 0) return null
         var i = start + 1
-        // "Hash: SHA256" and other armor headers, up to the blank line.
-        while (i < lines.size && lines[i].isNotBlank()) i++
+        // "Hash: SHA256" and other armor headers, up to the blank line. Anything else there isn't signed.
+        while (i < lines.size && lines[i].isNotBlank()) {
+            if (!ARMOR_HEADER.matches(lines[i])) return null
+            i++
+        }
         i++
         val sigStart = (i until lines.size).firstOrNull { lines[it].trim() == "-----BEGIN PGP SIGNATURE-----" } ?: return null
         val sigEnd = (sigStart until lines.size).firstOrNull { lines[it].trim() == "-----END PGP SIGNATURE-----" } ?: return null
         val body = lines.subList(i.coerceAtMost(sigStart), sigStart).map { if (it.startsWith("- ")) it.substring(2) else it }
-        val signed = body.joinToString("\r\n") { it.trimEnd(' ', '\t') }.toByteArray(charset)
+        val signed = bytes(body.joinToString("\r\n") { it.trimEnd(' ', '\t') })
         val signature = lines.subList(sigStart, sigEnd + 1).joinToString("\n").toByteArray(Charsets.US_ASCII)
+        val inside = body.joinToString("\n")
         val before = lines.subList(0, start).joinToString("\n")
         val after = lines.subList(sigEnd + 1, lines.size).joinToString("\n")
-        val shown = listOf(before, body.joinToString("\n"), after).filter { it.isNotBlank() }.joinToString("\n").trim('\n')
-        return Cleartext(shown, signed, signature)
+        val around = if (before.isBlank() && after.isBlank()) null else listOf(before, inside, after).filter { it.isNotBlank() }.joinToString("\n").trim('\n')
+        return Cleartext(show(inside.trim('\n')), around?.let(show), signed, signature)
     }
+
+    private val ARMOR_HEADER = Regex("[A-Za-z][A-Za-z0-9-]*:.*")
 
     fun verifyCleartext(c: Cleartext, certs: CertLookup): SigCheck = verifyDetached(c.signed, c.signature, certs)
 

@@ -177,7 +177,8 @@ class PgpEngineTest {
         val parsed = PgpEngine.parseCleartext(text)!!
         assertTrue(parsed.shown.contains("- a line starting with a dash"))
         assertFalse(parsed.shown.contains("BEGIN PGP"))
-        assertTrue(parsed.shown.startsWith("Some text before"))
+        assertTrue(parsed.shown.startsWith(lines.first()))
+        assertTrue(parsed.around!!.startsWith("Some text before"))
         assertEquals(SigStatus.VALID, PgpEngine.verifyCleartext(parsed, lookup(alice)).status)
         // CRLF mail gives the same result.
         assertEquals(SigStatus.VALID, PgpEngine.verifyCleartext(PgpEngine.parseCleartext(text.replace("\n", "\r\n"))!!, lookup(alice)).status)

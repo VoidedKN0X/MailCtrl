@@ -86,7 +86,7 @@ class SmimeEngineTest {
         assertEquals(SmimeSigStatus.VALID, SmimeEngine.verify(content, found.signature).status)
     }
 
-    private companion object {
+    internal companion object {
         const val P12 =
             "MIINugIBAzCCDXAGCSqGSIb3DQEHAaCCDWEEgg1dMIINWTCCB7IGCSqGSIb3DQEHBqCCB6MwggefAgEAMIIHmAYJKoZIhvcNAQcB" +
             "MFcGCSqGSIb3DQEFDTBKMCkGCSqGSIb3DQEFDDAcBAhTXhVCv4+IEwICCAAwDAYIKoZIhvcNAgkFADAdBglghkgBZQMEASoEEFfM" +
@@ -135,7 +135,7 @@ class SmimeEngineTest {
             "3+50hz9125Hy8Q6pSh7XaAGTZn5q93dJ3XTWOP7zTPUY54IC+V7TqUoLd+x7wlTiKXdTN1pQPjxK3TF8+h1x31VGYSFIOzRoHRz7" +
             "zVvyywE1eN8qqTFAMBkGCSqGSIb3DQEJFDEMHgoAYQBsAGkAYwBlMCMGCSqGSIb3DQEJFTEWBBS+eEeIufRlCby8hcENXyyg5XCt" +
             "NDBBMDEwDQYJYIZIAWUDBAIBBQAEIDO/4aUkssVPNAcle5npKTLLc52wWIdCOJv7Hfci2r+7BAjil6MBJXM80AICCAA="
-        const val P12_LEGACY =
+        private const val P12_LEGACY =
             "MIIM6QIBAzCCDK8GCSqGSIb3DQEHAaCCDKAEggycMIIMmDCCB08GCSqGSIb3DQEHBqCCB0Awggc8AgEAMIIHNQYJKoZIhvcNAQcB" +
             "MBwGCiqGSIb3DQEMAQYwDgQId79++5DREAoCAggAgIIHCM7dHPRxwahJ5SunL3nLTPMsNzbjA+OZN4Dl3i7OLuB3T2A0MHBcOm6N" +
             "oLsOOoPf/U6IGDBbzHcy4b4C3irliuFhS9B96H3suZdVCoaIdvcdCan08OoZvVnkHPhBxYvFt4XK/WgNISzRutCTQSexrobV+Up3" +

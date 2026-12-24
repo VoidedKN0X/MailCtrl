@@ -86,6 +86,14 @@ data class Attachment(
     val isInline: Boolean,
 )
 
+/** What one part of a message shows by itself: its text, pictures and attachments. */
+data class Shown(
+    val text: String?,
+    val html: String?,
+    val attachments: List<Attachment> = emptyList(),
+    val inlineImages: Map<String, String> = emptyMap(),
+)
+
 /** A message as opened: headers, text and attachments. */
 data class MessageBody(
     val header: MessageHeader,
@@ -113,6 +121,8 @@ data class MessageBody(
     val decrypted: Boolean = false,
     /** It was encrypted with S/MIME (so an answer is encrypted with S/MIME too). */
     val smimeEncrypted: Boolean = false,
+    /** What stood around the encrypted part of the message, which isn't shown with it. */
+    val outside: Shown? = null,
 )
 
 /** OpenPGP in a received message, as found when it was opened. */
@@ -125,8 +135,11 @@ sealed interface PgpPayload {
         override val size get() = data.size
     }
 
-    /** PGP/MIME signed: the first part exactly as signed, and the signature. */
-    class Signed(val content: ByteArray, val signature: ByteArray) : PgpPayload {
+    /**
+     * PGP/MIME signed: the first part exactly as signed, and the signature. [inside]: what those signed bytes
+     * themselves show; [more]: the message shows something else or something more than that.
+     */
+    class Signed(val content: ByteArray, val signature: ByteArray, val inside: Shown, val more: Boolean) : PgpPayload {
         override val size get() = content.size + signature.size
     }
 
@@ -135,9 +148,12 @@ sealed interface PgpPayload {
         override val size get() = text.length
     }
 
-    /** A cleartext-signed text ("-----BEGIN PGP SIGNED MESSAGE-----"), in its own character set. */
-    class InlineSigned(val text: String, val charset: String) : PgpPayload {
-        override val size get() = text.length
+    /**
+     * A cleartext-signed text ("-----BEGIN PGP SIGNED MESSAGE-----"): the text, and its bytes as they came (what was
+     * signed) in the character set the mail names.
+     */
+    class InlineSigned(val text: String, val raw: ByteArray, val charset: String?) : PgpPayload {
+        override val size get() = text.length + raw.size
     }
 
     /** S/MIME encrypted (`smime.p7m`, enveloped-data): the encrypted message. */
@@ -146,7 +162,7 @@ sealed interface PgpPayload {
     }
 
     /** S/MIME signed (`multipart/signed` with `smime.p7s`): the first part exactly as signed, and the signature. */
-    class SmimeSigned(val content: ByteArray, val signature: ByteArray) : PgpPayload {
+    class SmimeSigned(val content: ByteArray, val signature: ByteArray, val inside: Shown, val more: Boolean) : PgpPayload {
         override val size get() = content.size + signature.size
     }
 
