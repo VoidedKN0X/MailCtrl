@@ -64,7 +64,10 @@ class MailCtrlApp : Application() {
         // Out of the way of the start itself.
         c.appScope.launch {
             kotlinx.coroutines.delay(3000)
-            withContext(Dispatchers.IO) { c.renewKeys() }
+            withContext(Dispatchers.IO) {
+                c.renewKeys()
+                runCatching { c.releaseFiles() }
+            }
         }
 
         // "Keep messages on this phone": turned off, every copy is removed straight away.

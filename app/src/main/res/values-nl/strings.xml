@@ -16,6 +16,7 @@
     <string name="archive">Archiveren</string>
     <string name="attach">Bestanden toevoegen</string>
     <string name="attachment_open_failed">Geen app op deze telefoon kan dit bestand openen</string>
+    <string name="attachment_gone">Kan niet meer gelezen worden. Voeg het opnieuw toe, of verwijder het.</string>
     <string name="attachment_unreadable">%1$s kon niet gelezen worden</string>
     <string name="attachments_too_big">De bijlagen zijn samen te groot (hoogstens 25 MB)</string>
     <string name="back">Terug</string>
@@ -51,7 +52,7 @@
     <string name="discard_body">Wat je schreef, wordt van de telefoon verwijderd.</string>
     <string name="discard_title">Dit concept weggooien?</string>
     <string name="drafts_empty">Geen concepten</string>
-    <string name="drafts_empty_body">Berichten die je begint maar niet verstuurt, worden hier bewaard. Bijlagen worden niet in concepten bewaard.</string>
+    <string name="drafts_empty_body">Berichten die je begint maar niet verzendt, worden hier bewaard, met hun bijlagen.</string>
     <string name="drafts_local">Concepten op deze telefoon</string>
     <string name="drafts_local_subtitle">%1$d bewaard, versleuteld op de telefoon</string>
     <string name="empty_folder">Map leegmaken</string>
@@ -623,7 +624,7 @@
     <string name="later_send_now">Nu verzenden</string>
     <string name="later_cancel">Verzenden annuleren</string>
     <string name="later_cancel_title">Het verzenden van dit bericht annuleren?</string>
-    <string name="later_cancel_body">Het wordt weer een concept. Bijlagen worden niet bij concepten bewaard, dus voeg ze opnieuw toe voor je het verstuurt.</string>
+    <string name="later_cancel_body">Het wordt weer een concept, met de bijlagen.</string>
     <string name="later_already_sent">Dat bericht wordt al verzonden.</string>
     <string name="later_cant_keep">Dit bericht kan nu niet versleuteld op deze telefoon bewaard worden, dus het kan niet gepland worden. Het is nog altijd een concept.</string>
     <string name="later_unreadable">Dit bericht kan op deze telefoon niet meer gelezen worden. Het blijft staan waar het staat; annuleer het hier om het weg te halen.</string>

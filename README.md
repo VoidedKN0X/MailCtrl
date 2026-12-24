@@ -135,7 +135,7 @@ Mail servers have no standard way to send a message later or to snooze one, so M
 - **Waiting messages** are encrypted on the phone (AES-256-GCM, with a key protected by the phone's secure hardware). They aren't sealed with the app PIN, so they can go out while MailCtrl is locked. Only when your account passwords are sealed with the PIN (app lock on and notifications off) does a message wait until you unlock.
 - **When sending fails,** the message stays under profile picture › **Scheduled and snoozed** with the reason, and you get a notification. MailCtrl only tries again by itself when the server was never reached, so a message can't go out twice.
 - **Snooze:** a message's menu (and the menu of selected messages) has **Snooze**. The message is hidden from the lists on this phone until the time you pick, then shows again with a notification. Nothing changes on the server: other mail apps and webmail keep showing it.
-- **Scheduled and snoozed** lists both: send a waiting message now or cancel it (it becomes a draft again, without attachments), and show a snoozed message again now.
+- **Scheduled and snoozed** lists both: send a waiting message now or cancel it (it becomes a draft again, with its attachments), and show a snoozed message again now.
 
 ## Encrypted mail (OpenPGP)
 

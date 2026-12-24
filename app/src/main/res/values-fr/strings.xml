@@ -15,6 +15,7 @@
     <string name="archive">Archiver</string>
     <string name="attach">Joindre des fichiers</string>
     <string name="attachment_open_failed">Aucune appli de ce téléphone ne peut ouvrir ce fichier</string>
+    <string name="attachment_gone">Ne peut plus être lu. Ajoutez-le à nouveau ou retirez-le.</string>
     <string name="attachment_unreadable">Impossible de lire %1$s</string>
     <string name="attachments_too_big">Les pièces jointes sont trop volumineuses ensemble (25 Mo au maximum)</string>
     <string name="back">Retour</string>
@@ -50,7 +51,7 @@
     <string name="discard_body">Ce que vous avez écrit est supprimé du téléphone.</string>
     <string name="discard_title">Supprimer ce brouillon ?</string>
     <string name="drafts_empty">Aucun brouillon</string>
-    <string name="drafts_empty_body">Les messages commencés mais pas envoyés sont gardés ici. Les pièces jointes ne sont pas gardées dans les brouillons.</string>
+    <string name="drafts_empty_body">Les messages commencés mais non envoyés sont gardés ici, avec leurs pièces jointes.</string>
     <string name="drafts_local">Brouillons sur ce téléphone</string>
     <string name="drafts_local_subtitle">%1$d gardé(s), chiffré(s) sur le téléphone</string>
     <string name="empty_folder">Vider le dossier</string>
@@ -622,7 +623,7 @@
     <string name="later_send_now">Envoyer maintenant</string>
     <string name="later_cancel">Annuler l\'envoi</string>
     <string name="later_cancel_title">Annuler l\'envoi de ce message ?</string>
-    <string name="later_cancel_body">Il redevient un brouillon. Les pièces jointes ne sont pas gardées dans les brouillons, ajoutez-les donc à nouveau avant de l\'envoyer.</string>
+    <string name="later_cancel_body">Il redevient un brouillon, avec ses pièces jointes.</string>
     <string name="later_already_sent">Ce message est déjà en cours d\'envoi.</string>
     <string name="later_cant_keep">Ce message ne peut pas être gardé chiffré sur ce téléphone pour le moment, il ne peut donc pas être programmé. C\'est toujours un brouillon.</string>
     <string name="later_unreadable">Ce message ne peut plus être lu sur ce téléphone. Il est laissé où il est ; annulez-le ici pour le retirer.</string>

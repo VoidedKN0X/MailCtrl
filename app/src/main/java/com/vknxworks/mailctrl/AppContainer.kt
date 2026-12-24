@@ -33,7 +33,6 @@ import com.vknxworks.mailctrl.pgp.UnlockedKey
 import com.vknxworks.mailctrl.ui.components.friendlyMessage
 import com.vknxworks.mailctrl.ui.components.fullTime
 import com.vknxworks.mailctrl.ui.lock.AppLock
-import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -60,14 +59,6 @@ sealed interface PendingAction {
 /** A message that waits a few seconds before it's sent, so it can still be taken back. */
 class PendingUndo(val id: String, val accountId: String, val until: Long)
 
-/** The attachments of a message taken back with Undo: files picked on the phone, and those of a forwarded message. */
-class ComposeRestore(
-    val files: List<Uri>,
-    val forwarded: List<Attachment>,
-    val forwardFolder: String?,
-    val forwardUid: Long?,
-)
-
 /** Manual dependency container; one per process. */
 class AppContainer(val context: Context) {
     /** Work that outlives a screen. A failure in one job never takes the app down. */
@@ -92,8 +83,6 @@ class AppContainer(val context: Context) {
     /** A message held for the Undo seconds: the bar at the bottom of the screen offers Undo until [PendingUndo.until]. */
     val pendingUndo = MutableStateFlow<PendingUndo?>(null)
 
-    /** The files of a message taken back with Undo, so writing it again has its attachments (memory only). */
-    val composeRestore = ConcurrentHashMap<String, ComposeRestore>()
     /** Messages kept on the phone, encrypted, so they open without the server. */
     val messages by lazy { com.vknxworks.mailctrl.mail.MessageStore(context) }
     val mail by lazy { MailClient(context, accounts, messages) }
@@ -185,6 +174,18 @@ class AppContainer(val context: Context) {
         if (all.all { it }) done.edit().putBoolean("renewed", true).apply()
     }
 
+    /** Files that were attached to a message that is sent or gone: MailCtrl gives up reading them. */
+    suspend fun releaseFiles() {
+        if (!drafts.allRead) return
+        val waiting = outbox.load()
+        if (outbox.unopened.value > 0) return
+        val used = (drafts.drafts.value + waiting.map { it.draft }).flatMap { d -> d.files.map { it.uri } }.toSet()
+        val old = System.currentTimeMillis() - 24 * 3600_000L
+        context.contentResolver.persistedUriPermissions.filter { it.persistedTime < old && it.uri.toString() !in used }.forEach {
+            runCatching { context.contentResolver.releasePersistableUriPermission(it.uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        }
+    }
+
     /** Locked: wipe the key from memory and close mail connections. */
     fun onLocked() {
         vault.close()
@@ -206,6 +207,7 @@ class AppContainer(val context: Context) {
     fun onUnlocked() {
         AppLock.markUnlocked()
         drafts.reload()
+        appScope.launch(Dispatchers.IO) { runCatching { releaseFiles() } }
         // Messages that were due while the passwords were sealed go out now.
         appScope.launch {
             runCatching {
@@ -291,8 +293,6 @@ class AppContainer(val context: Context) {
         signer: UnlockedKey? = null,
         /** "Send later": when to send it. Null: now (after the Undo seconds, when those are set). */
         sendAt: Long? = null,
-        /** Its attachments, to hand back to the Compose screen if it's taken back with Undo. */
-        restore: ComposeRestore? = null,
         onDone: (Boolean) -> Unit = {},
     ) {
         appScope.launch {
@@ -340,9 +340,6 @@ class AppContainer(val context: Context) {
                     drafts.delete(draft.id)
                     LaterWork.send(context, draft.id, at)
                     if (sendAt == null) {
-                        // Only the message that can still be taken back keeps its files at hand.
-                        composeRestore.clear()
-                        if (restore != null) composeRestore[draft.id] = restore
                         pendingUndo.value = PendingUndo(draft.id, draft.accountId, at)
                     } else {
                         withContext(Dispatchers.Main) {

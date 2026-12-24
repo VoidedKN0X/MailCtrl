@@ -4,6 +4,7 @@ import android.content.Context
 import com.vknxworks.mailctrl.data.crypto.KeystoreCrypto
 import com.vknxworks.mailctrl.data.lock.LockVault
 import com.vknxworks.mailctrl.mail.Address
+import com.vknxworks.mailctrl.mail.Attachment
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -14,6 +15,10 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.util.UUID
+
+/** A file on the phone that goes with a message: where it is, not what is in it. */
+@Serializable
+data class DraftFile(val uri: String, val name: String, val size: Long, val mimeType: String)
 
 /** A message you started writing, kept on the phone until you send or delete it. */
 @Serializable
@@ -44,8 +49,14 @@ data class Draft(
     val toText: String? = null,
     val ccText: String? = null,
     val bccText: String? = null,
+    /** Its attachments: files on the phone, and those of the message it forwards (still on the server). */
+    val files: List<DraftFile> = emptyList(),
+    val forwarded: List<Attachment> = emptyList(),
+    val forwardFolder: String? = null,
+    val forwardUid: Long? = null,
 ) {
-    val isEmpty: Boolean get() = listOf(toText, ccText, bccText).all { it.isNullOrBlank() } && to.isEmpty() && cc.isEmpty() && bcc.isEmpty() && subject.isBlank() && body.isBlank()
+    val isEmpty: Boolean get() = listOf(toText, ccText, bccText).all { it.isNullOrBlank() } && to.isEmpty() && cc.isEmpty() && bcc.isEmpty() && subject.isBlank() && body.isBlank() &&
+        files.isEmpty() && forwarded.isEmpty()
 }
 
 /**
@@ -100,6 +111,9 @@ class DraftStore(context: Context, private val vault: LockVault) {
             reload()
         }
     }
+
+    /** Every draft could be read: only then is it known what they need. */
+    val allRead: Boolean get() = prefs.all.size == _drafts.value.size
 
     fun get(id: String): Draft? = _drafts.value.firstOrNull { it.id == id }
 

@@ -64,12 +64,12 @@ import androidx.compose.ui.unit.dp
 import androidx.core.text.HtmlCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vknxworks.mailctrl.R
-import com.vknxworks.mailctrl.ComposeRestore
 import com.vknxworks.mailctrl.container
 import androidx.compose.material.icons.outlined.Schedule
 import com.vknxworks.mailctrl.ui.components.CtrlSecondaryButton
 import com.vknxworks.mailctrl.ui.components.WhenPicker
 import com.vknxworks.mailctrl.data.drafts.Draft
+import com.vknxworks.mailctrl.data.drafts.DraftFile
 import com.vknxworks.mailctrl.data.local.MailedAddress
 import com.vknxworks.mailctrl.data.local.RecipientSuggestions
 import com.vknxworks.mailctrl.ui.components.runTask
@@ -114,9 +114,6 @@ import kotlinx.coroutines.withContext
 import java.util.UUID
 import javax.mail.internet.InternetAddress
 
-/** A file picked on the phone, added to the message. */
-private data class LocalFile(val uri: Uri, val name: String, val size: Long, val mimeType: String)
-
 /** Everything Compose starts with. */
 private data class Start(
     val accountId: String,
@@ -129,7 +126,7 @@ private data class Start(
     val references: String? = null,
     val replyFolder: String? = null,
     val replyUid: Long? = null,
-    val files: List<Uri> = emptyList(),
+    val files: List<DraftFile> = emptyList(),
     /** Attachments of the message being forwarded, fetched from the server when sending. */
     val forwarded: List<Attachment> = emptyList(),
     val forwardFolder: String? = null,
@@ -162,7 +159,9 @@ fun ComposeScreen(route: ComposeRoute) {
             ?: accounts.firstOrNull()?.id
             ?: return@LaunchedEffect
         start = try {
-            buildStart(context, route, fallback)
+            // Coming back to it after Android ended MailCtrl: what was kept while you wrote, with its attachments.
+            val kept = if (c.drafts.get(draftId) != null) route.copy(mode = ComposeMode.DRAFT, draftId = draftId) else route
+            buildStart(context, kept, fallback)
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -191,13 +190,11 @@ private suspend fun buildStart(context: Context, route: ComposeRoute, fallbackAc
     when (route.mode) {
         ComposeMode.DRAFT -> {
             val d = route.draftId?.let { c.drafts.get(it) } ?: return Start(account.id, body = signature)
-            // Taken back with Undo a moment ago: its attachments come back with it.
-            val restore = c.composeRestore.remove(d.id)
             return Start(
-                files = restore?.files.orEmpty(),
-                forwarded = restore?.forwarded.orEmpty(),
-                forwardFolder = restore?.forwardFolder,
-                forwardUid = restore?.forwardUid,
+                files = d.files,
+                forwarded = d.forwarded,
+                forwardFolder = d.forwardFolder,
+                forwardUid = d.forwardUid,
                 accountId = d.accountId,
                 to = d.toText ?: d.to.joinToString(", ") { it.formatted() },
                 cc = d.ccText ?: d.cc.joinToString(", ") { it.formatted() },
@@ -292,7 +289,7 @@ private suspend fun buildStart(context: Context, route: ComposeRoute, fallbackAc
                 // From a "mailto:" link or another app's share: line breaks and the like become spaces.
                 subject = request?.subject.orEmpty().withoutControlChars(),
                 body = request?.body.orEmpty() + signature,
-                files = request?.attachments.orEmpty(),
+                files = withContext(Dispatchers.IO) { request?.attachments.orEmpty().mapNotNull { describe(context, it) } },
             )
         }
     }
@@ -378,7 +375,9 @@ private fun ComposeForm(draftId: String, start: Start, loadProblem: String?) {
     var showCc by rememberSaveable { mutableStateOf(start.cc.isNotBlank() || start.bcc.isNotBlank()) }
     var subject by rememberSaveable { mutableStateOf(start.subject) }
     var body by rememberSaveable { mutableStateOf(start.body) }
-    val files = remember { mutableStateListOf<LocalFile>() }
+    val files = remember { mutableStateListOf<DraftFile>().apply { addAll(start.files) } }
+    // Files of a draft that can't be read any more. They stay in the list, so nothing is sent without them unseen.
+    var gone by remember { mutableStateOf(emptySet<String>()) }
     val forwarded = remember { mutableStateListOf<Attachment>().apply { addAll(start.forwarded) } }
     var picking by remember { mutableStateOf(false) }
     var discarding by remember { mutableStateOf(false) }
@@ -425,14 +424,15 @@ private fun ComposeForm(draftId: String, start: Start, loadProblem: String?) {
 
     LaunchedEffect(Unit) {
         loadProblem?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
-        if (start.files.isNotEmpty()) {
-            val found = withContext(Dispatchers.IO) { start.files.mapNotNull { describe(context, it) } }
-            files.addAll(found)
+        gone = withContext(Dispatchers.IO) {
+            start.files.map { it.uri }.filter { u -> runCatching { context.contentResolver.openInputStream(Uri.parse(u))!!.close() }.isFailure }.toSet()
         }
     }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isEmpty()) return@rememberLauncherForActivityResult
+        // Also readable after a restart, for as long as the draft is there ([AppContainer.releaseFiles]).
+        uris.forEach { runCatching { context.contentResolver.takePersistableUriPermission(it, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) } }
         c.appScope.launchDescribe(context, uris) { found -> files.addAll(found.filter { f -> files.none { it.uri == f.uri } }) }
     }
 
@@ -456,12 +456,17 @@ private fun ComposeForm(draftId: String, start: Start, loadProblem: String?) {
         toText = to.takeIf { parseAddresses(it) == null },
         ccText = cc.takeIf { parseAddresses(it) == null },
         bccText = bcc.takeIf { parseAddresses(it) == null },
+        files = files.toList(),
+        forwarded = forwarded.toList(),
+        forwardFolder = start.forwardFolder,
+        forwardUid = start.forwardUid,
     )
 
     // Unsent text is kept as a draft: when you leave, and before the app lock closes the screen.
     val keep by rememberUpdatedState { now: Boolean ->
         // Only once you've written something (not just opened a reply with its quote and signature).
-        val changed = to != start.to || cc != start.cc || bcc != start.bcc || subject != start.subject || body != start.body
+        val changed = to != start.to || cc != start.cc || bcc != start.bcc || subject != start.subject || body != start.body ||
+            files.toList() != start.files || forwarded.toList() != start.forwarded
         if (!finished && changed) {
             val d = draft()
             if (now) {
@@ -483,7 +488,7 @@ private fun ComposeForm(draftId: String, start: Start, loadProblem: String?) {
     }
 
     // And while you write, a moment after you stop typing: also when Android ends MailCtrl, nothing is lost.
-    LaunchedEffect(to, cc, bcc, subject, body) {
+    LaunchedEffect(to, cc, bcc, subject, body, files.toList(), forwarded.toList()) {
         delay(AUTOSAVE_MS)
         keep(false)
     }
@@ -532,6 +537,10 @@ private fun ComposeForm(draftId: String, start: Start, loadProblem: String?) {
             unlockFor = ownKey.info
             return
         }
+        files.firstOrNull { it.uri in gone }?.let {
+            Toast.makeText(context, context.getString(R.string.attachment_unreadable, it.name), Toast.LENGTH_LONG).show()
+            return
+        }
         val d = draft().copy(accountId = a.id, to = toList, cc = ccList, bcc = bccList, toText = null, ccText = null, bccText = null)
         val local = files.toList()
         val fwd = forwarded.toList()
@@ -539,13 +548,12 @@ private fun ComposeForm(draftId: String, start: Start, loadProblem: String?) {
         val fwdUid = start.forwardUid
         finished = true
         if (at == null) Toast.makeText(context, context.getString(R.string.sending), Toast.LENGTH_SHORT).show()
-        val restore = ComposeRestore(local.map { it.uri }, fwd, fwdFolder, fwdUid)
         c.send(d, attachments = {
             val out = mutableListOf<OutgoingAttachment>()
             var total = 0L
             for (f in local) {
                 val bytes = withContext(Dispatchers.IO) {
-                    context.contentResolver.openInputStream(f.uri)?.use { it.readBytes() }
+                    context.contentResolver.openInputStream(Uri.parse(f.uri))?.use { it.readBytes() }
                 } ?: throw IllegalStateException(str(R.string.attachment_unreadable, f.name))
                 total += bytes.size
                 if (total > MAX_TOTAL) throw IllegalStateException(str(R.string.attachments_too_big))
@@ -560,7 +568,7 @@ private fun ComposeForm(draftId: String, start: Start, loadProblem: String?) {
                 }
             }
             out
-        }, signer = signer, sendAt = at, restore = restore)
+        }, signer = signer, sendAt = at)
         nav.back()
     }
 
@@ -651,7 +659,7 @@ private fun ComposeForm(draftId: String, start: Start, loadProblem: String?) {
             }
             if (files.isNotEmpty() || forwarded.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    files.forEach { f -> FileChip(f.name, fileSize(f.size)) { files.remove(f) } }
+                    files.forEach { f -> FileChip(f.name, if (f.uri in gone) stringResource(R.string.attachment_gone) else fileSize(f.size)) { files.remove(f) } }
                     forwarded.forEach { a -> FileChip(a.name, attachmentSize(a.size)) { forwarded.remove(a) } }
                 }
             }
@@ -872,7 +880,7 @@ private fun PgpNotes(
 }
 
 /** Name, size and type of a picked file. */
-private fun describe(context: Context, uri: Uri): LocalFile? = runCatching {
+private fun describe(context: Context, uri: Uri): DraftFile? = runCatching {
     var name = uri.lastPathSegment ?: "attachment"
     var size = -1L
     context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { cur ->
@@ -881,10 +889,10 @@ private fun describe(context: Context, uri: Uri): LocalFile? = runCatching {
             if (!cur.isNull(1)) size = cur.getLong(1)
         }
     }
-    LocalFile(uri, name, size, context.contentResolver.getType(uri) ?: "application/octet-stream")
+    DraftFile(uri.toString(), name, size, context.contentResolver.getType(uri) ?: "application/octet-stream")
 }.getOrNull()
 
-private fun kotlinx.coroutines.CoroutineScope.launchDescribe(context: Context, uris: List<Uri>, onFound: (List<LocalFile>) -> Unit) {
+private fun kotlinx.coroutines.CoroutineScope.launchDescribe(context: Context, uris: List<Uri>, onFound: (List<DraftFile>) -> Unit) {
     launch(Dispatchers.IO) {
         val found = uris.mapNotNull { describe(context, it) }
         withContext(Dispatchers.Main) { onFound(found) }

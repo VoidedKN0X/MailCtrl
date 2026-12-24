@@ -15,6 +15,7 @@
     <string name="archive">Archivieren</string>
     <string name="attach">Dateien anhängen</string>
     <string name="attachment_open_failed">Keine App auf diesem Telefon kann diese Datei öffnen</string>
+    <string name="attachment_gone">Kann nicht mehr gelesen werden. Füge es erneut hinzu oder entferne es.</string>
     <string name="attachment_unreadable">%1$s konnte nicht gelesen werden</string>
     <string name="attachments_too_big">Die Anhänge sind zusammen zu groß (höchstens 25 MB)</string>
     <string name="back">Zurück</string>
@@ -50,7 +51,7 @@
     <string name="discard_body">Was du geschrieben hast, wird vom Telefon gelöscht.</string>
     <string name="discard_title">Diesen Entwurf verwerfen?</string>
     <string name="drafts_empty">Keine Entwürfe</string>
-    <string name="drafts_empty_body">Nachrichten, die du beginnst, aber nicht sendest, werden hier aufbewahrt. Anhänge werden in Entwürfen nicht behalten.</string>
+    <string name="drafts_empty_body">Nachrichten, die du beginnst, aber nicht sendest, werden hier behalten, mit ihren Anhängen.</string>
     <string name="drafts_local">Entwürfe auf diesem Telefon</string>
     <string name="drafts_local_subtitle">%1$d gespeichert, verschlüsselt auf dem Telefon</string>
     <string name="empty_folder">Ordner leeren</string>
@@ -622,7 +623,7 @@
     <string name="later_send_now">Jetzt senden</string>
     <string name="later_cancel">Senden abbrechen</string>
     <string name="later_cancel_title">Senden dieser Nachricht abbrechen?</string>
-    <string name="later_cancel_body">Sie wird wieder zum Entwurf. Anhänge werden in Entwürfen nicht behalten, füge sie also vor dem Senden erneut hinzu.</string>
+    <string name="later_cancel_body">Sie wird wieder zum Entwurf, mit ihren Anhängen.</string>
     <string name="later_already_sent">Diese Nachricht wird bereits gesendet.</string>
     <string name="later_cant_keep">Diese Nachricht kann gerade nicht verschlüsselt auf diesem Telefon gespeichert werden und daher nicht geplant werden. Sie bleibt ein Entwurf.</string>
     <string name="later_unreadable">Diese Nachricht kann auf diesem Telefon nicht mehr gelesen werden. Sie bleibt, wo sie ist; brich sie hier ab, um sie zu entfernen.</string>

@@ -74,6 +74,7 @@ data class MessageHeader(
 }
 
 /** An attachment (or an inline picture) of an opened message. */
+@kotlinx.serialization.Serializable
 data class Attachment(
     /** Where it sits in the message: part numbers, e.g. "2" or "1.3". */
     val path: String,
