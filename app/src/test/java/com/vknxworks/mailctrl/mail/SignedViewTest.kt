@@ -140,6 +140,7 @@ class SignedViewTest {
         val cases = listOf(
             Triple("inline, alone", inline, false),
             Triple("inline, text around it", part("text/plain", "$EVIL\r\n$block\r\n$EVIL"), true),
+            Triple("inline that is broken, text around it", part("text/plain", "$EVIL\r\n${block.replace(Regex("(?<=\r\n\r\n)[\\s\\S]{40}"), "A".repeat(40))}"), true),
             Triple("inline and signed, text around it", part("text/plain", "$EVIL\r\n$blockSigned"), true),
             Triple("inline, its own HTML version", multi("alternative", "a-1", inline, part("text/html", "<pre>${block.replace("\r\n", "<br>\r\n")}</pre>")), false),
             Triple("inline, another HTML version", multi("alternative", "a-1", inline, part("text/html", "<p>$EVIL</p>")), true),
@@ -163,11 +164,13 @@ class SignedViewTest {
             val raw = "From: Bob <bob@example.org>\r\nTo: Alice <alice@example.org>\r\nMIME-Version: 1.0\r\n$mail"
             val v = runBlocking { checker(listOf(alice, bob), state).read(reader.bodyFromRaw("a", "INBOX", 1, raw.toByteArray(), null, null)) }
             val open = v.error == null && v.locked == null
+            if (state == "open" && open == "broken" in name) bad += "$state, $name: ${v.error}"
             val shown = everything(v.body)
             val rest = v.whole?.let(::everything)
             if (EVIL in shown) bad += "$state, $name: shown as part of it: $shown"
             if (open && REAL !in shown) bad += "$state, $name: not shown: $shown"
             if (more != (rest != null) || rest != null && (EVIL !in rest || open && REAL !in rest)) bad += "$state, $name: everything: $rest"
+            if (v.partEncrypted != (more && v.encrypted && !name.startsWith("S/MIME, signed inside with"))) bad += "$state, $name: not said to be encrypted in part"
             if (v.whole?.attachments.orEmpty().any { it.name.startsWith("smime") || it.name.startsWith("encrypted") }) bad += "$state, $name: the encrypted part as a file"
         }
         assertTrue("${bad.size} problems:\n" + bad.joinToString("\n"), bad.isEmpty())

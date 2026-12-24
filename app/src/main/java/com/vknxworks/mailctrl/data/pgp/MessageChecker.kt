@@ -37,6 +37,8 @@ data class PgpView(
     val whole: MessageBody? = null,
     /** The signature can't be checked, and it is for a part of the message only: all of it is in [body]. */
     val partSigned: Boolean = false,
+    /** [whole] has something that wasn't encrypted, next to what was. */
+    val partEncrypted: Boolean = false,
 ) {
     /** What to show; [everything]: also what isn't signed, and then nothing may say "Signed by". */
     fun shown(everything: Boolean): MessageBody = whole?.takeIf { everything } ?: body
@@ -60,7 +62,10 @@ class MessageChecker(
     /** A failed step, said for people. */
     private val say: (Exception) -> String,
 ) {
-    suspend fun read(body: MessageBody, key: UnlockedKey? = null): PgpView = try {
+    suspend fun read(body: MessageBody, key: UnlockedKey? = null): PgpView =
+        open(body, key).let { it.copy(partEncrypted = it.encrypted && it.whole != null && (it.partEncrypted || body.outside != null)) }
+
+    private suspend fun open(body: MessageBody, key: UnlockedKey?): PgpView = try {
         when (val p = body.pgp) {
             null -> PgpView(body)
             is PgpPayload.Signed -> PgpView(body, signature = detached(p)).onlySigned(p.inside, p.more)
@@ -75,7 +80,7 @@ class MessageChecker(
             is PgpPayload.SmimeEncrypted -> smimeEncrypted(body, p.data)
         }
     } catch (e: PgpFailure) {
-        PgpView(body.copy(pgp = null), encrypted = body.pgp is PgpPayload.Encrypted || body.pgp is PgpPayload.InlineEncrypted, error = say(e)).apartFromOutside()
+        PgpView(body.copy(pgp = null), encrypted = body.pgp is PgpPayload.Encrypted, error = say(e)).apartFromOutside()
     } catch (e: SmimeFailure) {
         PgpView(body.copy(pgp = null), encrypted = body.pgp is PgpPayload.SmimeEncrypted, error = say(e), smime = true).apartFromOutside()
     }
@@ -156,15 +161,19 @@ class MessageChecker(
         val html = body.html?.takeIf { words(it.replace(TAG, " ").replace(INLINE_BLOCK_ANYWHERE, " ")) != words(rest.orEmpty()) }
         val around = if (rest == null && html == null && body.attachments.isEmpty()) null else Shown(rest, html, body.attachments, body.inlineImages)
         val only = body.copy(text = null, html = null, attachments = emptyList(), inlineImages = emptyMap(), hasRemoteContent = false, outside = around)
-        val (locked, dec) = decrypt(only, block.toByteArray(Charsets.US_ASCII), key)
-        if (locked != null) return locked
+        val (locked, dec) = try {
+            decrypt(only, block.toByteArray(Charsets.US_ASCII), key)
+        } catch (e: PgpFailure) {
+            PgpView(only.copy(pgp = null), encrypted = true, error = say(e)).apartFromOutside() to null
+        }
+        if (locked != null) return locked.copy(partEncrypted = around != null)
         val clear = MailText.decode(dec!!.data, null)
         // Signed in cleartext, then encrypted: check that signature too.
         val inner = PgpEngine.parseCleartext(clear)
         val all = inner?.let { it.around ?: it.shown } ?: clear
         val signature = dec.signature ?: inner?.let { c -> check { PgpEngine.verifyCleartext(c, lookup) } }
         return PgpView(only.copy(text = all, pgp = null, decrypted = true), encrypted = true, signature = signature)
-            .onlySignedText(if (dec.signature != null) all else inner?.shown.orEmpty())
+            .onlySignedText(if (dec.signature != null) all else inner?.shown.orEmpty()).copy(partEncrypted = around != null)
     }
 
     /** What's shown when it can't be decrypted (now), or the decrypted message. */
