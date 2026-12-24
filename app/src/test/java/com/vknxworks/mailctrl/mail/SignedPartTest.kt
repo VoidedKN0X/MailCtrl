@@ -30,4 +30,14 @@ class SignedPartTest {
         assertEquals("real words", c.shown)
         assertEquals("pay me instead\nreal words\nmore", c.around)
     }
+
+    /** A mailing list's footer is a text of its own: it is seen with the whole message, never as the signed text. */
+    @Test
+    fun textAfterTheSignedPartIsSomethingMore() {
+        val b = open("From: bob@example.org\r\nContent-Type: multipart/mixed; boundary=m\r\n\r\n--m\r\n$signed\r\n--m\r\nContent-Type: text/plain\r\n\r\nthe list's footer\r\n--m--\r\n")
+        val p = b.pgp as PgpPayload.Signed
+        assertTrue(p.more)
+        assertEquals("real words", p.inside.text)
+        assertEquals("real words\nthe list's footer", b.text)
+    }
 }
