@@ -5,12 +5,15 @@ import com.vknxworks.mailctrl.data.crypto.KeystoreCrypto
 import com.vknxworks.mailctrl.data.lock.LockVault
 import com.vknxworks.mailctrl.mail.Address
 import com.vknxworks.mailctrl.mail.Attachment
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -18,6 +21,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 
 /** A message you started writing, kept on the phone until you send or delete it. */
 @Serializable
@@ -85,7 +89,7 @@ class DraftWork {
  * Drafts, each encrypted with a key in the phone's secure hardware. With the app lock on they're also sealed
  * with the app PIN, so they can't be read while MailCtrl is locked.
  */
-class DraftStore(context: Context, private val vault: LockVault) {
+class DraftStore(context: Context, private val vault: LockVault, private val scope: CoroutineScope) {
     private val prefs = context.getSharedPreferences("drafts", Context.MODE_PRIVATE)
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
@@ -99,7 +103,7 @@ class DraftStore(context: Context, private val vault: LockVault) {
 
     /**
      * Drafts that couldn't be written (the secure storage doesn't answer, the storage is full): they stay here, listed
-     * like the others, and every next time it's tried again.
+     * like the others, and it's tried again until it works.
      */
     private val unsaved = ConcurrentHashMap<String, Draft>()
 
@@ -143,13 +147,33 @@ class DraftStore(context: Context, private val vault: LockVault) {
             unsaved.remove(d.id)
             if (d.isEmpty) prefs.edit().remove(d.id).commit() else unsaved[d.id] = d.copy(updated = System.currentTimeMillis())
             reload()
-            !unsaved.containsKey(d.id)
+            val kept = !unsaved.containsKey(d.id)
+            if (!kept) keepTrying()
+            kept
         }
     }
 
     /** Tries again to write what couldn't be written before. */
     suspend fun retry() {
         if (unsaved.isNotEmpty()) withContext(Dispatchers.IO) { order.withLock { reload() } }
+    }
+
+    private val trying = AtomicBoolean(false)
+
+    private fun keepTrying() {
+        if (!trying.compareAndSet(false, true)) return
+        scope.launch {
+            var pause = 1_500L
+            while (unsaved.isNotEmpty()) {
+                delay(pause)
+                pause = (pause * 2).coerceAtMost(60_000L)
+                // Locked: they're written right after the unlock.
+                if (!vault.enabled || vault.isOpen) runCatching { retry() }
+            }
+            trying.set(false)
+            // One that failed just now.
+            if (unsaved.isNotEmpty()) keepTrying()
+        }
     }
 
     private fun write(d: Draft): Boolean =
