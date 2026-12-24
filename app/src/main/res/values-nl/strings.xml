@@ -628,7 +628,7 @@
     <string name="sent_remove_title">Dit bericht uit de lijst halen?</string>
     <string name="sent_remove_body">Het is verzonden. Alleen de kopie staat nog niet in de map Verzonden, en die komt er dan ook niet meer.</string>
     <string name="sent_remove">Weghalen</string>
-    <string name="send_waiting">Geen verbinding. Vertrekt later vanzelf. Zie Jij, “Gepland en uitgesteld”</string>
+    <string name="send_waiting">Wacht op verbinding. Zie Jij, “Gepland en uitgesteld”</string>
     <string name="later_subtitle">%1$d om later te verzenden, %2$d uitgesteld</string>
     <string name="later_empty">Niets gepland of uitgesteld</string>
     <string name="later_empty_body">Berichten die je later verzendt en berichten die je uitstelt, staan hier.</string>

@@ -627,7 +627,7 @@
     <string name="sent_remove_title">Retirer ce message de la liste ?</string>
     <string name="sent_remove_body">Il a été envoyé. Seule sa copie n\'est pas encore dans le dossier Envoyés, et elle n\'y sera plus mise.</string>
     <string name="sent_remove">Retirer</string>
-    <string name="send_waiting">Pas de connexion. Partira plus tard tout seul. Voir Vous, « Programmés et reportés »</string>
+    <string name="send_waiting">En attente de connexion. Voir Vous, « Programmés et reportés »</string>
     <string name="later_subtitle">%1$d à envoyer plus tard, %2$d reportés</string>
     <string name="later_empty">Rien de programmé ni de reporté</string>
     <string name="later_empty_body">Les messages à envoyer plus tard et les messages reportés apparaissent ici.</string>

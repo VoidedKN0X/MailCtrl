@@ -627,7 +627,7 @@
     <string name="sent_remove_title">Diese Nachricht aus der Liste entfernen?</string>
     <string name="sent_remove_body">Sie wurde gesendet. Nur ihre Kopie ist noch nicht im Ordner „Gesendet“, und sie wird dann auch nicht mehr abgelegt.</string>
     <string name="sent_remove">Entfernen</string>
-    <string name="send_waiting">Keine Verbindung. Geht später von selbst hinaus. Siehe Du, „Geplant und zurückgestellt“</string>
+    <string name="send_waiting">Wartet auf Verbindung. Siehe Du, „Geplant und zurückgestellt“</string>
     <string name="later_subtitle">%1$d später zu senden, %2$d zurückgestellt</string>
     <string name="later_empty">Nichts geplant oder zurückgestellt</string>
     <string name="later_empty_body">Später zu sendende und zurückgestellte Nachrichten erscheinen hier.</string>
