@@ -159,7 +159,7 @@ fun MessageScreen(accountId: String, folder: String, uid: Long) {
     var pgpView by remember { mutableStateOf<PgpView?>(null) }
     var pgpBusy by remember { mutableStateOf(false) }
     // Of a message that is only partly signed, all of it is shown (then nothing says "Signed by").
-    var everything by remember { mutableStateOf(false) }
+    var everything by remember(accountId, folder, uid) { mutableStateOf(false) }
     var pgpRun by remember { mutableIntStateOf(0) }
     var offer by remember { mutableStateOf<KeyOffer?>(null) }
     var unlocking by remember { mutableStateOf<KeyInfo?>(null) }
@@ -212,9 +212,11 @@ fun MessageScreen(accountId: String, folder: String, uid: Long) {
                         if (runCatching { c.smime.keep(cert) }.isSuccess) v = v.copy(smimeSignature = SmimeSigView(sig.status, signer, sig.trusted, null))
                     }
                 }
+                // A new check starts with only the part that is signed or encrypted.
+                everything = false
                 pgpView = v
                 // Answering or forwarding quotes what is on screen: the decrypted text, or only the signed part.
-                if (v.error == null && v.locked == null) c.lastOpened = v.shown(everything)
+                if (v.error == null && v.locked == null) c.lastOpened = v.body
                 if (v.body.decrypted || v.unwrapped) {
                     // An encrypted subject: the list shows the real one from now on (kept encrypted on the phone).
                     val real = v.body.header.subject

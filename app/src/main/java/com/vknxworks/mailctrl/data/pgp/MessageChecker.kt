@@ -75,9 +75,9 @@ class MessageChecker(
             is PgpPayload.SmimeEncrypted -> smimeEncrypted(body, p.data)
         }
     } catch (e: PgpFailure) {
-        PgpView(body.copy(pgp = null), encrypted = body.pgp is PgpPayload.Encrypted || body.pgp is PgpPayload.InlineEncrypted, error = say(e))
+        PgpView(body.copy(pgp = null), encrypted = body.pgp is PgpPayload.Encrypted || body.pgp is PgpPayload.InlineEncrypted, error = say(e)).apartFromOutside()
     } catch (e: SmimeFailure) {
-        PgpView(body.copy(pgp = null), encrypted = body.pgp is PgpPayload.SmimeEncrypted, error = say(e), smime = true)
+        PgpView(body.copy(pgp = null), encrypted = body.pgp is PgpPayload.SmimeEncrypted, error = say(e), smime = true).apartFromOutside()
     }
 
     // ------------------------------------------------------------------ what a signature covers
@@ -102,19 +102,17 @@ class MessageChecker(
         whole = if (more) body else null,
     )
 
-    /** An encrypted (or signed) part with something around it: that is only shown with the whole message, and said. */
+    /**
+     * An encrypted (or signed) part with something around it: that is only shown with the whole message, and said.
+     * With a signature that isn't good, there's nothing to keep it apart from: all is shown, as not signed.
+     */
     private fun PgpView.apartFromOutside(): PgpView {
-        val o = body.outside
-        if (o == null || !(signed || encrypted)) return this
-        val all = whole ?: body
-        val html = if (all.html == null && o.html == null) null else htmlOf(o.html, o.text) + htmlOf(all.html, all.text)
-        return copy(
-            body = body.copy(outside = null),
-            whole = all.copy(text = listOfNotNull(o.text, all.text).joinToString("\n"), html = html, hasRemoteContent = remote(html), outside = null),
-        )
+        val o = body.outside ?: return this
+        val b = whole ?: body
+        val s = o + Shown(b.text, b.html, b.attachments, b.inlineImages)
+        val all = b.copy(text = s.text, html = s.html, attachments = s.attachments, inlineImages = s.inlineImages, hasRemoteContent = remote(s.html), outside = null)
+        return if (signed || encrypted) copy(body = body.copy(outside = null), whole = all) else copy(body = all, partSigned = true)
     }
-
-    private fun htmlOf(html: String?, text: String?): String = html ?: text?.let { "<pre>${MessageReader.escaped(it)}</pre>" }.orEmpty()
 
     private fun remote(html: String?): Boolean = html != null && MessageReader.REMOTE.containsMatchIn(html)
 
@@ -141,7 +139,9 @@ class MessageChecker(
     }
 
     private fun encrypted(body: MessageBody, dec: Decrypted): PgpView {
-        val (inner, signed) = decryptedBody(body, dec.data)
+        val (shown, signed) = decryptedBody(body, dec.data)
+        // (An S/MIME signature in there isn't taken apart, so nothing stands around it.)
+        val inner = shown.copy(outside = body.outside)
         // A signature over all that was encrypted; or one inside, over a part of it.
         if (dec.signature == null && signed is PgpPayload.Signed) {
             return PgpView(inner, encrypted = true, signature = detached(signed)).onlySigned(signed.inside, signed.more)
@@ -151,17 +151,19 @@ class MessageChecker(
 
     private fun inlineEncrypted(body: MessageBody, p: PgpPayload.InlineEncrypted, key: UnlockedKey?): PgpView {
         val block = INLINE_BLOCK.find(p.text)?.value ?: return PgpView(body)
-        val hidden = body.copy(text = p.text.replace(block, "").trim().ifEmpty { null })
-        val (locked, dec) = decrypt(hidden, block.toByteArray(Charsets.US_ASCII), key)
+        // The text around the block, an HTML version that says more than that, and files weren't encrypted.
+        val rest = (body.text ?: p.text).replaceFirst(block, "\n").lines().filter { it.isNotBlank() }.joinToString("\n").ifEmpty { null }
+        val html = body.html?.takeIf { words(it.replace(TAG, " ").replace(INLINE_BLOCK_ANYWHERE, " ")) != words(rest.orEmpty()) }
+        val around = if (rest == null && html == null && body.attachments.isEmpty()) null else Shown(rest, html, body.attachments, body.inlineImages)
+        val only = body.copy(text = null, html = null, attachments = emptyList(), inlineImages = emptyMap(), hasRemoteContent = false, outside = around)
+        val (locked, dec) = decrypt(only, block.toByteArray(Charsets.US_ASCII), key)
         if (locked != null) return locked
         val clear = MailText.decode(dec!!.data, null)
         // Signed in cleartext, then encrypted: check that signature too.
         val inner = PgpEngine.parseCleartext(clear)
         val all = inner?.let { it.around ?: it.shown } ?: clear
         val signature = dec.signature ?: inner?.let { c -> check { PgpEngine.verifyCleartext(c, lookup) } }
-        val text = (body.text ?: p.text).replaceFirst(block, all)
-        // The text around the encrypted block isn't signed, nor is an HTML version next to it.
-        return PgpView(body.copy(text = text, html = null, hasRemoteContent = false, pgp = null, decrypted = true), encrypted = true, signature = signature)
+        return PgpView(only.copy(text = all, pgp = null, decrypted = true), encrypted = true, signature = signature)
             .onlySignedText(if (dec.signature != null) all else inner?.shown.orEmpty())
     }
 
@@ -169,10 +171,9 @@ class MessageChecker(
     private fun decrypt(body: MessageBody, data: ByteArray, key: UnlockedKey?): Pair<PgpView?, Decrypted?> {
         val ids = PgpEngine.recipients(data)
         val mine = secretKeys().filter { k -> 0L in ids || ids.any { id -> k.ring.getPublicKey(id) != null } }
-        val locked = body.copy(text = if (body.pgp is PgpPayload.Encrypted) null else body.text, html = null, attachments = emptyList(), inlineImages = emptyMap(), hasRemoteContent = false)
-        if (mine.isEmpty()) return PgpView(locked, encrypted = true, error = say(PgpFailure(PgpFailure.Kind.NO_SECRET_KEY))) to null
+        if (mine.isEmpty()) return PgpView(body, encrypted = true, error = say(PgpFailure(PgpFailure.Kind.NO_SECRET_KEY))).apartFromOutside() to null
         val open = (listOfNotNull(key) + mine.mapNotNull { unlockedKey(it.info.fingerprint) }).distinctBy { it.fingerprint }
-        if (open.isEmpty()) return PgpView(locked, encrypted = true, locked = mine.first().info) to null
+        if (open.isEmpty()) return PgpView(body, encrypted = true, locked = mine.first().info).apartFromOutside() to null
         return null to PgpEngine.decrypt(data, open, lookup)
     }
 
@@ -188,7 +189,7 @@ class MessageChecker(
     /** An opaque S/MIME signature: check it and show the message inside it. */
     private suspend fun smimeOpaque(body: MessageBody, data: ByteArray, encrypted: Boolean): PgpView {
         val (sig, content) = smimeCheck(null, data)
-        if (content == null) return PgpView(body.copy(pgp = null), encrypted = encrypted, smime = true, smimeSignature = sig)
+        if (content == null) return PgpView(body.copy(pgp = null), encrypted = encrypted, smime = true, smimeSignature = sig).apartFromOutside()
         val (shown, _) = decryptedBody(body, content)
         return PgpView(shown.copy(decrypted = encrypted), encrypted = encrypted, smime = true, smimeSignature = sig, unwrapped = true).apartFromOutside()
     }
@@ -207,5 +208,10 @@ class MessageChecker(
 
     private companion object {
         val INLINE_BLOCK = Regex("(?m)^[ \\t]*-----BEGIN PGP MESSAGE-----[\\s\\S]*?-----END PGP MESSAGE-----")
+        val INLINE_BLOCK_ANYWHERE = Regex("-----BEGIN PGP MESSAGE-----[\\s\\S]*?-----END PGP MESSAGE-----")
+        val TAG = Regex("<[^>]*>")
+
+        /** Text without its layout, to see whether an HTML version says the same. */
+        fun words(s: String): String = s.replace("&nbsp;", " ").replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&amp;", "&").filterNot { it.isWhitespace() || it == '\u00A0' }
     }
 }

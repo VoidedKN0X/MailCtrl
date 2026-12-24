@@ -92,7 +92,14 @@ data class Shown(
     val html: String?,
     val attachments: List<Attachment> = emptyList(),
     val inlineImages: Map<String, String> = emptyMap(),
-)
+) {
+    operator fun plus(o: Shown): Shown {
+        val h = if (html == null && o.html == null) null else asHtml() + o.asHtml()
+        return Shown(listOfNotNull(text, o.text).joinToString("\n").ifEmpty { null }, h, attachments + o.attachments, inlineImages + o.inlineImages)
+    }
+
+    private fun asHtml() = html ?: text?.let { "<pre>${MessageReader.escaped(it)}</pre>" }.orEmpty()
+}
 
 /** A message as opened: headers, text and attachments. */
 data class MessageBody(
