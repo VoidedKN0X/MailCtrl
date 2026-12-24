@@ -732,4 +732,27 @@
     <string name="egg_inbox_zero">Boîte vide 🎉</string>
     <string name="egg_inbox_zero_body">Plus rien à lire. Sortez, le soleil vous attend.</string>
     <string name="setup_none_public">« Aucune » est réservé à un serveur de votre propre réseau ou VPN. %1$s est sur Internet : choisissez SSL/TLS ou STARTTLS.</string>
+    <string name="folder_new">Nouveau dossier</string>
+    <string name="folder_new_inside">Nouveau dossier dans celui-ci</string>
+    <string name="folder_new_in">Nouveau dossier dans « %1$s »</string>
+    <string name="folder_create">Créer</string>
+    <string name="folder_rename">Renommer le dossier</string>
+    <string name="folder_rename_do">Renommer</string>
+    <string name="folder_delete">Supprimer le dossier</string>
+    <string name="folder_name">Nom</string>
+    <string name="folder_exists">Un dossier porte déjà ce nom</string>
+    <string name="folder_bad_name">Un nom ne peut pas contenir / \\ . % * ni de guillemets droits</string>
+    <string name="folder_standard_name">Ce nom est celui d\'un dossier standard</string>
+    <string name="folder_not_own">Les dossiers standard et ceux qui contiennent d\'autres dossiers restent tels quels.</string>
+    <string name="folder_gone">Ce dossier n\'est plus sur le serveur. Actualisez la liste.</string>
+    <string name="folder_changed">Le dossier n\'est plus comme au moment de la question : il contient maintenant d\'autres messages. Rien n\'a été supprimé ; regardez à nouveau.</string>
+    <string name="folder_no_trash">Ce compte n\'a pas de corbeille où mettre ses messages. Déplacez-les ou supprimez-les d\'abord.</string>
+    <string name="folder_counting">Demande au serveur de ce qu\'il contient…</string>
+    <string name="folder_delete_title">Supprimer « %1$s » ?</string>
+    <string name="folder_delete_empty">Le dossier est vide.</string>
+    <string name="folder_filters_note">Un filtre qui range des messages dans ce dossier doit être modifié à la main.</string>
+    <plurals name="folder_delete_messages">
+        <item quantity="one">Son %1$d message va d\'abord dans la corbeille.</item>
+        <item quantity="other">Ses %1$d messages vont d\'abord dans la corbeille.</item>
+    </plurals>
 </resources>

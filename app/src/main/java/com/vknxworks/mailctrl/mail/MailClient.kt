@@ -676,14 +676,7 @@ class MailClient(private val context: Context, private val accounts: AccountStor
             "\\flagged" in attrs -> return FolderRole.FLAGGED
         }
         // Servers without special-use flags: go by the usual names.
-        return when (f.name.lowercase()) {
-            "sent", "sent items", "sent mail", "sent messages", "verzonden", "verzonden items", "gesendet", "envoyés" -> FolderRole.SENT
-            "drafts", "draft", "concepten", "entwürfe", "brouillons" -> FolderRole.DRAFTS
-            "trash", "deleted", "deleted items", "deleted messages", "bin", "prullenbak", "papierkorb", "corbeille" -> FolderRole.TRASH
-            "junk", "spam", "junk e-mail", "ongewenst" -> FolderRole.JUNK
-            "archive", "archives", "archief", "archiv" -> FolderRole.ARCHIVE
-            else -> FolderRole.OTHER
-        }
+        return FolderRules.roleOfName(f.name)
     }
 
     private fun listFolders(store: IMAPStore): List<FolderInfo> {
@@ -734,6 +727,106 @@ class MailClient(private val context: Context, private val accounts: AccountStor
             if (updated != a) accounts.update(accountId) { withRoles(it, list) }
         }
         return list
+    }
+
+    /** The refusal of a folder command in the server's own words, and not only "false". */
+    private fun IMAPFolder.command(block: (com.sun.mail.imap.protocol.IMAPProtocol) -> Unit) {
+        doCommand(IMAPFolder.ProtocolCommand { p -> block(p); null })
+    }
+
+    /** Makes a folder [name] in [parent] (null: at the top). */
+    suspend fun createFolder(accountId: String, parent: String?, name: String) {
+        var tried = false
+        withStore(accountId, Lane.SYNC) { _, link ->
+            link.release()
+            val store = link.store
+            // Some servers keep all your folders under one name (such as "INBOX.").
+            val top = runCatching { store.personalNamespaces.firstOrNull()?.takeIf { it.fullName.isNotEmpty() } }.getOrNull()
+            val f = (if (parent != null) store.getFolder(parent) else top ?: store.defaultFolder).getFolder(name.trim()) as IMAPFolder
+            if (f.exists()) {
+                // Made already, and the connection broke before the answer.
+                if (tried) return@withStore
+                throw MailException(str(R.string.folder_exists))
+            }
+            tried = true
+            f.command { it.create(f.fullName) }
+            // Other mail programs may show only folders that are subscribed to.
+            runCatching { f.isSubscribed = true }
+        }
+    }
+
+    /** The folder as the server has it now, when it's one of your own; the rules are checked again on the server's list. */
+    private fun own(store: IMAPStore, folder: String, allowed: (FolderInfo, List<FolderInfo>) -> Boolean): FolderInfo? {
+        val all = listFolders(store)
+        val f = all.firstOrNull { it.fullName == folder } ?: return null
+        if (!allowed(f, all)) throw MailException(str(R.string.folder_not_own))
+        return f
+    }
+
+    suspend fun renameFolder(accountId: String, folder: String, name: String) {
+        var tried = false
+        withStore(accountId, Lane.SYNC) { _, link ->
+            link.release()
+            val f = own(link.store, folder, FolderRules::mayRename)
+            if (f == null) {
+                if (tried) return@withStore
+                throw MailException(str(R.string.folder_gone))
+            }
+            val to = folder.dropLast(f.name.length) + name.trim()
+            val target = link.store.getFolder(to) as IMAPFolder
+            if (target.exists()) throw MailException(str(R.string.folder_exists))
+            tried = true
+            val from = link.store.getFolder(folder) as IMAPFolder
+            val listed = runCatching { from.isSubscribed }.getOrDefault(true)
+            from.command { it.rename(folder, to) }
+            if (listed) runCatching { target.isSubscribed = true }
+            runCatching { from.isSubscribed = false }
+        }
+    }
+
+    /**
+     * Deletes a folder of your own. Messages in it go to Trash first, and the folder only goes once it's empty, so no
+     * message is ever deleted by this. [expected]: how many messages you were told are in it; when there are more by
+     * now, nothing happens.
+     */
+    suspend fun deleteFolder(accountId: String, folder: String, expected: Int) {
+        val trash = accounts.get(accountId)?.trashFolder
+        var tried = false
+        withStore(accountId) { _, link ->
+            link.release()
+            if (own(link.store, folder, FolderRules::mayDelete) == null) {
+                if (tried) return@withStore
+                throw MailException(str(R.string.folder_gone))
+            }
+            val f = link.folder(folder, write = true)
+            val msgs = f.messages
+            if (msgs.size > expected) throw MailException(str(R.string.folder_changed))
+            if (msgs.isNotEmpty()) {
+                val dest = link.store.getFolder(trash ?: throw MailException(str(R.string.folder_no_trash)))
+                if (f.can("MOVE")) {
+                    f.moveMessages(msgs, dest)
+                } else {
+                    f.copyMessages(msgs, dest)
+                    f.setFlags(msgs, Flags(Flags.Flag.DELETED), true)
+                    f.expunge()
+                }
+            }
+            link.release()
+            val gone = link.store.getFolder(folder) as IMAPFolder
+            val left = gone.doCommand(IMAPFolder.ProtocolCommand { p -> p.status(folder, arrayOf("MESSAGES")) }) as? Status
+            if (left == null || left.total != 0) throw MailException(str(R.string.folder_changed))
+            tried = true
+            gone.command { it.delete(folder) }
+            runCatching { gone.isSubscribed = false }
+        }
+    }
+
+    /** How many messages the server has in [folder] right now. */
+    suspend fun countIn(accountId: String, folder: String): Int = withStore(accountId, Lane.SYNC) { _, link ->
+        link.release()
+        val f = link.store.getFolder(folder) as IMAPFolder
+        val st = f.doCommand(IMAPFolder.ProtocolCommand { p -> p.status(folder, arrayOf("MESSAGES")) }) as? Status
+        st?.total?.takeIf { it >= 0 } ?: throw MailException(str(R.string.folder_gone))
     }
 
     // ------------------------------------------------------------------ messages

@@ -6,6 +6,7 @@ import com.vknxworks.mailctrl.data.local.Change
 import com.vknxworks.mailctrl.data.local.PendingChanges
 import com.vknxworks.mailctrl.mail.AuthException
 import com.vknxworks.mailctrl.mail.FolderInfo
+import com.vknxworks.mailctrl.mail.FolderRules
 import com.vknxworks.mailctrl.mail.Handover
 import com.vknxworks.mailctrl.mail.LockedException
 import com.vknxworks.mailctrl.mail.MailClient
@@ -110,6 +111,27 @@ class MailActions(
         cache.putFolders(accountId, list)
         stamp("$accountId|folders")
         return list
+    }
+
+    suspend fun createFolder(accountId: String, parent: String?, name: String) {
+        mail.createFolder(accountId, parent, name)
+        refreshFolders(accountId)
+    }
+
+    /** What still waits for the server is done first: it's about the folder under the name it has now. */
+    suspend fun renameFolder(accountId: String, folder: String, name: String) {
+        catchUp(accountId)
+        val under = cache.folders(accountId).let { all -> all.filter { f -> f.fullName == folder || all.any { it.fullName == folder && FolderRules.isIn(f, it) } } }
+        mail.renameFolder(accountId, folder, name)
+        under.forEach { cache.clearFolder(accountId, it.fullName) }
+        refreshFolders(accountId)
+    }
+
+    suspend fun deleteFolder(accountId: String, folder: String, expected: Int) {
+        catchUp(accountId)
+        mail.deleteFolder(accountId, folder, expected)
+        cache.clearFolder(accountId, folder)
+        refreshFolders(accountId)
     }
 
     private inline fun groups(headers: Collection<MessageHeader>, block: (String, String, List<Long>) -> Unit) {

@@ -735,4 +735,27 @@
     <string name="egg_inbox_zero">Inbox zero 🎉</string>
     <string name="egg_inbox_zero_body">Niets meer te lezen. Ga naar buiten, de zon mist je.</string>
     <string name="setup_none_public">“Geen” is alleen voor een server op je eigen netwerk of VPN. %1$s staat op het internet: kies SSL/TLS of STARTTLS.</string>
+    <string name="folder_new">Nieuwe map</string>
+    <string name="folder_new_inside">Nieuwe map in deze map</string>
+    <string name="folder_new_in">Nieuwe map in “%1$s”</string>
+    <string name="folder_create">Maken</string>
+    <string name="folder_rename">Map hernoemen</string>
+    <string name="folder_rename_do">Hernoemen</string>
+    <string name="folder_delete">Map verwijderen</string>
+    <string name="folder_name">Naam</string>
+    <string name="folder_exists">Er is al een map met die naam</string>
+    <string name="folder_bad_name">In een naam kan geen / \\ . % * of aanhalingsteken staan</string>
+    <string name="folder_standard_name">Die naam is voor een standaardmap</string>
+    <string name="folder_not_own">Standaardmappen en mappen met andere mappen erin blijven zoals ze zijn.</string>
+    <string name="folder_gone">Die map staat niet meer op de server. Vernieuw de lijst.</string>
+    <string name="folder_changed">De map is niet meer zoals toen het je gevraagd werd: er zit nu andere mail in. Er is niets verwijderd; kijk nog eens.</string>
+    <string name="folder_no_trash">Dit account heeft geen prullenbak om de berichten in te leggen. Verplaats of verwijder ze eerst.</string>
+    <string name="folder_counting">Aan de server vragen wat erin zit…</string>
+    <string name="folder_delete_title">“%1$s” verwijderen?</string>
+    <string name="folder_delete_empty">De map is leeg.</string>
+    <string name="folder_filters_note">Een filter dat mail in deze map legt, moet je zelf aanpassen.</string>
+    <plurals name="folder_delete_messages">
+        <item quantity="one">Het %1$d bericht erin gaat eerst naar de prullenbak.</item>
+        <item quantity="other">De %1$d berichten erin gaan eerst naar de prullenbak.</item>
+    </plurals>
 </resources>

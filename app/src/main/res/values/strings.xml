@@ -752,4 +752,27 @@
     <string name="egg_inbox_zero">Inbox zero 🎉</string>
     <string name="egg_inbox_zero_body">Nothing left to read. Go outside, the sun misses you.</string>
     <string name="setup_none_public">“None” is only for a server on your own network or VPN. %1$s is on the internet: choose SSL/TLS or STARTTLS.</string>
+    <string name="folder_new">New folder</string>
+    <string name="folder_new_inside">New folder in this one</string>
+    <string name="folder_new_in">New folder in “%1$s”</string>
+    <string name="folder_create">Create</string>
+    <string name="folder_rename">Rename folder</string>
+    <string name="folder_rename_do">Rename</string>
+    <string name="folder_delete">Delete folder</string>
+    <string name="folder_name">Name</string>
+    <string name="folder_exists">There is a folder with that name already</string>
+    <string name="folder_bad_name">A name can\'t have / \\ . % * or quotation marks in it</string>
+    <string name="folder_standard_name">That name is for a standard folder</string>
+    <string name="folder_not_own">Standard folders and folders with other folders in them stay as they are.</string>
+    <string name="folder_gone">That folder isn\'t on the server any more. Refresh the list.</string>
+    <string name="folder_changed">The folder isn\'t as it was when you were asked: there is other mail in it now. Nothing was deleted; look at it again.</string>
+    <string name="folder_no_trash">This account has no Trash folder to put its messages in. Move or delete them first.</string>
+    <string name="folder_counting">Asking the server what is in it…</string>
+    <string name="folder_delete_title">Delete “%1$s”?</string>
+    <string name="folder_delete_empty">The folder is empty.</string>
+    <string name="folder_filters_note">A filter that puts mail in this folder has to be changed by hand.</string>
+    <plurals name="folder_delete_messages">
+        <item quantity="one">The %1$d message in it goes to Trash first.</item>
+        <item quantity="other">The %1$d messages in it go to Trash first.</item>
+    </plurals>
 </resources>

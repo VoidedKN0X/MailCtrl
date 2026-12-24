@@ -20,6 +20,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AllInbox
+import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.CircularProgressIndicator
@@ -52,6 +53,7 @@ import com.vknxworks.mailctrl.R
 import com.vknxworks.mailctrl.container
 import com.vknxworks.mailctrl.data.accounts.Account
 import com.vknxworks.mailctrl.mail.FolderInfo
+import com.vknxworks.mailctrl.mail.FolderRules
 import com.vknxworks.mailctrl.ui.components.CtrlSecondaryButton
 import com.vknxworks.mailctrl.ui.components.Group
 import com.vknxworks.mailctrl.ui.components.GroupRow
@@ -93,6 +95,8 @@ fun FoldersScreen() {
     }
     val problems = remember { mutableStateMapOf<String, String>() }
     var refreshing by remember { mutableStateOf(false) }
+    /** The account a new folder is being made in. */
+    var creating by remember { mutableStateOf<String?>(null) }
 
     /** [force]: pulled down. Otherwise accounts whose folders were read a moment ago are left as they are. */
     fun refresh(force: Boolean = true) {
@@ -108,6 +112,17 @@ fun FoldersScreen() {
         }
     }
     LaunchedEffect(accounts.map { it.id }) { refresh(force = false) }
+
+    creating?.let { id ->
+        FolderNameDialog(
+            stringResource(R.string.folder_new),
+            stringResource(R.string.folder_create),
+            note = null,
+            initial = "",
+            there = FolderRules.inside(null, folders[id].orEmpty()),
+            onDismiss = { creating = null },
+        ) { c.actions.createFolder(id, null, it) }
+    }
 
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         TabTitle(stringResource(R.string.tab_folders))
@@ -139,7 +154,7 @@ fun FoldersScreen() {
                     }
                 }
                 accounts.forEach { a ->
-                    AccountFolders(a, folders[a.id].orEmpty(), problems[a.id], loading = refreshing) { f -> nav.folder(a.id, f.fullName) }
+                    AccountFolders(a, folders[a.id].orEmpty(), problems[a.id], loading = refreshing, onNew = { creating = a.id }) { f -> nav.folder(a.id, f.fullName) }
                 }
                 Box(Modifier.fillMaxWidth().padding(horizontal = Gutter, vertical = 12.dp), contentAlignment = Alignment.Center) {
                     CtrlSecondaryButton(stringResource(R.string.add_account), onClick = { nav.navigate(AccountSetupRoute()) }, icon = Icons.Outlined.Add)
@@ -150,7 +165,7 @@ fun FoldersScreen() {
 }
 
 @Composable
-private fun AccountFolders(a: Account, folders: List<FolderInfo>, problem: String?, loading: Boolean, onOpen: (FolderInfo) -> Unit) {
+private fun AccountFolders(a: Account, folders: List<FolderInfo>, problem: String?, loading: Boolean, onNew: () -> Unit, onOpen: (FolderInfo) -> Unit) {
     Group(a.title, footer = problem) {
         val list = folders.filter { it.selectable || folders.any { child -> child.fullName.startsWith(it.fullName) && child.fullName != it.fullName } }
         if (list.isEmpty()) {
@@ -202,6 +217,16 @@ private fun AccountFolders(a: Account, folders: List<FolderInfo>, problem: Strin
                 } else if (f.total > 0) {
                     Text(f.total.toString(), style = CtrlType.Meta, color = CtrlColors.Inactive)
                 }
+            }
+        }
+        if (list.isNotEmpty()) {
+            Row(
+                Modifier.fillMaxWidth().topDivider(0.dp, CtrlColors.Outline).clickable(onClick = onNew).heightIn(min = 54.dp).padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Outlined.CreateNewFolder, null, Modifier.size(20.dp), tint = CtrlColors.AccentText)
+                Spacer(Modifier.width(14.dp))
+                Text(stringResource(R.string.folder_new), style = MaterialTheme.typography.bodyLarge, color = CtrlColors.AccentText)
             }
         }
     }

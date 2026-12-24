@@ -1,4 +1,13 @@
 package com.vknxworks.mailctrl.ui.inbox
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.DriveFileRenameOutline
+import androidx.compose.material.icons.outlined.CreateNewFolder
+import com.vknxworks.mailctrl.ui.folders.FolderNameDialog
+import com.vknxworks.mailctrl.ui.folders.DeleteFolderDialog
+import com.vknxworks.mailctrl.ui.components.SheetAction
+import com.vknxworks.mailctrl.ui.components.ActionSheet
+import com.vknxworks.mailctrl.mail.FolderRules
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.graphicsLayer
@@ -406,6 +415,12 @@ fun FolderScreen(accountId: String, folder: String) {
     var hasMore by remember { mutableStateOf(true) }
     var loadingMore by remember { mutableStateOf(false) }
     var emptying by remember { mutableStateOf(false) }
+    // A folder of your own: a folder in it, another name, or away with it.
+    val all by produceState<List<com.vknxworks.mailctrl.mail.FolderInfo>>(emptyList(), version, accountId) { value = c.cache.folders(accountId) }
+    var folderMenu by remember { mutableStateOf(false) }
+    var creating by remember { mutableStateOf(false) }
+    var renaming by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf(false) }
     val selection = remember { mutableStateListOf<String>() }
 
     fun refresh(force: Boolean = true) {
@@ -469,6 +484,10 @@ fun FolderScreen(accountId: String, folder: String) {
                     CtrlSquareButton(Icons.Outlined.DeleteSweep, stringResource(R.string.empty_folder), onClick = { emptying = true })
                     Spacer(Modifier.width(8.dp))
                 }
+                if (f != null && role == FolderRole.OTHER) {
+                    CtrlSquareButton(Icons.Outlined.MoreVert, stringResource(R.string.more), onClick = { folderMenu = true })
+                    Spacer(Modifier.width(8.dp))
+                }
             }
         } else {
             Box(Modifier.statusBarsPadding()) { SelectionTitle(selection.size) { selection.clear() } }
@@ -493,6 +512,33 @@ fun FolderScreen(accountId: String, folder: String) {
             } else {
                 MessageView(Icons.Outlined.Inbox, stringResource(R.string.folder_empty), null)
             }
+        }
+    }
+
+    if (f != null && folderMenu) {
+        ActionSheet(title, null, buildList {
+            add(SheetAction(stringResource(R.string.folder_new_inside), Icons.Outlined.CreateNewFolder) { creating = true })
+            if (FolderRules.mayRename(f, all)) add(SheetAction(stringResource(R.string.folder_rename), Icons.Outlined.DriveFileRenameOutline) { renaming = true })
+            if (FolderRules.mayDelete(f, all)) add(SheetAction(stringResource(R.string.folder_delete), Icons.Outlined.DeleteOutline, destructive = true) { deleting = true })
+        }, onDismiss = { folderMenu = false })
+    }
+    if (f != null && creating) {
+        FolderNameDialog(stringResource(R.string.folder_new_in, title), stringResource(R.string.folder_create), null, "", FolderRules.inside(f, all), onDismiss = { creating = false }) {
+            c.actions.createFolder(accountId, f.fullName, it)
+        }
+    }
+    if (f != null && renaming) {
+        val beside = all.filter { it.depth == f.depth && it.fullName.dropLast(it.name.length) == f.fullName.dropLast(f.name.length) }.map { it.name }
+        FolderNameDialog(stringResource(R.string.folder_rename), stringResource(R.string.folder_rename_do), stringResource(R.string.folder_filters_note), f.name, beside, onDismiss = { renaming = false }) {
+            c.actions.renameFolder(accountId, f.fullName, it)
+            // The page is about the old name.
+            nav.back()
+        }
+    }
+    if (f != null && deleting) {
+        DeleteFolderDialog(accountId, f, onDismiss = { deleting = false }) {
+            deleting = false
+            nav.back()
         }
     }
 

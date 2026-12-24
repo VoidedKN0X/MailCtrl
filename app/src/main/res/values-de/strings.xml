@@ -732,4 +732,27 @@
     <string name="egg_inbox_zero">Inbox Zero 🎉</string>
     <string name="egg_inbox_zero_body">Nichts mehr zu lesen. Geh raus, die Sonne vermisst dich.</string>
     <string name="setup_none_public">„Keine“ ist nur für einen Server im eigenen Netzwerk oder VPN. %1$s liegt im Internet: wähle SSL/TLS oder STARTTLS.</string>
+    <string name="folder_new">Neuer Ordner</string>
+    <string name="folder_new_inside">Neuer Ordner in diesem</string>
+    <string name="folder_new_in">Neuer Ordner in „%1$s“</string>
+    <string name="folder_create">Anlegen</string>
+    <string name="folder_rename">Ordner umbenennen</string>
+    <string name="folder_rename_do">Umbenennen</string>
+    <string name="folder_delete">Ordner löschen</string>
+    <string name="folder_name">Name</string>
+    <string name="folder_exists">Es gibt schon einen Ordner mit diesem Namen</string>
+    <string name="folder_bad_name">Ein Name darf kein / \\ . % * oder Anführungszeichen enthalten</string>
+    <string name="folder_standard_name">Dieser Name gehört zu einem Standardordner</string>
+    <string name="folder_not_own">Standardordner und Ordner mit anderen Ordnern darin bleiben, wie sie sind.</string>
+    <string name="folder_gone">Diesen Ordner gibt es auf dem Server nicht mehr. Aktualisiere die Liste.</string>
+    <string name="folder_changed">Der Ordner ist nicht mehr so wie bei der Frage: Es ist jetzt andere Mail darin. Es wurde nichts gelöscht; sieh noch einmal nach.</string>
+    <string name="folder_no_trash">Dieses Konto hat keinen Papierkorb für die Nachrichten. Verschiebe oder lösche sie zuerst.</string>
+    <string name="folder_counting">Der Server wird gefragt, was darin ist…</string>
+    <string name="folder_delete_title">„%1$s“ löschen?</string>
+    <string name="folder_delete_empty">Der Ordner ist leer.</string>
+    <string name="folder_filters_note">Einen Filter, der Mail in diesen Ordner legt, musst du selbst ändern.</string>
+    <plurals name="folder_delete_messages">
+        <item quantity="one">Die %1$d Nachricht darin kommt zuerst in den Papierkorb.</item>
+        <item quantity="other">Die %1$d Nachrichten darin kommen zuerst in den Papierkorb.</item>
+    </plurals>
 </resources>
