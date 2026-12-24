@@ -607,7 +607,7 @@ private fun MessageContent(
                     linkified(text, CtrlColors.AccentText, onLink),
                     style = MaterialTheme.typography.bodyLarge,
                     color = CtrlColors.Text,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = Gutter),
+                    modifier = Modifier.fillMaxWidth().padding(start = Gutter, end = Gutter, top = 8.dp),
                 )
             }
         }
