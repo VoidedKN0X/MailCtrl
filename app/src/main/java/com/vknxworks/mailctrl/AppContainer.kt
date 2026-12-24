@@ -92,6 +92,7 @@ class AppContainer(val context: Context) {
     val actions by lazy { MailActions(mail, cache, accounts, appScope, pending) { LaterWork.changes(context) } }
     val drafts by lazy { DraftStore(context, vault) }
     /** The attachments of drafts and of messages that wait to be sent: copies, encrypted. */
+    val draftWork = com.vknxworks.mailctrl.data.drafts.DraftWork()
     val draftFiles by lazy { DraftFiles(java.io.File(context.noBackupFilesDir, "draft-files")) }
     val notifier = Notifier(context)
     /** OpenPGP keys (yours and your contacts'), read from storage in the background the first time they're needed. */

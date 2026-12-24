@@ -174,7 +174,8 @@ fun ComposeScreen(route: ComposeRoute) {
             ?: accounts.firstOrNull()?.id
             ?: return@LaunchedEffect
         start = try {
-            // Coming back to it after Android ended MailCtrl: what was kept while you wrote, with its attachments.
+            // Coming back to it after the phone was turned or Android ended MailCtrl: what was kept while you wrote, with its attachments.
+            c.draftWork.settle(draftId)
             val kept = if (c.drafts.get(draftId) != null) route.copy(mode = ComposeMode.DRAFT, draftId = draftId) else route
             buildStart(context, kept, fallback, draftId)
         } catch (e: kotlinx.coroutines.CancellationException) {
@@ -507,7 +508,7 @@ private fun ComposeForm(draftId: String, start: Start, loadProblem: String?) {
         if (new.isEmpty()) return@rememberLauncherForActivityResult
         adding += new.size
         c.draftFiles.hold(draftId)
-        c.appScope.launch(Dispatchers.Main) {
+        val copying = c.appScope.launch(Dispatchers.Main) {
             for (uri in new) {
                 copyOrTell(context, c.draftFiles, draftId, uri)?.let {
                     picked[uri] = it.id
@@ -520,6 +521,7 @@ private fun ComposeForm(draftId: String, start: Start, loadProblem: String?) {
             c.draftFiles.release(draftId)
             if (closed) c.tidyFiles()
         }
+        c.draftWork.add(draftId, copying)
     }
 
     // And while you write, a moment after you stop typing: also when Android ends MailCtrl, nothing is lost.
@@ -943,10 +945,10 @@ private suspend fun copyOrTell(context: Context, store: DraftFiles, draftId: Str
 
 private fun kotlinx.coroutines.CoroutineScope.launchSave(c: com.vknxworks.mailctrl.AppContainer, d: Draft) {
     c.draftFiles.hold(d.id)
-    launch {
+    c.draftWork.add(d.id, launch {
         runCatching { c.drafts.save(d) }
         c.draftFiles.release(d.id)
-    }
+    })
 }
 
 private fun kotlinx.coroutines.CoroutineScope.launchDelete(c: com.vknxworks.mailctrl.AppContainer, id: String) {

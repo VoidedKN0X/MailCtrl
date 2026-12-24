@@ -6,9 +6,11 @@ import com.vknxworks.mailctrl.data.lock.LockVault
 import com.vknxworks.mailctrl.mail.Address
 import com.vknxworks.mailctrl.mail.Attachment
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -55,6 +57,27 @@ data class Draft(
 ) {
     val isEmpty: Boolean get() = listOf(toText, ccText, bccText).all { it.isNullOrBlank() } && to.isEmpty() && cc.isEmpty() && bcc.isEmpty() && subject.isBlank() && body.isBlank() &&
         files.isEmpty() && forwarded.isEmpty()
+}
+
+/**
+ * What is still being done for a draft in the background (saving it, copying a file for it), so that a screen that is
+ * built anew starts with all of it.
+ */
+class DraftWork {
+    private val jobs = HashMap<String, List<Job>>()
+
+    fun add(draftId: String, job: Job) {
+        synchronized(jobs) { jobs[draftId] = jobs[draftId].orEmpty().filter { it.isActive } + job }
+    }
+
+    /** Waits until all of it is done, also what was added meanwhile. */
+    suspend fun settle(draftId: String) {
+        while (true) {
+            val busy = synchronized(jobs) { jobs[draftId].orEmpty().filter { it.isActive }.also { if (it.isEmpty()) jobs.remove(draftId) } }
+            if (busy.isEmpty()) return
+            busy.joinAll()
+        }
+    }
 }
 
 /**

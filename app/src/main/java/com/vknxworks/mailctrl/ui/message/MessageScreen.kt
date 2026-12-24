@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -533,7 +532,7 @@ private fun MessageContent(
     val context = LocalContext.current
     val h = body.header
     // No stretching at the ends: that draws the page in a layer too (see [ShownPart]).
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState(), overscrollEffect = null)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberPlace(), overscrollEffect = null)) {
         Text(
             h.subject.ifBlank { stringResource(R.string.no_subject) },
             style = MaterialTheme.typography.headlineSmall,

@@ -4,9 +4,12 @@ import com.vknxworks.mailctrl.data.crypto.DataKeyStore
 import com.vknxworks.mailctrl.data.crypto.KeyWrapper
 import com.vknxworks.mailctrl.data.drafts.Draft
 import com.vknxworks.mailctrl.data.drafts.DraftFiles
+import com.vknxworks.mailctrl.data.drafts.DraftWork
 import com.vknxworks.mailctrl.data.drafts.FileTooBigException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -95,5 +98,22 @@ class DraftFilesTest {
         list.writeBytes(good)
         assertArrayEquals(plain, store.read(outbox().cancel("d1")!!.draft.files.single()))
         assertEquals(emptySet<String>(), outbox().ids())
+    }
+
+    /** The phone is turned while a file is being copied: the new screen waits for it, and for the draft that is saved then. */
+    @Test
+    fun aNewScreenWaitsForWhatIsStillBeingDone() = runBlocking {
+        val work = DraftWork()
+        val done = java.util.Collections.synchronizedList(mutableListOf<String>())
+        work.settle("d1")
+        work.add("d1", launch(Dispatchers.IO) {
+            delay(50)
+            done += "copied"
+            work.add("d1", launch { delay(50); done += "saved" })
+        })
+        work.add("d2", launch { delay(5_000) }.also { it.cancel() })
+        work.settle("d1")
+        assertEquals(listOf("copied", "saved"), done.toList())
+        work.settle("d2")
     }
 }
