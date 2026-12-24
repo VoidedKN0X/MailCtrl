@@ -27,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -54,12 +55,21 @@ fun DraftsScreen() {
     val c = context.container
     val nav = LocalNavigator.current
     val drafts by c.drafts.drafts.collectAsStateWithLifecycle()
+    val unopened by c.drafts.unopened.collectAsStateWithLifecycle()
     val accounts by c.accounts.accounts.collectAsStateWithLifecycle()
     var deleting by remember { mutableStateOf<Draft?>(null) }
 
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar(stringResource(R.string.drafts_local))
-        if (drafts.isEmpty()) {
+        if (unopened > 0) {
+            Text(
+                pluralStringResource(R.plurals.drafts_unopened, unopened, unopened),
+                style = MaterialTheme.typography.bodySmall,
+                color = CtrlColors.Error,
+                modifier = Modifier.padding(horizontal = Gutter, vertical = 8.dp),
+            )
+        }
+        if (drafts.isEmpty() && unopened == 0) {
             MessageView(Icons.Outlined.EditNote, stringResource(R.string.drafts_empty), stringResource(R.string.drafts_empty_body))
         } else {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 32.dp)) {

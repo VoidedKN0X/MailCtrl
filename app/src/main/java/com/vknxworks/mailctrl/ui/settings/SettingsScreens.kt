@@ -139,7 +139,10 @@ fun YouScreen() {
     val nav = LocalNavigator.current
     val accounts by c.accounts.accounts.collectAsStateWithLifecycle()
     val drafts by c.drafts.drafts.collectAsStateWithLifecycle()
+    val draftsUnopened by c.drafts.unopened.collectAsStateWithLifecycle()
     val waiting by c.outbox.items.collectAsStateWithLifecycle()
+    val waitingUnopened by c.outbox.unopened.collectAsStateWithLifecycle()
+    val snoozesLost by c.snoozes.lost.collectAsStateWithLifecycle()
     val snoozed by c.snoozes.items.collectAsStateWithLifecycle()
     val settings by c.settings.settings.collectAsStateWithLifecycle()
     fun open(url: String) {
@@ -209,14 +212,16 @@ fun YouScreen() {
                 )
                 GroupRow(
                     stringResource(R.string.later_title),
-                    stringResource(R.string.later_subtitle, waiting.count { !it.undo || it.error != null || it.sendAt <= System.currentTimeMillis() }, snoozed.size),
+                    stringResource(R.string.later_subtitle, waiting.count { !it.undo || it.error != null || it.sendAt <= System.currentTimeMillis() }, snoozed.size) +
+                        if (waitingUnopened > 0 || snoozesLost) "\n" + stringResource(R.string.some_unopened) else "",
                     icon = Icons.Outlined.Schedule,
                     showChevron = true,
                     onClick = { nav.navigate(LaterRoute) },
                 )
                 GroupRow(
                     stringResource(R.string.drafts_local),
-                    stringResource(R.string.drafts_local_subtitle, drafts.size),
+                    stringResource(R.string.drafts_local_subtitle, drafts.size) +
+                        if (draftsUnopened > 0) "\n" + stringResource(R.string.some_unopened) else "",
                     icon = Icons.Outlined.EditNote,
                     showChevron = true,
                     onClick = { nav.navigate(DraftsRoute) },

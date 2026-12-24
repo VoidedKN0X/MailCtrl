@@ -92,13 +92,20 @@ class DraftStore(context: Context, private val vault: LockVault) {
     /** The drafts that can be read now (all of them while unlocked), newest first. */
     val drafts: StateFlow<List<Draft>> = _drafts.asStateFlow()
 
+    private val _unopened = MutableStateFlow(0)
+    /** How many drafts can't be opened though MailCtrl isn't locked: the phone lost the key, or can't use it now. */
+    val unopened: StateFlow<Int> = _unopened.asStateFlow()
+
     init {
         reload()
     }
 
     /** Reads every draft again (after unlocking, the sealed ones open). */
     fun reload() {
-        _drafts.value = prefs.all.values.mapNotNull { v -> (v as? String)?.let(::decode) }.sortedByDescending { it.updated }
+        val stored = prefs.all.values.filterIsInstance<String>()
+        val opened = stored.mapNotNull(::decode)
+        _drafts.value = opened.sortedByDescending { it.updated }
+        _unopened.value = if (vault.enabled && !vault.isOpen) 0 else stored.size - opened.size
     }
 
     private fun decode(stored: String): Draft? {

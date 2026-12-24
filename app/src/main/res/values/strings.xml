@@ -630,6 +630,11 @@
     <string name="when_next">Next</string>
     <string name="when_past">Pick a time at least a minute from now.</string>
     <string name="later_title">Scheduled and snoozed</string>
+    <string name="some_unopened">Some can\'t be opened right now</string>
+    <plurals name="drafts_unopened">
+        <item quantity="one">%1$d draft can\'t be opened on this phone right now. It is kept as it is, and MailCtrl tries again each time it starts.</item>
+        <item quantity="other">%1$d drafts can\'t be opened on this phone right now. They are kept as they are, and MailCtrl tries again each time it starts.</item>
+    </plurals>
     <string name="later_subtitle">%1$d to send later, %2$d snoozed</string>
     <string name="later_empty">Nothing scheduled or snoozed</string>
     <string name="later_empty_body">Messages you send later and messages you snooze show here.</string>
