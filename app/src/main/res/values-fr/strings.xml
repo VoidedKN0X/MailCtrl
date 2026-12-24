@@ -614,6 +614,11 @@
     <string name="when_next">Suivant</string>
     <string name="when_past">Choisissez une heure au moins une minute plus tard.</string>
     <string name="later_title">Programmés et reportés</string>
+    <string name="some_unopened">Certains ne peuvent pas être ouverts pour le moment</string>
+    <plurals name="drafts_unopened">
+        <item quantity="one">%1$d brouillon ne peut pas être ouvert sur ce téléphone pour le moment. Il est conservé tel quel, et MailCtrl réessaie à chaque démarrage.</item>
+        <item quantity="other">%1$d brouillons ne peuvent pas être ouverts sur ce téléphone pour le moment. Ils sont conservés tels quels, et MailCtrl réessaie à chaque démarrage.</item>
+    </plurals>
     <string name="later_subtitle">%1$d à envoyer plus tard, %2$d reportés</string>
     <string name="later_empty">Rien de programmé ni de reporté</string>
     <string name="later_empty_body">Les messages à envoyer plus tard et les messages reportés apparaissent ici.</string>

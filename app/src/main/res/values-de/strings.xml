@@ -614,6 +614,11 @@
     <string name="when_next">Weiter</string>
     <string name="when_past">Wähle eine Zeit mindestens eine Minute ab jetzt.</string>
     <string name="later_title">Geplant und zurückgestellt</string>
+    <string name="some_unopened">Einige lassen sich gerade nicht öffnen</string>
+    <plurals name="drafts_unopened">
+        <item quantity="one">%1$d Entwurf lässt sich auf diesem Telefon gerade nicht öffnen. Er bleibt unverändert erhalten, und MailCtrl versucht es bei jedem Start erneut.</item>
+        <item quantity="other">%1$d Entwürfe lassen sich auf diesem Telefon gerade nicht öffnen. Sie bleiben unverändert erhalten, und MailCtrl versucht es bei jedem Start erneut.</item>
+    </plurals>
     <string name="later_subtitle">%1$d später zu senden, %2$d zurückgestellt</string>
     <string name="later_empty">Nichts geplant oder zurückgestellt</string>
     <string name="later_empty_body">Später zu sendende und zurückgestellte Nachrichten erscheinen hier.</string>
