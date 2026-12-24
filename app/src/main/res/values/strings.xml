@@ -15,6 +15,7 @@
     <string name="archive">Archive</string>
     <string name="attach">Attach files</string>
     <string name="attachment_open_failed">No app on this phone can open this file</string>
+    <string name="attachment_adding">Adding a file…</string>
     <string name="attachment_gone">Can\'t be read any more. Add it again, or remove it.</string>
     <string name="attachment_unreadable">Couldn\'t read %1$s</string>
     <string name="attachments_too_big">The attachments are too big together (25 MB at most)</string>
@@ -640,6 +641,7 @@
     <string name="later_cancel">Cancel sending</string>
     <string name="later_cancel_title">Cancel sending this message?</string>
     <string name="later_cancel_body">It becomes a draft again, with its attachments.</string>
+    <string name="later_cancel_body_old">It becomes a draft again, without its attachments: an earlier version of MailCtrl didn\'t keep them with it. Add them again before you send it.</string>
     <string name="later_already_sent">That message is already being sent.</string>
     <string name="later_cant_keep">This message can\'t be kept encrypted on this phone right now, so it can\'t be scheduled. It\'s still a draft.</string>
     <string name="later_unreadable">This message can\'t be read on this phone any more. It\'s left where it is; cancel it here to remove it.</string>

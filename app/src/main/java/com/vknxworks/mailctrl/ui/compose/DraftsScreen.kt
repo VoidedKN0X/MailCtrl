@@ -117,7 +117,10 @@ fun DraftsScreen() {
             onDismiss = { deleting = null },
         ) {
             deleting = null
-            c.runTask { c.drafts.delete(d.id) }
+            c.runTask {
+                c.drafts.delete(d.id)
+                c.tidyFiles()
+            }
         }
     }
 }

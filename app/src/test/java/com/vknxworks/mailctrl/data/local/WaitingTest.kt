@@ -94,7 +94,7 @@ class WaitingTest {
     @Test
     fun aDraftKeepsItsAttachments() {
         val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true; encodeDefaults = true }
-        val file = com.vknxworks.mailctrl.data.drafts.DraftFile("content://files/1", "plan.pdf", 1200, "application/pdf")
+        val file = com.vknxworks.mailctrl.data.drafts.DraftFile("d.1", "key", "plan.pdf", 1200, "application/pdf")
         val d = Draft("d", "a", files = listOf(file), forwarded = listOf(com.vknxworks.mailctrl.mail.Attachment("2", "old.pdf", "application/pdf", 5, null, false)), forwardFolder = "INBOX", forwardUid = 7)
         // Only a file, and nothing written yet: also worth keeping.
         assertFalse(Draft("d", "a", files = listOf(file)).isEmpty)

@@ -124,6 +124,7 @@ class OutboxWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         }
         runCatching { c.outbox.finish(id, sent = sent, error = if (retry) item.error else error) }
         if (sent) {
+            c.tidyFiles()
             runCatching { c.afterSent(item.draft) }
         } else if (error != null && account != null) {
             c.notifier.sendFailed(account, item.draft.subject, error)

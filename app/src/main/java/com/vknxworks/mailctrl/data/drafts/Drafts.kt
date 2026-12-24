@@ -16,10 +16,6 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.util.UUID
 
-/** A file on the phone that goes with a message: where it is, not what is in it. */
-@Serializable
-data class DraftFile(val uri: String, val name: String, val size: Long, val mimeType: String)
-
 /** A message you started writing, kept on the phone until you send or delete it. */
 @Serializable
 data class Draft(
@@ -49,8 +45,10 @@ data class Draft(
     val toText: String? = null,
     val ccText: String? = null,
     val bccText: String? = null,
-    /** Its attachments: files on the phone, and those of the message it forwards (still on the server). */
+    /** Its attachments: files copied into [DraftFiles], and those of the message it forwards (still on the server). */
     val files: List<DraftFile> = emptyList(),
+    /** [files] says what it had; a message put away by an earlier version didn't keep that. */
+    val filesKept: Boolean = false,
     val forwarded: List<Attachment> = emptyList(),
     val forwardFolder: String? = null,
     val forwardUid: Long? = null,
@@ -112,8 +110,8 @@ class DraftStore(context: Context, private val vault: LockVault) {
         }
     }
 
-    /** Every draft could be read: only then is it known what they need. */
-    val allRead: Boolean get() = prefs.all.size == _drafts.value.size
+    /** The ids of every draft, also of those that can't be read now. */
+    fun ids(): Set<String> = prefs.all.keys.toSet()
 
     fun get(id: String): Draft? = _drafts.value.firstOrNull { it.id == id }
 

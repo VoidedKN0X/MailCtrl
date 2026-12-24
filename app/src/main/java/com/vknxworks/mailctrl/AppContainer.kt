@@ -9,6 +9,7 @@ import com.vknxworks.mailctrl.data.cache.MailCache
 import com.vknxworks.mailctrl.data.crypto.DataKeyStore
 import com.vknxworks.mailctrl.data.crypto.KeystoreKeyWrapper
 import com.vknxworks.mailctrl.data.drafts.Draft
+import com.vknxworks.mailctrl.data.drafts.DraftFiles
 import com.vknxworks.mailctrl.data.drafts.DraftStore
 import com.vknxworks.mailctrl.data.local.MailedAddresses
 import com.vknxworks.mailctrl.data.local.Outbox
@@ -90,6 +91,8 @@ class AppContainer(val context: Context) {
     val pending by lazy { PendingChanges(context.noBackupFilesDir, dataKey) }
     val actions by lazy { MailActions(mail, cache, accounts, appScope, pending) { LaterWork.changes(context) } }
     val drafts by lazy { DraftStore(context, vault) }
+    /** The attachments of drafts and of messages that wait to be sent: copies, encrypted. */
+    val draftFiles by lazy { DraftFiles(java.io.File(context.noBackupFilesDir, "draft-files")) }
     val notifier = Notifier(context)
     /** OpenPGP keys (yours and your contacts'), read from storage in the background the first time they're needed. */
     val pgpKeys by lazy { PgpKeyStore(context).also { store -> appScope.launch { runCatching { store.load() } } } }
@@ -174,16 +177,11 @@ class AppContainer(val context: Context) {
         if (all.all { it }) done.edit().putBoolean("renewed", true).apply()
     }
 
-    /** Files that were attached to a message that is sent or gone: MailCtrl gives up reading them. */
-    suspend fun releaseFiles() {
-        if (!drafts.allRead) return
-        val waiting = outbox.load()
-        if (outbox.unopened.value > 0) return
-        val used = (drafts.drafts.value + waiting.map { it.draft }).flatMap { d -> d.files.map { it.uri } }.toSet()
-        val old = System.currentTimeMillis() - 24 * 3600_000L
-        context.contentResolver.persistedUriPermissions.filter { it.persistedTime < old && it.uri.toString() !in used }.forEach {
-            runCatching { context.contentResolver.releasePersistableUriPermission(it.uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-        }
+    /** Removes the copies of attachments whose message was sent or thrown away. */
+    suspend fun tidyFiles() = withContext(Dispatchers.IO) {
+        // The drafts first: one that is being sent is in the outbox before it stops being a draft.
+        runCatching { draftFiles.tidy { drafts.ids() + kotlinx.coroutines.runBlocking { outbox.ids() } } }
+        Unit
     }
 
     /** Locked: wipe the key from memory and close mail connections. */
@@ -207,7 +205,6 @@ class AppContainer(val context: Context) {
     fun onUnlocked() {
         AppLock.markUnlocked()
         drafts.reload()
-        appScope.launch(Dispatchers.IO) { runCatching { releaseFiles() } }
         // Messages that were due while the passwords were sealed go out now.
         appScope.launch {
             runCatching {
@@ -237,10 +234,21 @@ class AppContainer(val context: Context) {
      */
     suspend fun takeBack(id: String): Draft? {
         if (pendingUndo.value?.id == id) pendingUndo.value = null
-        val item = outbox.cancel(id) ?: return null
+        val waiting = outbox.load().firstOrNull { it.id == id } ?: return null
+        draftFiles.hold(id)
+        try {
+            // A draft first: a message that can't be kept as one goes on waiting.
+            drafts.save(waiting.draft)
+            check(id in drafts.ids()) { str(R.string.error_generic) }
+            if (outbox.cancel(id) == null) {
+                drafts.delete(id)
+                return null
+            }
+        } finally {
+            draftFiles.release(id)
+        }
         LaterWork.cancelSend(context, id)
-        runCatching { drafts.save(item.draft) }
-        return item.draft
+        return waiting.draft
     }
 
     /** Sends a waiting message now instead of at its time. */
@@ -295,6 +303,8 @@ class AppContainer(val context: Context) {
         sendAt: Long? = null,
         onDone: (Boolean) -> Unit = {},
     ) {
+        // Its attachments stay until it's in the outbox, sent, or a draft again.
+        draftFiles.hold(draft.id)
         appScope.launch {
             val account = accounts.get(draft.accountId)
             // Until it's gone it's a draft: also when MailCtrl is ended halfway.
@@ -365,7 +375,10 @@ class AppContainer(val context: Context) {
                     Toast.makeText(context, str(R.string.send_failed, reason), Toast.LENGTH_LONG).show()
                 }
                 false
+            } finally {
+                draftFiles.release(draft.id)
             }
+            tidyFiles()
             withContext(Dispatchers.Main) { onDone(ok) }
         }
     }

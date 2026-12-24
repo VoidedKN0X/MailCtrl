@@ -93,6 +93,11 @@ class Outbox(
 
     suspend fun load(): List<OutboxItem> = withContext(Dispatchers.IO) { mutex.withLock { publish(readList()) } }
 
+    /** The ids of every message that waits here, also when the list can't be read (each has its own file). */
+    suspend fun ids(): Set<String> = withContext(Dispatchers.IO) {
+        mutex.withLock { (index.read().map { it.id } + root.listFiles().orEmpty().filter { it.name.endsWith(MSG) }.map { it.name.removeSuffix(MSG) }).toSet() }
+    }
+
     /** [id] is still kept here, but the list that has it can't be read. */
     suspend fun isUnopened(id: String): Boolean = withContext(Dispatchers.IO) {
         mutex.withLock { readList().none { it.id == id } && index.missing && file(id).exists() }

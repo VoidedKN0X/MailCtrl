@@ -147,7 +147,7 @@ fun LaterScreen() {
     cancelling?.let { item ->
         ConfirmDialog(
             stringResource(R.string.later_cancel_title),
-            stringResource(R.string.later_cancel_body),
+            stringResource(if (item.draft.filesKept) R.string.later_cancel_body else R.string.later_cancel_body_old),
             stringResource(R.string.later_cancel),
             onDismiss = { cancelling = null },
         ) {

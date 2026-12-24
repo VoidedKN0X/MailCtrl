@@ -66,7 +66,7 @@ class MailCtrlApp : Application() {
             kotlinx.coroutines.delay(3000)
             withContext(Dispatchers.IO) {
                 c.renewKeys()
-                runCatching { c.releaseFiles() }
+                c.tidyFiles()
             }
         }
 
