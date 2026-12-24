@@ -58,7 +58,7 @@ class MailActions(
     /** Brings a folder's list up to date with the server, downloading only what changed. */
     suspend fun refresh(accountId: String, folder: String) {
         catchUp(accountId)
-        val known = cache.known(accountId, folder, SYNC_WINDOW)
+        val known = if (cache.hasUnreadable(accountId, folder)) null else cache.known(accountId, folder, SYNC_WINDOW)
         val sync = mail.sync(accountId, folder, known, PAGE)
         // What was done meanwhile without the server knowing yet isn't undone in the list.
         val leaving = pending.leaving(accountId, folder)

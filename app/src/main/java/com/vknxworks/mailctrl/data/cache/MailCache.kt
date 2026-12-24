@@ -26,6 +26,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
+import java.util.concurrent.ConcurrentHashMap
 
 /** Who a listed message is from and to, and its subject: what is encrypted together, per message. */
 @Serializable
@@ -80,8 +81,8 @@ class ListVersions(private val all: Int = 0, private val folders: Map<String, In
  * ids, folder names, message numbers, dates, sizes and flags are not encrypted: the queries sort and filter on
  * them. Never use the sealed columns in SQL (WHERE, ORDER BY, an index).
  *
- * This is only a cache: a sealed row that can't be opened (the key is gone) is removed, and comes back from
- * the server with the next refresh.
+ * This is only a cache: when a sealed row can't be opened (the key is gone), its folder comes from the server again
+ * with the next refresh ([hasUnreadable]).
  */
 class MailCache(
     context: Context,
@@ -259,20 +260,50 @@ class MailCache(
 
     private fun query(sql: String, args: Array<String>): List<MessageHeader> {
         val key = key()
-        val unreadable = ArrayList<Triple<String, String, Long>>()
+        val unreadable = ArrayList<String>()
         val list = readableDatabase.rawQuery(sql, args).use { c ->
             buildList {
                 while (c.moveToNext()) {
                     val h = c.toHeader(key)
-                    if (h != null) add(h) else unreadable.add(Triple(c.getString(0), c.getString(1), c.getLong(2)))
+                    if (h != null) add(h) else unreadable.add(c.getString(0) + "\n" + c.getString(1))
                 }
             }
         }
         if (unreadable.isNotEmpty()) {
-            // Not while the phone's secure storage only doesn't answer right now: then they're read once it does.
-            if (dataKey.state == DataKeyStore.State.OPEN) dropUnreadable(unreadable) else readAgainLater()
+            // The phone's secure storage only doesn't answer right now: they're read once it does.
+            if (dataKey.state != DataKeyStore.State.OPEN) readAgainLater()
+            // Otherwise they come from the server again with the next refresh ([hasUnreadable]).
+            sound.removeAll(unreadable.toSet())
         }
         return list
+    }
+
+    /** Folders ("account\nfolder") of which every row was seen to open since MailCtrl started. */
+    private val sound: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+    /**
+     * Whether the list of a folder has rows that can't be opened any more (the key was lost). A refresh that only asks
+     * for what changed would never bring those back, so the folder is then read from the server as if for the first
+     * time. Looked at once per folder and start; false while the secure storage doesn't answer: the rows are fine then.
+     */
+    suspend fun hasUnreadable(accountId: String, folder: String): Boolean = withContext(Dispatchers.IO) {
+        val name = accountId + "\n" + folder
+        if (name in sound) return@withContext false
+        val key = key()
+        if (dataKey.state != DataKeyStore.State.OPEN) return@withContext false
+        val all = readableDatabase.rawQuery(
+            "SELECT subject FROM messages WHERE account = ? AND folder = ? AND typeof(subject) = 'blob'",
+            arrayOf(accountId, folder),
+        ).use { c ->
+            var good = true
+            while (good && c.moveToNext()) {
+                val bytes = c.getBlob(0)
+                good = listOf(key, passing).any { k -> runCatching { SealedFile.open(k, bytes) }.isSuccess }
+            }
+            good
+        }
+        if (all) sound.add(name)
+        !all
     }
 
     private val _closed = MutableStateFlow(false)
@@ -291,30 +322,6 @@ class MailCache(
             _closed.value = false
             changedEverywhere()
             onAnswer()
-        }
-    }
-
-    /**
-     * Sealed rows that can't be opened are of no use: they're removed, so the next refresh of their folder
-     * downloads those messages' details again (as it does for any message the list doesn't have). They were
-     * already left out of what's shown, so the lists on screen don't need to read again.
-     */
-    private fun dropUnreadable(rows: List<Triple<String, String, Long>>) {
-        runCatching {
-            val db = writableDatabase
-            db.beginTransaction()
-            try {
-                rows.forEach { (account, folder, uid) ->
-                    db.delete(
-                        "messages",
-                        "account = ? AND folder = ? AND uid = ? AND typeof(subject) = 'blob'",
-                        arrayOf(account, folder, uid.toString()),
-                    )
-                }
-                db.setTransactionSuccessful()
-            } finally {
-                db.endTransaction()
-            }
         }
     }
 
