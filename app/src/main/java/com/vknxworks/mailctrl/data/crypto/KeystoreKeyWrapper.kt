@@ -1,33 +1,21 @@
 package com.vknxworks.mailctrl.data.crypto
 
 import android.util.Base64
-import com.vknxworks.mailctrl.data.lock.keystoreIsBusy
 
 /**
- * Wraps the data key with keys in the Android Keystore ([KeystoreCrypto]: AES-256-GCM, not exportable, no fingerprint
- * or PIN needed). Every wrap has a key of its own:
+ * [KeystoreWrapper], and the data keys of 0.14.6 and earlier, which were wrapped as a text with the same Keystore key as
+ * the passwords ([KeystoreCrypto]):
  *
  *     "MAILCTRL-KEY1:" | what KeystoreCrypto made of the key (Base64 text)
  *
- * The data key itself stays a separate, random key; passwords and drafts are not touched by this.
+ * Those are only read; [DataKeyStore] replaces them.
  */
-class KeystoreKeyWrapper : KeyWrapper {
-    override fun wrap(plain: ByteArray): ByteArray =
-        (PREFIX + KeystoreCrypto.encryptApart(Base64.encodeToString(plain, Base64.NO_WRAP))).toByteArray(Charsets.US_ASCII)
+class KeystoreKeyWrapper(private val now: KeystoreWrapper = KeystoreWrapper("mailctrl_key")) : KeyWrapper by now {
+    override fun isOld(wrapped: ByteArray): Boolean = String(wrapped, Charsets.US_ASCII).startsWith(PREFIX)
 
-    override fun unwrap(wrapped: ByteArray): ByteArray = Base64.decode(KeystoreCrypto.decryptOrThrow(inner(wrapped)), Base64.NO_WRAP)
-
-    override fun isOld(wrapped: ByteArray): Boolean = KeystoreCrypto.isOld(inner(wrapped))
-
-    override fun isBusy(error: Throwable): Boolean = keystoreIsBusy(error)
-
-    override fun drop(wrapped: ByteArray) = KeystoreCrypto.dropKeyOf(inner(wrapped))
-
-    private fun inner(wrapped: ByteArray): String {
-        val text = String(wrapped, Charsets.US_ASCII)
-        check(text.startsWith(PREFIX)) { "not a key file" }
-        return text.substring(PREFIX.length)
-    }
+    override fun unwrap(wrapped: ByteArray): ByteArray =
+        if (isOld(wrapped)) Base64.decode(KeystoreCrypto.decryptOrThrow(String(wrapped, Charsets.US_ASCII).removePrefix(PREFIX)), Base64.NO_WRAP)
+        else now.unwrap(wrapped)
 
     private companion object {
         const val PREFIX = "MAILCTRL-KEY1:"

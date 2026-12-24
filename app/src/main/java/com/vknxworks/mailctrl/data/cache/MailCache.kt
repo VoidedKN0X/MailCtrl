@@ -74,7 +74,7 @@ class ListVersions(private val all: Int = 0, private val folders: Map<String, In
  *
  * Sender, recipients and subject are encrypted per message with the data key ([dataKey], [SealedFile]): the
  * `subject` column then holds one sealed BLOB with all of them, and `from_name`, `from_email` and `to_json` are
- * NULL. A row whose `subject` is text is from before encryption (or was written while there was no key) and is
+ * NULL. A row whose `subject` is text is from before encryption and is
  * read as it is; such rows are sealed in the background ([sealOrdinaryRows]). The database itself, the account
  * ids, folder names, message numbers, dates, sizes and flags are not encrypted: the queries sort and filter on
  * them. Never use the sealed columns in SQL (WHERE, ORDER BY, an index).
@@ -175,10 +175,13 @@ class MailCache(
     // ------------------------------------------------------------------ messages
 
     /**
-     * The data key, made the first time it's needed; null when there is none to be had (rows are then written
-     * as before encryption). Asks the secure hardware the first time: only ever called on a background thread.
+     * The data key, made the first time it's needed. While there is none to be had, a key that only exists in memory:
+     * rows written with it are readable until MailCtrl ends, and come from the server again after that. Asks the
+     * secure hardware the first time: only ever called on a background thread.
      */
-    private fun key(): ByteArray? = dataKey.toSave()
+    private fun key(): ByteArray = dataKey.toSave() ?: passing
+
+    private val passing by lazy { ByteArray(32).also(java.security.SecureRandom()::nextBytes) }
 
     /** Sender, recipients and subject sealed together, checked by opening them again; null when that fails. */
     private fun seal(key: ByteArray, plain: SealedHeader): ByteArray? = runCatching {
@@ -189,7 +192,7 @@ class MailCache(
         stored?.let { runCatching { json.decodeFromString(addrList, it) }.getOrNull() }.orEmpty()
 
     /** The row as a header, or null for a sealed row that can't be opened (no key, or not this key). */
-    private fun Cursor.toHeader(key: ByteArray?): MessageHeader? {
+    private fun Cursor.toHeader(key: ByteArray): MessageHeader? {
         val fromName: String?
         val fromEmail: String?
         val to: List<Address>
@@ -197,10 +200,10 @@ class MailCache(
         var messageId: String? = null
         var refs: List<String> = emptyList()
         if (getType(6) == Cursor.FIELD_TYPE_BLOB) {
-            if (key == null) return null
-            val opened = runCatching {
-                json.decodeFromString(SealedHeader.serializer(), String(SealedFile.open(key, getBlob(6)), Charsets.UTF_8))
-            }.getOrNull() ?: return null
+            val bytes = getBlob(6)
+            val opened = listOf(key, passing).firstNotNullOfOrNull {
+                runCatching { json.decodeFromString(SealedHeader.serializer(), String(SealedFile.open(it, bytes), Charsets.UTF_8)) }.getOrNull()
+            } ?: return null
             fromName = opened.n
             fromEmail = opened.e
             to = opened.t
@@ -208,7 +211,7 @@ class MailCache(
             messageId = opened.m
             refs = opened.r
         } else {
-            // From before encryption, or written while there was no key.
+            // From before encryption, or written by an earlier version while there was no key.
             fromName = getString(3)
             fromEmail = getString(4)
             to = parseTo(getString(5))
@@ -234,23 +237,15 @@ class MailCache(
 
     private val cols = "account, folder, uid, from_name, from_email, to_json, subject, date, seen, flagged, answered, attach, size"
 
-    /** The row for [h]: sealed with [key], or as before encryption when there's no key (or sealing failed). */
-    private fun values(h: MessageHeader, key: ByteArray?) = ContentValues().apply {
+    /** The row for [h], sealed with [key]; never as ordinary text (an empty one is fetched again). */
+    private fun values(h: MessageHeader, key: ByteArray) = ContentValues().apply {
         put("account", h.accountId)
         put("folder", h.folder)
         put("uid", h.uid)
-        val sealed = key?.let { seal(it, SealedHeader(h.from?.name, h.from?.email, h.to, h.subject, h.messageId, h.refs)) }
-        if (sealed != null) {
-            putNull("from_name")
-            putNull("from_email")
-            putNull("to_json")
-            put("subject", sealed)
-        } else {
-            put("from_name", h.from?.name)
-            put("from_email", h.from?.email)
-            put("to_json", json.encodeToString(addrList, h.to))
-            put("subject", h.subject)
-        }
+        putNull("from_name")
+        putNull("from_email")
+        putNull("to_json")
+        put("subject", seal(key, SealedHeader(h.from?.name, h.from?.email, h.to, h.subject, h.messageId, h.refs)) ?: ByteArray(0))
         put("date", h.date)
         put("seen", if (h.seen) 1 else 0)
         put("flagged", if (h.flagged) 1 else 0)
@@ -270,7 +265,8 @@ class MailCache(
                 }
             }
         }
-        if (unreadable.isNotEmpty()) dropUnreadable(unreadable)
+        // Not while the phone's secure storage only doesn't answer right now.
+        if (unreadable.isNotEmpty() && dataKey.state == DataKeyStore.State.OPEN) dropUnreadable(unreadable)
         return list
     }
 
@@ -306,7 +302,7 @@ class MailCache(
      * in its unused pages. Without a key it does nothing.
      */
     private suspend fun sealOrdinaryRows(): Unit = withContext(Dispatchers.IO) {
-        val key = key() ?: return@withContext
+        val key = dataKey.toSave() ?: return@withContext
         val db = writableDatabase
         var sealedAny = false
         while (true) {
@@ -429,7 +425,7 @@ class MailCache(
      * of the "..." on its outside. Only ever written sealed; without a data key the list keeps the outer subject.
      */
     suspend fun revealSubject(accountId: String, folder: String, uid: Long, subject: String) = withContext(Dispatchers.IO) {
-        val key = key() ?: return@withContext
+        val key = key()
         val h = query("SELECT $cols FROM messages WHERE account = ? AND folder = ? AND uid = ?", arrayOf(accountId, folder, uid.toString())).firstOrNull()
             ?: return@withContext
         if (h.subject == subject) return@withContext
@@ -546,7 +542,7 @@ class MailCache(
 
     /** Applies what changed on the server to a folder's list, all at once. */
     suspend fun applySync(accountId: String, folder: String, sync: FolderSync) = withContext(Dispatchers.IO) {
-        val key = if (sync.fresh.isEmpty()) null else key()
+        val key = key()
         val db = writableDatabase
         var flagChanges = 0
         db.beginTransaction()

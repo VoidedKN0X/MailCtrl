@@ -53,21 +53,6 @@ object KeystoreCrypto {
         return encryptWith(make(), plain)
     }
 
-    /** [encrypt] with a new key that nothing else uses. */
-    @Synchronized
-    fun encryptApart(plain: String): String {
-        val before = current
-        return encryptWith(make(), plain).also { if (before != null) current = before }
-    }
-
-    /** Removes the key of [encoded], a text just made with [encryptApart] that is not going to be used. */
-    @Synchronized
-    fun dropKeyOf(encoded: String) {
-        if (isOld(encoded)) return
-        val alias = OLD_ALIAS + "_" + encoded.removePrefix(PREFIX).substringBefore(':')
-        if (alias != current) store().deleteEntry(alias)
-    }
-
     /** Encrypts and opens it again before giving it back. */
     private fun encryptWith(alias: String, plain: String): String {
         val cipher = Cipher.getInstance(TRANSFORM)

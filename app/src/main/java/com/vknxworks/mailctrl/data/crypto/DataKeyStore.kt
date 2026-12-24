@@ -30,12 +30,20 @@ interface KeyWrapper {
  * Rules that keep data safe (the same file in every Ctrl app: only the package name differs):
  * - a wrap is only replaced when the other one, or it itself, just gave the key, so it is the same key again; and never
  *   one that only didn't answer ([State.BUSY]);
- * - a new wrap is written beside the old one, read back from the disk and opened before it takes its place, one after
- *   the other: ended at any moment, at least one still opens;
+ * - a new wrap is written beside the old one, read back from the disk and opened before it takes its place;
+ * - at most one wrap is made per start, and one that still opens is only replaced when the other was already there and
+ *   gave the same key. A Keystore key made a moment ago may not survive a power cut: the wrap from before outlives it;
  * - when no wrap opens, there is no key and nothing changes. It is asked again at every later [get] (at most once in
  *   [PAUSE] ms), so a phone that was busy for a moment needs no restart;
  * - only [startNew], after you chose to start empty, makes another data key. The old wraps are kept under a name of
  *   their own (`data.key.unreadable-<time>`), and [older] gives their key back once one opens again.
+ *
+ * Rules for whoever uses it:
+ * - no key (null) never means: write it unencrypted. Nothing is written then, and the app says so;
+ * - sealed files while the state is [State.NONE] mean the key is lost, not that this is a first start: nothing is
+ *   written over;
+ * - "Start empty" keeps the sealed files aside, under a new name each time, never over an earlier one;
+ * - "Start empty" is only offered at [State.LOST], or at [State.BUSY] after "Try again" failed.
  */
 class DataKeyStore(
     private val dir: File,
@@ -91,14 +99,13 @@ class DataKeyStore(
         have(key)
         // Left behind when the app ended while it wrote a wrap: never one that counts.
         tmp.delete()
-        // Two wraps, and none of the old kind. The missing one first, so one always opens.
-        for (f in files.sortedBy { it.exists() }) {
-            val o = opened[f]
-            val same = o?.key?.contentEquals(key) == true
-            // Another key that opens: should never be there, and is never written over.
-            if (o?.key != null && !same) f.renameTo(aside(f))
-            if (o?.busy != true && !(same && o?.old == false)) runCatching { put(f, key) }
-        }
+        // Two wraps, and none of the old kind: one step per start.
+        val good = files.filter { opened[it]?.key?.contentEquals(key) == true }
+        // Another key that opens: should never be there, and is never written over.
+        for (f in files) if (f !in good && opened[f]?.key != null && !f.renameTo(aside(f))) return key
+        val next = files.firstOrNull { it !in good && opened[it]?.busy != true }
+            ?: good.firstOrNull { opened[it]?.old == true && good.size == files.size }
+        if (next != null) runCatching { put(next, key) }
         return key
     }
 
@@ -113,8 +120,11 @@ class DataKeyStore(
         // One wrap is enough to count on; the second is made again at the next start if it failed.
         if (runCatching { put(files[0], key) }.isFailure) {
             failedAt = clock()
+            // Not NONE: that would read as "nothing was ever encrypted here".
+            state = State.BUSY
             return null
         }
+        // Nothing is encrypted with this key yet, so both can be made now.
         runCatching { put(files[1], key) }
         have(key)
         return key

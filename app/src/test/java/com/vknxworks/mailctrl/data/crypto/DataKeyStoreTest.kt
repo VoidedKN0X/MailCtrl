@@ -67,32 +67,91 @@ class DataKeyStoreTest {
     private fun released() = one.writeBytes(byteArrayOf('O'.code.toByte()) + key)
     private fun files() = dir.listFiles()!!.associate { it.name to it.readBytes().toList() }
 
-    @Test fun theKeyOfAnEarlierVersionMovesToTwoNewWraps() {
+    @Test fun theKeyOfAnEarlierVersionMovesInTwoStarts() {
         released()
+        val before = one.readBytes()
+        val first = keys()
+        repeat(3) { assertArrayEquals(key, first.get(create = false)) }
+        assertArrayEquals("the first start leaves the old one", before, one.readBytes())
+        assertEquals(setOf("data.key", "data.key.2"), files().keys)
+        assertEquals(1, hw.made)
+        val second = two.readBytes()
         assertArrayEquals(key, keys().get(create = false))
         assertFalse(hw.isOld(one.readBytes()))
-        assertEquals(setOf("data.key", "data.key.2"), files().keys)
+        assertArrayEquals(second, two.readBytes())
+        val moved = files()
+        assertArrayEquals(key, keys().get(create = false))
+        assertEquals("then it is done", moved, files())
         hw.oldDead = true
         for (n in 1..2) {
             hw.dead.clear(); hw.dead += n
-            assertArrayEquals("one of the two is enough", key, keys().get(create = false))
+            // Not through get(), which would replace the dead one.
+            assertEquals("one of the two is enough", 1, listOf(one, two).count { f -> runCatching { hw.unwrap(f.readBytes()) }.isSuccess })
         }
     }
 
-    @Test fun killedAnywhereInTheMoveTheKeyStillOpens() {
-        var died = 0
-        for (at in 0..12) {
-            dir.listFiles()!!.forEach { it.delete() }
-            released()
-            val h = Hardware().apply { dieAt = at }
-            runCatching { keys(h).get(create = false) }
-            if (h.step > at) died++
-            // What was being written then is still lying there.
-            File(dir, "data.key.tmp").writeText("half")
-            assertArrayEquals("step $at", key, keys(Hardware()).get(create = true))
-            assertEquals(setOf("data.key", "data.key.2"), files().keys)
+    @Test fun killedBetweenTheTwoStartsAndThePowerCutTakesTheNewKeys() {
+        released()
+        // Each start's own new Keystore key is gone again after it; whatever start it is, an earlier wrap still opens.
+        repeat(4) {
+            val made = hw.made
+            assertArrayEquals("start $it", key, keys().get(create = false))
+            hw.dead += (made + 1..hw.made)
+            assertTrue(hw.isOld(one.readBytes()))
         }
-        assertTrue("$died", died >= 5)
+        // One start where it lasts, then a power cut in the start that replaces the old one.
+        keys().get(create = false)
+        val made = hw.made
+        keys().get(create = false)
+        assertFalse(hw.isOld(one.readBytes()))
+        hw.dead += (made + 1..hw.made)
+        assertArrayEquals(key, keys().get(create = false))
+    }
+
+    @Test fun aNewWrapThatDoesntOpenAtTheSecondStartLeavesTheOldOne() {
+        released()
+        val before = one.readBytes()
+        keys().get(create = false)
+        hw.dead += 1
+        assertArrayEquals(key, keys().get(create = false))
+        assertArrayEquals(before, one.readBytes())
+        assertEquals("only the dead one was made again", 2, hw.made)
+        hw.dead += 2
+        assertArrayEquals(key, keys().get(create = false))
+        assertArrayEquals(before, one.readBytes())
+    }
+
+    @Test fun killedAnywhereInTheMoveTheKeyStillOpens() {
+        for (start in 1..2) {
+            var died = 0
+            for (at in 0..6) {
+                dir.listFiles()!!.forEach { it.delete() }
+                released()
+                if (start == 2) keys(Hardware()).get(create = false)
+                val h = Hardware().apply { dieAt = at }
+                runCatching { keys(h).get(create = false) }
+                if (h.step > at) died++
+                // What was being written then is still lying there.
+                File(dir, "data.key.tmp").writeText("half")
+                assertArrayEquals("start $start step $at", key, keys(Hardware()).get(create = true))
+                assertEquals(setOf("data.key", "data.key.2"), files().keys)
+            }
+            assertTrue("$start: $died", died >= 3)
+        }
+    }
+
+    @Test fun aFirstKeyThatCantBeMadeIsBusyNotNone() {
+        hw.busy = true
+        val k = keys()
+        assertNull(k.get(create = true))
+        assertEquals(State.BUSY, k.state)
+        assertNull(k.get(create = true))
+        assertEquals(State.BUSY, k.state)
+        assertTrue(files().isEmpty())
+        hw.busy = false
+        now += DataKeyStore.PAUSE
+        assertNotNull(k.get(create = true))
+        assertEquals(State.OPEN, k.state)
     }
 
     @Test fun busyChangesNothingAndIsNotRemembered() {
@@ -163,7 +222,7 @@ class DataKeyStoreTest {
 
     @Test fun startingAgainWithAKeyThatWorksChangesNothing() {
         released()
-        keys().get(create = true)
+        repeat(2) { keys().get(create = true) }
         val before = files()
         assertArrayEquals(key, keys().startNew())
         assertEquals(before, files())
@@ -177,6 +236,6 @@ class DataKeyStoreTest {
         assertArrayEquals(key, keys(h).get(create = true))
         assertTrue(hw.isOld(one.readBytes()))
         assertEquals(setOf("data.key"), files().keys)
-        assertEquals("its keys are cleaned up", setOf(1, 2), hw.dropped)
+        assertEquals("its key is cleaned up", setOf(1), hw.dropped)
     }
 }
