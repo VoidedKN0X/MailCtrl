@@ -64,6 +64,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -610,10 +614,12 @@ private fun MessageContent(
         }
 
         // What wasn't encrypted and what was, each under its own title.
+        val parts = body.apart?.toList() ?: listOf(body.shown)
+        val pages = remember(body) { LivePages(parts.sumOf { it.html.size }) }
         body.apart?.toList()?.zip(listOf(R.string.part_not_encrypted, R.string.pgp_encrypted))?.filterNot { it.first.isEmpty }?.forEach { (part, title) ->
             Text(stringResource(title).uppercase(), style = CtrlType.Label, color = CtrlColors.Muted, modifier = Modifier.padding(start = Gutter, end = Gutter, top = 12.dp, bottom = 8.dp))
-            ShownPart(part, h, remote, dark, onLink, onKeys)
-        } ?: ShownPart(body.shown, h, remote, dark, onLink, onKeys)
+            ShownPart(part, pages, if (part === parts[0]) 0 else parts[0].html.size, h, remote, dark, onLink, onKeys)
+        } ?: ShownPart(body.shown, pages, 0, h, remote, dark, onLink, onKeys)
 
         Spacer(Modifier.height(20.dp))
         Row(Modifier.fillMaxWidth().padding(horizontal = Gutter), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -629,21 +635,33 @@ private fun MessageContent(
 
 /** The text and files of a message, or of a part of it. */
 @Composable
-private fun ShownPart(part: Shown, h: MessageHeader, remote: Boolean, dark: Boolean, onLink: (String) -> Unit, onKeys: (List<PGPKeyRing>) -> Unit) {
+private fun ShownPart(part: Shown, pages: LivePages, first: Int, h: MessageHeader, remote: Boolean, dark: Boolean, onLink: (String) -> Unit, onKeys: (List<PGPKeyRing>) -> Unit) {
     val files = part.files()
     // Every page is a web view of its own, so nothing in one of them can reach the next.
     part.html.forEachIndexed { i, html ->
         key(i, html) {
             if (i > 0) Spacer(Modifier.height(8.dp))
-            val page = remember(html, remote, part.inlineImages, dark) { prepareHtml(html, part.inlineImages, remote, dark) }
+            val density = LocalDensity.current
+            val window = LocalWindowInfo.current.containerSize
+            val least = with(density) { LivePages.leastHeight(pages.count, window.height.toDp().value, 80f).dp }
+            // The height it had, kept while it has no web view and until a new one has loaded.
+            var height by remember(window.width, remote) { mutableIntStateOf(0) }
             Box(
                 Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 8.dp)
+                    .onGloballyPositioned { pages.placed(first + i, it.positionInWindow().y, it.size.height, window.height) }
+                    .onSizeChanged { if (pages.count > LivePages.MAX) height = it.height }
                     .clip(CtrlCardShape)
                     .border(1.dp, CtrlColors.Outline, CtrlCardShape),
             ) {
-                HtmlView(page, remote, onLink, Modifier.fillMaxWidth().heightIn(min = 80.dp), dark = dark)
+                val size = Modifier.fillMaxWidth().heightIn(min = maxOf(least, with(density) { height.toDp() }))
+                if (first + i in pages.live) {
+                    val page = remember(html, remote, part.inlineImages, dark) { prepareHtml(html, part.inlineImages, remote, dark) }
+                    HtmlView(page, remote, onLink, size, dark = dark)
+                } else {
+                    Box(size)
+                }
             }
         }
     }
