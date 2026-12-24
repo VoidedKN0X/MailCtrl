@@ -653,22 +653,25 @@ class MailCache(
         changed()
     }
 
-    /** Unread messages in each account's inbox, as cached. */
-    suspend fun inboxUnread(accountIds: List<String>): Int = withContext(Dispatchers.IO) {
-        if (accountIds.isEmpty()) return@withContext 0
-        val marks = accountIds.joinToString(",") { "?" }
-        readableDatabase.rawQuery(
-            "SELECT COUNT(*) FROM messages WHERE folder = 'INBOX' AND seen = 0 AND account IN ($marks)",
-            accountIds.toTypedArray(),
-        ).use { c -> if (c.moveToFirst()) c.getInt(0) else 0 }
-    }
-
-    /** Unread messages in every account's inbox, as cached, in one query. Accounts without any aren't in the map. */
-    suspend fun inboxUnreadByAccount(): Map<String, Int> = withContext(Dispatchers.IO) {
-        readableDatabase.rawQuery(
+    /**
+     * Unread messages in every account's inbox, as cached, in one query, without the ones [hidden] by Snooze
+     * ([MessageHeader.key]): the number next to a list says what the list shows. Accounts without any aren't in the map.
+     */
+    suspend fun inboxUnreadByAccount(hidden: Set<String>): Map<String, Int> = withContext(Dispatchers.IO) {
+        val all = readableDatabase.rawQuery(
             "SELECT account, COUNT(*) FROM messages WHERE folder = 'INBOX' AND seen = 0 GROUP BY account",
             null,
         ).use { c -> buildMap { while (c.moveToNext()) put(c.getString(0), c.getInt(1)) } }
+        all.mapValues { (a, n) -> n - unreadAmong(a, "INBOX", hidden) }.filterValues { it > 0 }
+    }
+
+    /** How many of the messages [keys] are unread ones of this folder. */
+    suspend fun unreadAmong(accountId: String, folder: String, keys: Set<String>): Int {
+        val start = "$accountId/$folder/"
+        val uids = keys.mapNotNull { k -> if (k.startsWith(start)) k.substring(start.length).toLongOrNull() else null }
+        if (uids.isEmpty()) return 0
+        val unread = unreadUids(accountId, folder).toSet()
+        return uids.count { it in unread }
     }
 
     // ------------------------------------------------------------------ accounts

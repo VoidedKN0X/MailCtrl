@@ -158,8 +158,10 @@ fun InboxScreen() {
         }
     }
     // Unread in each inbox, as on the phone: the chips show them, and "All inboxes" adds up the accounts in it.
-    val unreadByAccount by produceState(emptyMap<String, Int>(), version, accounts) {
-        val counts = c.cache.inboxUnreadByAccount()
+    // Snoozed on this phone: not in the list, so not in its numbers either.
+    val snoozed by c.snoozes.hidden.collectAsStateWithLifecycle()
+    val unreadByAccount by produceState(emptyMap<String, Int>(), version, accounts, snoozed) {
+        val counts = c.cache.inboxUnreadByAccount(snoozed)
         value = accounts.associate { it.id to (counts[it.id] ?: 0) }
     }
 
@@ -246,7 +248,7 @@ fun InboxScreen() {
     val access = rememberNotificationAccess()
     LaunchedEffect(Unit) { if (c.settings.current().notifyEnabled) access.askOnce() }
 
-    val unread = if (selectedId != null) page?.unread ?: 0 else headers?.count { !it.seen } ?: 0
+    val unread = if (selectedId != null) unreadByAccount[selectedId] ?: 0 else headers?.count { !it.seen && it.key !in snoozed } ?: 0
     val listState = rememberTabListState(InboxRoute)
     val expandedFab by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 } }
     val names = remember(accounts, selectedId) {
@@ -531,6 +533,8 @@ fun FolderScreen(accountId: String, folder: String) {
         val beside = all.filter { it.depth == f.depth && it.fullName.dropLast(it.name.length) == f.fullName.dropLast(f.name.length) }.map { it.name }
         FolderNameDialog(stringResource(R.string.folder_rename), stringResource(R.string.folder_rename_do), stringResource(R.string.folder_filters_note), f.name, beside, onDismiss = { renaming = false }) {
             c.actions.renameFolder(accountId, f.fullName, it)
+            // Snoozed under the old name: they show again.
+            c.snoozes.wake(c.snoozes.load().filter { s -> s.accountId == accountId && (s.folder == f.fullName || all.any { it.fullName == s.folder && FolderRules.isIn(it, f) }) }.map { s -> s.key })
             // The page is about the old name.
             nav.back()
         }

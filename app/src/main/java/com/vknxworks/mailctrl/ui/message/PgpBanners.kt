@@ -138,9 +138,9 @@ fun PgpBanners(
         Banner(
             Icons.Outlined.WarningAmber,
             CtrlColors.Muted,
-            stringResource(R.string.sig_not_whole),
-            stringResource(R.string.sig_not_whole_body),
-            action = stringResource(R.string.sig_part_only),
+            stringResource(if (view.signed) R.string.sig_not_whole else R.string.enc_not_whole),
+            stringResource(if (view.signed) R.string.sig_not_whole_body else R.string.enc_not_whole_body),
+            action = stringResource(if (view.signed) R.string.sig_part_only else R.string.enc_part_only),
             onAction = { onEverything(false) },
         )
         return
@@ -152,8 +152,8 @@ fun PgpBanners(
         Banner(
             Icons.Outlined.Info,
             CtrlColors.AccentText,
-            stringResource(R.string.sig_part_shown),
-            stringResource(R.string.sig_part_shown_body),
+            stringResource(if (view.signed) R.string.sig_part_shown else R.string.enc_part_shown),
+            stringResource(if (view.signed) R.string.sig_part_shown_body else R.string.enc_part_shown_body),
             action = stringResource(R.string.sig_show_everything),
             onAction = { onEverything(true) },
         )

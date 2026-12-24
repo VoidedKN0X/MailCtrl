@@ -89,9 +89,11 @@ fun FoldersScreen() {
         value = accounts.associate { it.id to c.cache.folders(it.id) }
     }
     val settings by c.settings.settings.collectAsStateWithLifecycle()
+    val snoozed by c.snoozes.hidden.collectAsStateWithLifecycle()
     // Unread in "All inboxes": only the accounts that are in it (each account's own setting).
-    val allUnread by produceState(0, version, accounts) {
-        value = c.cache.inboxUnread(accounts.filter { it.unified }.ifEmpty { accounts }.map { it.id })
+    val allUnread by produceState(0, version, accounts, snoozed) {
+        val by = c.cache.inboxUnreadByAccount(snoozed)
+        value = accounts.filter { it.unified }.ifEmpty { accounts }.sumOf { by[it.id] ?: 0 }
     }
     val problems = remember { mutableStateMapOf<String, String>() }
     var refreshing by remember { mutableStateOf(false) }

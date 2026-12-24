@@ -33,7 +33,7 @@ data class PgpView(
     val smimeSignature: SmimeSigView? = null,
     /** The message was inside an S/MIME signature (opaque signed) and has been taken out of it. */
     val unwrapped: Boolean = false,
-    /** The signature is for a part of the message only, and just that part is in [body]: this is everything. */
+    /** Only the signed (or encrypted) part of the message is in [body]: this is everything. */
     val whole: MessageBody? = null,
     /** The signature can't be checked, and it is for a part of the message only: all of it is in [body]. */
     val partSigned: Boolean = false,
@@ -102,10 +102,10 @@ class MessageChecker(
         whole = if (more) body else null,
     )
 
-    /** An encrypted and signed part with something around it: that is only shown with the whole message. */
+    /** An encrypted (or signed) part with something around it: that is only shown with the whole message, and said. */
     private fun PgpView.apartFromOutside(): PgpView {
         val o = body.outside
-        if (o == null || !signed) return this
+        if (o == null || !(signed || encrypted)) return this
         val all = whole ?: body
         val html = if (all.html == null && o.html == null) null else htmlOf(o.html, o.text) + htmlOf(all.html, all.text)
         return copy(
@@ -201,7 +201,7 @@ class MessageChecker(
             is PgpPayload.SmimeSigned ->
                 PgpView(shown, encrypted = true, smime = true, smimeSignature = smimeCheck(signed.content, signed.signature).first).onlySigned(signed.inside, signed.more)
             is PgpPayload.SmimeOpaque -> smimeOpaque(shown, signed.data, encrypted = true)
-            else -> PgpView(shown, encrypted = true, smime = true)
+            else -> PgpView(shown, encrypted = true, smime = true).apartFromOutside()
         }
     }
 
