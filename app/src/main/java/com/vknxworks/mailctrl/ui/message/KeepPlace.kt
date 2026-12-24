@@ -10,6 +10,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.platform.LocalWindowInfo
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
@@ -19,15 +20,15 @@ import kotlin.coroutines.coroutineContext
 import kotlin.math.roundToInt
 
 /**
- * How far a message is scrolled, found again when its page is built anew (the phone is turned, or you come back from
- * writing an answer). Web views have no height until they have loaded, so an ordinary scroll state ends up at the top
- * then. The place is kept as a part of the whole: turned, the same text is higher or lower.
+ * How far a message is scrolled, found again when you come back from writing an answer (its page is built anew then, and
+ * web views have no height until they have loaded: an ordinary scroll state ends up at the top) and when the phone is
+ * turned. The place is kept as a part of the whole: turned, the same text is higher or lower.
  */
 @Composable
 fun rememberPlace(): ScrollState {
     val scroll = remember { ScrollState(0) }
     var place by rememberSaveable { mutableFloatStateOf(0f) }
-    LaunchedEffect(scroll) {
+    LaunchedEffect(LocalWindowInfo.current.containerSize.width) {
         val wanted = place
         if (wanted > 0f) withTimeoutOrNull(FIND_MS) {
             val finding = launch {

@@ -44,6 +44,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -147,6 +148,10 @@ private fun MainScaffold() {
         }
     }
 
+    // The pages move along between the two layouts below. Placed in each of them they would start from nothing every time
+    // the phone is turned: what you are writing gone from the screen, a message back at its top.
+    val pages = remember(navController) { movableContentOf { AppNavHost(navController) } }
+
     CompositionLocalProvider(LocalNavigator provides navigator) {
         BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).pulseGlow(LocalCtrlColors.current.isDark).windowInsetsPadding(sideInsets())) {
             val wide = maxWidth >= 600.dp
@@ -175,10 +180,10 @@ private fun MainScaffold() {
                         }
                         Spacer(Modifier.weight(1f))
                     }
-                    Box(Modifier.weight(1f).fillMaxHeight().navigationBarsPadding().imePadding()) { AppNavHost(navController) }
+                    Box(Modifier.weight(1f).fillMaxHeight().navigationBarsPadding().imePadding()) { pages() }
                 }
             } else {
-                PhoneLayout(navController, showTabs = selectedIndex >= 0, selectedIndex = selectedIndex, onSelect = ::selectTab)
+                PhoneLayout(pages, showTabs = selectedIndex >= 0, selectedIndex = selectedIndex, onSelect = ::selectTab)
             }
             // A message held for the Undo seconds: over every screen, above the bottom bar.
             UndoSendBar(
@@ -199,7 +204,7 @@ private fun MainScaffold() {
  */
 @Composable
 private fun PhoneLayout(
-    navController: NavHostController,
+    pages: @Composable () -> Unit,
     showTabs: Boolean,
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
@@ -211,7 +216,7 @@ private fun PhoneLayout(
         Box(Modifier.fillMaxSize()) {
             // Pushed screens stop above the navigation bar and the keyboard; the tabs scroll under the bar.
             Box(Modifier.fillMaxSize().then(if (showTabs) Modifier else Modifier.navigationBarsPadding().imePadding())) {
-                AppNavHost(navController)
+                pages()
             }
             Column(
                 Modifier
