@@ -170,6 +170,17 @@
     <string name="lock_too_easy">Zu leicht zu erraten. Versuche eine weniger offensichtliche PIN.</string>
     <string name="lock_too_many">Zu viele Versuche. Versuche es in %1$d s erneut</string>
     <string name="lock_use_fingerprint">Fingerabdruck verwenden</string>
+    <string name="lock_no_answer">Der sichere Speicher des Smartphones hat nicht geantwortet, deshalb konnte deine PIN nicht geprüft werden. Das zählt nicht als Fehlversuch. Versuche es gleich noch einmal. Passiert das immer wieder, starte das Smartphone neu.</string>
+    <string name="lock_key_lost">Deine PIN ist nicht falsch: Dieses Smartphone kann den sicheren Schlüssel dahinter nicht mehr verwenden. Das kann nach einem Smartphone-Update passieren. Deine Konten, Schlüssel und Entwürfe sind noch da.</string>
+    <string name="lock_key_lost_fingerprint">Entsperre mit deinem Fingerabdruck und wähle dann erneut eine PIN. Es darf dieselbe sein.</string>
+    <string name="lock_key_lost_forgot">Ein späteres Smartphone-Update kann den Schlüssel zurückbringen. Ohne ihn kommst du nur mit \"PIN vergessen?\" hinein. Dort steht zuerst, was verloren ginge.</string>
+    <string name="lock_key_still_lost">Der Schlüssel ist weiterhin nicht verwendbar.</string>
+    <string name="lock_try_again">Erneut versuchen</string>
+    <string name="lock_try_pin">Trotzdem die PIN eingeben</string>
+    <string name="lock_lost_fingerprint_changed">Auf diesem Smartphone wurde ein Fingerabdruck hinzugefügt oder entfernt, deshalb kann auch der Fingerabdruck die Sperre nicht öffnen.</string>
+    <string name="lock_lost_fingerprint_failed">Dein Fingerabdruck konnte die Sperre nicht öffnen. Es wurde nichts geändert. Versuche es erneut oder starte zuerst das Smartphone neu.</string>
+    <string name="lock_renew_title">Wähle deine PIN erneut</string>
+    <string name="lock_renew_intro">Der Fingerabdruck hat die Sperre geöffnet, und nichts ging verloren. Wähle eine PIN mit mindestens %1$d Ziffern; dieselbe wie bisher ist in Ordnung.</string>
     <string name="lock_use_pin">PIN verwenden</string>
     <string name="lock_wrong_pin">Falsche PIN</string>
     <string name="mark_all_read">Alle als gelesen markieren</string>

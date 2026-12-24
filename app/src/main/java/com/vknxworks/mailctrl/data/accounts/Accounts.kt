@@ -304,11 +304,35 @@ class AccountStore(context: Context, private val vault: LockVault) {
 
     fun get(id: String): Account? = current().firstOrNull { it.id == id }
 
-    /** The password, or null while it's sealed and MailCtrl is locked (or when there's none: see [needsPassword]). */
-    fun password(account: Account): String? {
-        if (account.secretEnc.isEmpty()) return null
-        val plain = KeystoreCrypto.decrypt(account.secretEnc) ?: return null
-        return if (LockVault.isSealed(plain)) vault.open(plain) else plain
+    /** What can be done with the saved password now. */
+    enum class PasswordState {
+        READABLE,
+
+        /** Sealed with the app PIN, and MailCtrl is locked. */
+        LOCKED,
+
+        /**
+         * There is none ("Forgot PIN?" removed it), or the phone can't open it, now or ever: it has to be typed again.
+         * What is saved stays until a new one takes its place.
+         */
+        UNREADABLE,
+    }
+
+    fun passwordState(account: Account): PasswordState = readPassword(account).first
+
+    /** The password, or null when it can't be read: see [passwordState]. */
+    fun password(account: Account): String? = readPassword(account).second
+
+    /** Both in one go: asking the secure hardware twice could give two answers. */
+    fun readPassword(account: Account): Pair<PasswordState, String?> {
+        val plain = account.secretEnc.takeIf { it.isNotEmpty() }?.let(KeystoreCrypto::decrypt) ?: return PasswordState.UNREADABLE to null
+        val password = if (LockVault.isSealed(plain)) vault.open(plain) else plain
+        return when {
+            password != null -> PasswordState.READABLE to password
+            vault.enabled && !vault.isOpen -> PasswordState.LOCKED to null
+            // Sealed with a PIN that isn't there any more.
+            else -> PasswordState.UNREADABLE to null
+        }
     }
 
     /** The password was removed ("Forgot PIN?") and has to be typed again. */
@@ -340,6 +364,14 @@ class AccountStore(context: Context, private val vault: LockVault) {
 
     suspend fun remove(id: String) = change {
         save(current().filterNot { it.id == id })
+    }
+
+    /** Passwords saved with the key of an earlier version are saved again with a newer one, while the old one still works. True when none are left. */
+    suspend fun renewKeys() = change {
+        val list = current()
+        val next = list.map { a -> KeystoreCrypto.renewed(a.secretEnc)?.let { a.copy(secretEnc = it) } ?: a }
+        if (next != list) save(next)
+        next.none { KeystoreCrypto.isOld(it.secretEnc) }
     }
 
     suspend fun move(id: String, up: Boolean) = change {

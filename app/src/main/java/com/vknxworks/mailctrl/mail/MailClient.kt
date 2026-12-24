@@ -413,8 +413,8 @@ class MailClient(private val context: Context, private val accounts: AccountStor
     }
 
     private fun passwordOf(a: Account): String {
-        if (accounts.needsPassword(a)) throw PasswordNeededException()
-        return accounts.password(a) ?: throw LockedException()
+        val (state, password) = accounts.readPassword(a)
+        return password ?: throw if (state == AccountStore.PasswordState.LOCKED) LockedException() else PasswordNeededException()
     }
 
     private fun connect(a: Account, password: String): IMAPStore {

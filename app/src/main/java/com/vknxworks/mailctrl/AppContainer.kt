@@ -169,6 +169,19 @@ class AppContainer(val context: Context) {
         vault.unfinishedReset?.let(::resetLock)
     }
 
+    /**
+     * A phone update can break the hardware key of earlier versions (made in the separate security chip). What was
+     * saved with it is saved again with a newer key while the old one still works. What can't be opened stays, and is
+     * tried again at every start. The message list's key and the kept messages' key move when they are first used.
+     */
+    suspend fun renewKeys() {
+        val done = context.getSharedPreferences("key_state", Context.MODE_PRIVATE)
+        if (done.getBoolean("renewed", false)) return
+        val all = listOf<suspend () -> Boolean>(accounts::renewKeys, pgpKeys::renewKeys, smimeCerts::renewKeys, drafts::renewKeys)
+            .map { step -> runCatching { step() }.getOrDefault(false) }
+        if (all.all { it }) done.edit().putBoolean("renewed", true).apply()
+    }
+
     /** Locked: wipe the key from memory and close mail connections. */
     fun onLocked() {
         vault.close()

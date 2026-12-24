@@ -22,6 +22,12 @@ class KeystoreKeyWrapper : KeyWrapper {
         return Base64.decode(inner, Base64.NO_WRAP)
     }
 
+    override fun renewed(wrapped: ByteArray): ByteArray? {
+        val text = String(wrapped, Charsets.US_ASCII)
+        if (!text.startsWith(PREFIX)) return null
+        return KeystoreCrypto.renewed(text.substring(PREFIX.length))?.let { (PREFIX + it).toByteArray(Charsets.US_ASCII) }
+    }
+
     private companion object {
         const val PREFIX = "MAILCTRL-KEY1:"
     }

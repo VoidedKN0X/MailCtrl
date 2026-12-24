@@ -50,6 +50,9 @@ class DraftStore(context: Context, private val vault: LockVault) {
     private val prefs = context.getSharedPreferences("drafts", Context.MODE_PRIVATE)
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
+    /** One change at a time. */
+    private val writing = Any()
+
     private val _drafts = MutableStateFlow<List<Draft>>(emptyList())
     /** The drafts that can be read now (all of them while unlocked), newest first. */
     val drafts: StateFlow<List<Draft>> = _drafts.asStateFlow()
@@ -82,10 +85,10 @@ class DraftStore(context: Context, private val vault: LockVault) {
 
     suspend fun save(d: Draft) = withContext(Dispatchers.IO) {
         if (d.isEmpty) {
-            prefs.edit().remove(d.id).commit()
+            synchronized(writing) { prefs.edit().remove(d.id).commit() }
         } else {
             val stored = encode(d.copy(updated = System.currentTimeMillis())) ?: return@withContext
-            prefs.edit().putString(d.id, stored).commit()
+            synchronized(writing) { prefs.edit().putString(d.id, stored).commit() }
         }
         reload()
     }
@@ -93,7 +96,7 @@ class DraftStore(context: Context, private val vault: LockVault) {
     fun get(id: String): Draft? = _drafts.value.firstOrNull { it.id == id }
 
     suspend fun delete(id: String) = withContext(Dispatchers.IO) {
-        prefs.edit().remove(id).commit()
+        synchronized(writing) { prefs.edit().remove(id).commit() }
         reload()
     }
 
@@ -103,6 +106,18 @@ class DraftStore(context: Context, private val vault: LockVault) {
         _drafts.value.filter { it.accountId == accountId }.forEach { edit.remove(it.id) }
         edit.commit()
         reload()
+    }
+
+    /**
+     * Saved with the key of an earlier version: saved again with a newer one, while the old one still works. A draft
+     * that was changed or sent meanwhile is left alone. True when none are left.
+     */
+    suspend fun renewKeys() = withContext(Dispatchers.IO) {
+        prefs.all.forEach { (k, v) ->
+            val new = (v as? String)?.let(KeystoreCrypto::renewed) ?: return@forEach
+            synchronized(writing) { if (prefs.getString(k, null) == v) prefs.edit().putString(k, new).commit() }
+        }
+        prefs.all.values.none { it is String && KeystoreCrypto.isOld(it) }
     }
 
     /** The app lock was turned on: seal every draft with the PIN. */
@@ -134,7 +149,8 @@ class DraftStore(context: Context, private val vault: LockVault) {
         val edit = prefs.edit()
         prefs.all.forEach { (k, v) ->
             val plain = (v as? String)?.let(KeystoreCrypto::decrypt)
-            if (plain == null || LockVault.isSealed(plain)) edit.remove(k)
+            // One the phone can't open now may open again later, and tells nothing until then: it stays.
+            if (plain != null && LockVault.isSealed(plain)) edit.remove(k)
         }
         edit.commit()
         reload()
