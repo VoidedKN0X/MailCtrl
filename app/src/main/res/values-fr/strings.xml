@@ -497,6 +497,11 @@
     <string name="enc_part_only">Partie chiffrée seule</string>
     <string name="enc_part_shown">Seule la partie chiffrée est affichée</string>
     <string name="enc_part_shown_body">Ce message contient autre chose, qui n\'était pas chiffré.</string>
+    <string name="remote_never">Les images d\'Internet restent bloquées ici : les charger pourrait révéler ce qui était chiffré.</string>
+    <string name="part_not_encrypted">Non chiffré</string>
+    <string name="quote_not_encrypted">Ceci n\'était pas chiffré :</string>
+    <string name="quote_encrypted">Ceci était chiffré :</string>
+    <string name="quote_files">Pièces jointes : %1$s</string>
     <string name="sig_part_only">Partie signée seulement</string>
     <string name="pgp_offer_title">La clé de l\'expéditeur est dans ce message</string>
     <string name="pgp_offer_replaces">Vous avez une autre clé pour cette adresse</string>

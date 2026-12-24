@@ -63,7 +63,14 @@ class MessageChecker(
     private val say: (Exception) -> String,
 ) {
     suspend fun read(body: MessageBody, key: UnlockedKey? = null): PgpView =
-        open(body, key).let { it.copy(partEncrypted = it.encrypted && it.whole != null && (it.partEncrypted || body.outside != null)) }
+        open(body, key).let {
+            val mixed = it.encrypted && it.whole != null && (it.partEncrypted || body.outside != null)
+            // S/MIME has no way to see that an encrypted message was changed on its way; only a good signature shows that.
+            val unsure = it.encrypted && it.smime
+            // With text that anyone could write next to text that was encrypted, nothing in there may go out.
+            val whole = it.whole?.copy(noRemote = mixed || unsure, apart = it.whole.apart.takeIf { mixed })
+            it.copy(body = it.body.copy(noRemote = unsure && !it.signed), whole = whole, partEncrypted = mixed)
+        }
 
     private suspend fun open(body: MessageBody, key: UnlockedKey?): PgpView = try {
         when (val p = body.pgp) {
@@ -92,8 +99,8 @@ class MessageChecker(
 
     /** The same for a signed text in the plain text, next to other text, an HTML version or files. */
     private fun PgpView.onlySignedText(text: String): PgpView {
-        val more = body.html != null || body.attachments.isNotEmpty() || body.text.orEmpty().trim() != text.trim()
-        return (if (signed) cut(Shown(text, null), more) else copy(partSigned = more && signature != null)).apartFromOutside()
+        val more = body.html.isNotEmpty() || body.attachments.isNotEmpty() || body.text.orEmpty().trim() != text.trim()
+        return (if (signed) cut(Shown(text, emptyList()), more) else copy(partSigned = more && signature != null)).apartFromOutside()
     }
 
     private fun PgpView.cut(inside: Shown, more: Boolean): PgpView = copy(
@@ -102,7 +109,7 @@ class MessageChecker(
             html = inside.html,
             attachments = if (body.decrypted) inside.attachments.map { it.copy(path = MessageReader.PGP_PATH + it.path) } else inside.attachments,
             inlineImages = inside.inlineImages,
-            hasRemoteContent = remote(inside.html),
+            hasRemoteContent = MessageReader.remote(inside.html),
         ),
         whole = if (more) body else null,
     )
@@ -114,12 +121,10 @@ class MessageChecker(
     private fun PgpView.apartFromOutside(): PgpView {
         val o = body.outside ?: return this
         val b = whole ?: body
-        val s = o + Shown(b.text, b.html, b.attachments, b.inlineImages)
-        val all = b.copy(text = s.text, html = s.html, attachments = s.attachments, inlineImages = s.inlineImages, hasRemoteContent = remote(s.html), outside = null)
+        val s = o + b.shown
+        val all = b.copy(text = s.text, html = s.html, attachments = s.attachments, inlineImages = s.inlineImages, hasRemoteContent = MessageReader.remote(s.html), outside = null, apart = o to b.shown)
         return if (signed || encrypted) copy(body = body.copy(outside = null), whole = all) else copy(body = all, partSigned = true)
     }
-
-    private fun remote(html: String?): Boolean = html != null && MessageReader.REMOTE.containsMatchIn(html)
 
     // ------------------------------------------------------------------ OpenPGP
 
@@ -156,9 +161,9 @@ class MessageChecker(
         val block = INLINE_BLOCK.find(p.text)?.value ?: return PgpView(body)
         // The text around the block, an HTML version that says more than that, and files weren't encrypted.
         val rest = (body.text ?: p.text).replaceFirst(block, "\n").lines().filter { it.isNotBlank() }.joinToString("\n").ifEmpty { null }
-        val html = body.html?.takeIf { words(it.replace(TAG, " ").replace(INLINE_BLOCK_ANYWHERE, " ")) != words(rest.orEmpty()) }
-        val around = if (rest == null && html == null && body.attachments.isEmpty()) null else Shown(rest, html, body.attachments, body.inlineImages)
-        val only = body.copy(text = null, html = null, attachments = emptyList(), inlineImages = emptyMap(), hasRemoteContent = false, outside = around)
+        val html = body.html.takeIf { l -> words(l.joinToString(" ") { it.replace(TAG, " ") }.replace(INLINE_BLOCK_ANYWHERE, " ")) != words(rest.orEmpty()) }.orEmpty()
+        val around = Shown(rest, html, body.attachments, body.inlineImages).takeIf { !it.isEmpty }
+        val only = body.copy(text = null, html = emptyList(), attachments = emptyList(), inlineImages = emptyMap(), hasRemoteContent = false, outside = around)
         val (locked, dec) = try {
             decrypt(only, block.toByteArray(Charsets.US_ASCII), key)
         } catch (e: PgpFailure) {

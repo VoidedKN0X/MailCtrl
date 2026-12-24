@@ -51,6 +51,16 @@ class MessageReader(private val tooLong: () -> String) {
     /** The parts of a multipart. Fails when it can't be read: a lost connection must not look like an empty message. */
     private fun children(p: Part): List<Part> = (p.content as? Multipart)?.let { mp -> (0 until mp.count).map(mp::getBodyPart) }.orEmpty()
 
+    /**
+     * The same, or null when a message that is all here can't be taken apart: its boundary is missing or never comes.
+     * It is then shown as the text it is.
+     */
+    private fun childrenOrNull(p: Part, here: Boolean): List<Part>? = try {
+        children(p)
+    } catch (e: Exception) {
+        if (here) null else throw e
+    }
+
     /** The type of a part, lower case. */
     private fun typeOf(p: Part): String = runCatching { ContentType(p.contentType).baseType.lowercase() }.getOrDefault("application/octet-stream")
 
@@ -99,7 +109,7 @@ class MessageReader(private val tooLong: () -> String) {
 
     /** A message's text, attachments and pictures, read from [source]: the parsed copy, or the server's message. */
     fun bodyFrom(h: MessageHeader, source: MimeMessage, raw: ByteArray?): MessageBody {
-        val parts = collectAll(source, "")
+        val parts = collectAll(source, "", here = raw != null)
         val pgp = pgpPayload(source, raw != null, parts)
         // Encrypted: the parts are just the version line and the encrypted blob, nothing to show yet.
         // What stands around it is kept apart: it wasn't encrypted, and has to be said.
@@ -109,7 +119,7 @@ class MessageReader(private val tooLong: () -> String) {
             parts.attachments.clear()
             parts.inlineImages.clear()
             parts.text = null
-            parts.html = null
+            parts.html = emptyList()
         }
         val html = parts.html
         val from = h.from?.email
@@ -124,7 +134,7 @@ class MessageReader(private val tooLong: () -> String) {
             text = parts.text,
             attachments = parts.attachments,
             inlineImages = parts.inlineImages,
-            hasRemoteContent = html != null && REMOTE.containsMatchIn(html),
+            hasRemoteContent = remote(html),
             unsubscribe = runCatching { source.getHeader("List-Unsubscribe")?.firstOrNull() }.getOrNull()?.let { unsubscribeLink(it) },
             pgp = pgp,
             autocrypt = runCatching { source.getHeader("Autocrypt")?.firstOrNull() }.getOrNull()?.take(AUTOCRYPT_MAX),
@@ -167,7 +177,7 @@ class MessageReader(private val tooLong: () -> String) {
         val content = PgpMime.signedContent(part, boundary) ?: return null
         val c = collectAll(MimeMessage(parseSession, ByteArrayInputStream(content)), PgpMime.childPath(path, 0))
         fun files(l: List<Attachment>) = l.map { it.path to it.name }
-        val more = c.text?.trim() != parts.text?.trim() || c.html?.trim() != parts.html?.trim() || files(c.attachments) != files(parts.attachments)
+        val more = c.text?.trim() != parts.text?.trim() || c.html.map(String::trim) != parts.html.map(String::trim) || files(c.attachments) != files(parts.attachments)
         return Triple(content, Shown(c.text, c.html, c.attachments, c.inlineImages), more)
     }
 
@@ -187,7 +197,7 @@ class MessageReader(private val tooLong: () -> String) {
         val firstLine = String(inner, 0, minOf(inner.size, 200), Charsets.ISO_8859_1).substringBefore('\n')
         // Some programs encrypt bare text instead of a MIME part.
         if (!Regex("^[A-Za-z][A-Za-z0-9-]*:").containsMatchIn(firstLine)) {
-            return original.copy(text = String(inner, Charsets.UTF_8), html = null, attachments = emptyList(), inlineImages = emptyMap(), hasRemoteContent = false, pgp = null, decrypted = true) to null
+            return original.copy(text = String(inner, Charsets.UTF_8), html = emptyList(), attachments = emptyList(), inlineImages = emptyMap(), hasRemoteContent = false, pgp = null, decrypted = true) to null
         }
         val msg = MimeMessage(parseSession, ByteArrayInputStream(inner))
         val parts = collectAll(msg, "")
@@ -207,7 +217,7 @@ class MessageReader(private val tooLong: () -> String) {
             text = parts.text,
             attachments = parts.attachments.map { it.copy(path = PGP_PATH + it.path) },
             inlineImages = parts.inlineImages,
-            hasRemoteContent = html != null && REMOTE.containsMatchIn(html),
+            hasRemoteContent = remote(html),
             pgp = null,
             decrypted = true,
             // Around a message inside a signature, in what was encrypted. (Files there can't be opened: they are only named.)
@@ -221,7 +231,7 @@ class MessageReader(private val tooLong: () -> String) {
     }
 
     private class Collected {
-        var html: String? = null
+        var html: List<String> = emptyList()
         var text: String? = null
         /** The first plain text on its own, for an inline signature, and its character set (to check it over the exact bytes). */
         var firstText: String? = null
@@ -235,8 +245,8 @@ class MessageReader(private val tooLong: () -> String) {
 
         fun around(): Shown? {
             val files = attachments.filter { it.path !in own }
-            if (text.isNullOrBlank() && html == null && files.isEmpty()) return null
-            return Shown(text, html, files, inlineImages.filterKeys { cid -> files.any { it.contentId == cid } })
+            if (text.isNullOrBlank() && html.isEmpty() && files.isEmpty()) return null
+            return Shown(text?.takeIf { it.isNotBlank() }, html, files, inlineImages.filterKeys { cid -> files.any { it.contentId == cid } })
         }
     }
 
@@ -250,20 +260,25 @@ class MessageReader(private val tooLong: () -> String) {
      * The text of a message, in order. Versions of the same text (multipart/alternative) are one piece; the texts
      * before and after a picture or a file, and a mailing list's footer, are pieces of their own.
      */
-    private fun pieces(p: Part, path: String, out: MutableList<Piece>, depth: Int) {
+    private fun pieces(p: Part, path: String, out: MutableList<Piece>, depth: Int, here: Boolean) {
         val type = typeOf(p)
         if (type.startsWith("multipart/")) {
-            val kids = if (depth > MAX_DEPTH) return else children(p)
+            if (depth > MAX_DEPTH) return
+            val kids = childrenOrNull(p, here)
+            if (kids == null) {
+                if (out.size < MAX_PIECES) out += Piece(text = path)
+                return
+            }
             // The parts of a multipart/related after the first belong to it (its pictures).
             if (type != "multipart/alternative" && type != "multipart/related") {
-                kids.forEachIndexed { i, c -> pieces(c, PgpMime.childPath(path, i), out, depth + 1) }
+                kids.forEachIndexed { i, c -> pieces(c, PgpMime.childPath(path, i), out, depth + 1, here) }
                 return
             }
             // Everything in here is one piece; where a version is itself in pieces, they stay together.
             val inner = mutableListOf<Piece>()
             kids.forEachIndexed { i, c ->
                 val own = mutableListOf<Piece>()
-                pieces(c, PgpMime.childPath(path, i), own, depth + 1)
+                pieces(c, PgpMime.childPath(path, i), own, depth + 1, here)
                 own.forEachIndexed { n, x ->
                     val have = inner.getOrNull(n)
                     if (have == null) {
@@ -284,43 +299,53 @@ class MessageReader(private val tooLong: () -> String) {
         if (type == "text/plain") out += Piece(text = path)
     }
 
-    /** Puts the pieces together. With HTML in one of them, the ones that only have plain text become HTML too. */
+    /** Puts the pieces in order. With HTML in one of them, the ones that only have plain text become pages too. */
     private fun join(plan: List<Piece>, out: Collected) {
         val list = plan.map { Triple(it.text?.let(out.texts::get), it.html?.let(out.texts::get), it.version) }.filter { it.first != null || it.second != null }
         if (list.size == 1) {
             out.text = list[0].first
-            out.html = list[0].second
+            out.html = listOfNotNull(list[0].second)
             return
         }
         val anyHtml = list.any { it.second != null }
-        val html = StringBuilder()
+        val html = mutableListOf<String>()
         val text = StringBuilder()
+        var length = 0L
         for ((t, h, version) in list) {
-            if (html.length + text.length + (t?.length ?: 0) + (h?.length ?: 0) > TEXT_MAX) break
-            if (h != null) html.append(h) else if (anyHtml && t != null && !version) html.append("<pre>${escaped(t)}</pre>")
+            length += (t?.length ?: 0) + (h?.length ?: 0)
+            if (length > TEXT_MAX) break
+            // Every page is a web view of its own: of very many, the rest is shown as text.
+            val page = h?.takeIf { html.size < PAGES_MAX } ?: t?.takeIf { anyHtml && !version }?.let(::textPage) ?: h?.let { textPage(it.replace(TAG, " ")) }
+            if (page != null) if (html.size <= PAGES_MAX) html += page else html[PAGES_MAX] += page
             if (t != null) {
                 if (text.isNotEmpty() && !text.endsWith("\n")) text.append('\n')
                 text.append(t)
             }
         }
-        if (anyHtml) out.html = html.toString()
+        out.html = html
         if (list.any { it.first != null }) out.text = text.toString()
     }
 
     /** Everything to show of [p]: a whole message, or (at [path]) one part of it. */
-    private fun collectAll(p: Part, path: String): Collected {
+    private fun collectAll(p: Part, path: String, here: Boolean = true): Collected {
         val out = Collected()
         val plan = mutableListOf<Piece>()
-        pieces(p, path, plan, 0)
-        collect(p, path, plan.flatMap { listOfNotNull(it.text, it.html) }.toSet(), out, 0)
+        pieces(p, path, plan, 0, here)
+        collect(p, path, plan.flatMap { listOfNotNull(it.text, it.html) }.toSet(), out, 0, here)
         if (out.texts.isNotEmpty()) join(plan, out)
         return out
     }
 
-    private fun collect(p: Part, path: String, wanted: Set<String>, out: Collected, depth: Int) {
+    private fun collect(p: Part, path: String, wanted: Set<String>, out: Collected, depth: Int, here: Boolean) {
         val type = typeOf(p)
         if (type.startsWith("multipart/")) {
-            if (depth <= MAX_DEPTH) children(p).forEachIndexed { i, c -> collect(c, PgpMime.childPath(path, i), wanted, out, depth + 1) }
+            if (depth > MAX_DEPTH) return
+            val kids = childrenOrNull(p, here)
+            if (kids == null) {
+                if (path in wanted) out.texts[path] = readText(p)
+                return
+            }
+            kids.forEachIndexed { i, c -> collect(c, PgpMime.childPath(path, i), wanted, out, depth + 1, here) }
             return
         }
         val cid = contentIdOf(p)
@@ -399,6 +424,13 @@ class MessageReader(private val tooLong: () -> String) {
         private const val TEXT_MAX = 6L * 1024 * 1024
         private const val MAX_PIECES = 40
         private const val MAX_DEPTH = 80
+        private const val PAGES_MAX = 20
+        private val TAG = Regex("<[^>]*>")
+
+        /** Plain text as an HTML page of its own. */
+        fun textPage(text: String): String = "<pre>${escaped(text)}</pre>"
+
+        fun remote(pages: List<String>): Boolean = pages.any(REMOTE::containsMatchIn)
 
         fun escaped(text: String): String = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 

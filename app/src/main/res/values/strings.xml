@@ -507,6 +507,11 @@
     <string name="enc_part_only">Encrypted part only</string>
     <string name="enc_part_shown">Only the encrypted part is shown</string>
     <string name="enc_part_shown_body">There is more in this message that wasn\'t encrypted.</string>
+    <string name="remote_never">Pictures from the internet stay blocked here: loading them could give away what was encrypted.</string>
+    <string name="part_not_encrypted">Not encrypted</string>
+    <string name="quote_not_encrypted">This was not encrypted:</string>
+    <string name="quote_encrypted">This was encrypted:</string>
+    <string name="quote_files">Attachments: %1$s</string>
     <string name="sig_part_only">Signed part only</string>
     <string name="pgp_offer_title">The sender\'s key is in this message</string>
     <string name="pgp_offer_replaces">You have a different key for this address</string>

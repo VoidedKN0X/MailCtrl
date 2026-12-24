@@ -497,6 +497,11 @@
     <string name="enc_part_only">Nur verschlüsselter Teil</string>
     <string name="enc_part_shown">Nur der verschlüsselte Teil wird gezeigt</string>
     <string name="enc_part_shown_body">In dieser Nachricht steht noch mehr, das nicht verschlüsselt war.</string>
+    <string name="remote_never">Bilder aus dem Internet bleiben hier blockiert: Sie zu laden könnte verraten, was verschlüsselt war.</string>
+    <string name="part_not_encrypted">Nicht verschlüsselt</string>
+    <string name="quote_not_encrypted">Das war nicht verschlüsselt:</string>
+    <string name="quote_encrypted">Das war verschlüsselt:</string>
+    <string name="quote_files">Anhänge: %1$s</string>
     <string name="sig_part_only">Nur der signierte Teil</string>
     <string name="pgp_offer_title">Der Schlüssel des Absenders ist in dieser Nachricht</string>
     <string name="pgp_offer_replaces">Du hast einen anderen Schlüssel für diese Adresse</string>

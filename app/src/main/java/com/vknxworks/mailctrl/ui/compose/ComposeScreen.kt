@@ -78,6 +78,7 @@ import com.vknxworks.mailctrl.mail.Attachment
 import com.vknxworks.mailctrl.mail.MessageBody
 import com.vknxworks.mailctrl.mail.OutgoingAttachment
 import com.vknxworks.mailctrl.mail.PgpPayload
+import com.vknxworks.mailctrl.mail.Shown
 import com.vknxworks.mailctrl.mail.hasControlChars
 import com.vknxworks.mailctrl.mail.withoutControlChars
 import com.vknxworks.mailctrl.pgp.KeyInfo
@@ -217,7 +218,7 @@ private suspend fun buildStart(context: Context, route: ComposeRoute, fallbackAc
             val original = c.lastOpened?.takeIf { it.header.accountId == account.id && it.header.folder == folder && it.header.uid == route.uid }
                 ?: c.mail.open(account.id, folder, route.uid, markRead = false)
             val h = original.header
-            val quotedText = plainText(original)
+            val quotedText = quotable(context, original)
             // An encrypted message is answered (and forwarded) encrypted, when the account has a key.
             val wasEncrypted = original.decrypted || original.pgp is PgpPayload.Encrypted || original.pgp is PgpPayload.InlineEncrypted ||
                 original.pgp is PgpPayload.SmimeEncrypted
@@ -320,10 +321,23 @@ private fun prefixed(subject: String, prefix: String, existing: List<String>): S
 // A name from a received message can hide a line break in it; it never goes into the recipient fields.
 private fun Address.formatted(): String = if (name.isBlank()) email else "${name.replace("\"", "").withoutControlChars()} <$email>"
 
-/** The message as plain text, for quoting: its text version, or the HTML version without the markup. */
-private fun plainText(body: MessageBody): String {
-    body.text?.takeIf { it.isNotBlank() }?.let { return it }
-    val html = body.html ?: return ""
+/**
+ * The message as plain text, for quoting. What wasn't encrypted next to what was is said to be that: who gets the
+ * answer can't see it any more.
+ */
+private fun quotable(context: Context, body: MessageBody): String {
+    val (outside, inside) = body.apart ?: return plainText(body.shown)
+    fun part(title: Int, s: Shown): String {
+        val files = s.files().joinToString(", ") { it.name.withoutControlChars() }
+        return listOf("[${context.getString(title)}]", plainText(s), if (files.isEmpty()) "" else context.getString(R.string.quote_files, files)).filter { it.isNotEmpty() }.joinToString("\n")
+    }
+    return part(R.string.quote_not_encrypted, outside) + "\n\n" + part(R.string.quote_encrypted, inside)
+}
+
+/** Its text version, or the HTML version without the markup. */
+private fun plainText(s: Shown): String = s.text?.takeIf { it.isNotBlank() }?.trimEnd() ?: s.html.joinToString("\n") { plainText(it) }
+
+private fun plainText(html: String): String {
     val stripped = html
         .replace(Regex("(?is)<(head|style|script|title)[^>]*>.*?</\\1>"), "")
         .replace(Regex("(?is)<!--.*?-->"), "")

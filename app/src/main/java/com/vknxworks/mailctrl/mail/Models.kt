@@ -89,16 +89,25 @@ data class Attachment(
 /** What one part of a message shows by itself: its text, pictures and attachments. */
 data class Shown(
     val text: String?,
-    val html: String?,
+    /** Each a page of its own: see [MessageBody.html]. */
+    val html: List<String>,
     val attachments: List<Attachment> = emptyList(),
     val inlineImages: Map<String, String> = emptyMap(),
 ) {
+    val isEmpty: Boolean get() = text == null && html.isEmpty() && attachments.isEmpty()
+
     operator fun plus(o: Shown): Shown {
-        val h = if (html == null && o.html == null) null else asHtml() + o.asHtml()
+        val h = if (html.isEmpty() && o.html.isEmpty()) emptyList() else pages() + o.pages()
         return Shown(listOfNotNull(text, o.text).joinToString("\n").ifEmpty { null }, h, attachments + o.attachments, inlineImages + o.inlineImages)
     }
 
-    private fun asHtml() = html ?: text?.let { "<pre>${MessageReader.escaped(it)}</pre>" }.orEmpty()
+    private fun pages() = html.ifEmpty { listOfNotNull(text?.let(MessageReader::textPage)) }
+
+    /** What is listed under it: every attachment, except the pictures its text really shows. */
+    fun files(): List<Attachment> {
+        val used = html.flatMap { h -> CID.findAll(h).flatMap { cidNames(it.groupValues[1]) } }.toHashSet<String?>()
+        return attachments.filterNot { it.isInline && it.contentId in used && inlineImages.containsKey(it.contentId) }
+    }
 }
 
 /** A message as opened: headers, text and attachments. */
@@ -109,8 +118,11 @@ data class MessageBody(
     val replyTo: List<Address>,
     val messageId: String?,
     val references: String?,
-    /** The HTML version, if the message has one. */
-    val html: String?,
+    /**
+     * The HTML version, if the message has one: pages that are never put into one document. What one of them leaves
+     * open (a tag, a quote, a style) could swallow the next, and send it along with the address of a picture.
+     */
+    val html: List<String>,
     /** The plain-text version, if the message has one. */
     val text: String?,
     val attachments: List<Attachment>,
@@ -130,12 +142,22 @@ data class MessageBody(
     val smimeEncrypted: Boolean = false,
     /** What stood around the encrypted part of the message, which isn't shown with it. */
     val outside: Shown? = null,
+    /** The whole of a message of which only a part was encrypted: what wasn't, and what was, to tell them apart. */
+    val apart: Pair<Shown, Shown>? = null,
+    /** Nothing from the internet may load, not even by a tap: it could carry away what was encrypted. */
+    val noRemote: Boolean = false,
 ) {
-    /** What is listed under the message: every attachment, except the pictures its text really shows. */
-    fun files(): List<Attachment> {
-        val used = CID.findAll(html.orEmpty()).flatMapTo(HashSet<String?>()) { cidNames(it.groupValues[1]) }
-        return attachments.filterNot { it.isInline && it.contentId in used && inlineImages.containsKey(it.contentId) }
-    }
+    val shown: Shown get() = Shown(text, html, attachments, inlineImages)
+
+    /** What is listed under the message. */
+    fun files(): List<Attachment> = shown.files()
+
+    /**
+     * Whether pictures from the internet load. [auto]: you chose that, for all mail or for this sender; [tapped]:
+     * for this message. The From of a mail proves nothing, so in one that was encrypted only a tap counts, and where
+     * they could carry away what was encrypted, nothing does.
+     */
+    fun remoteAllowed(auto: Boolean, tapped: Boolean): Boolean = !noRemote && (tapped || auto && !decrypted)
 }
 
 /** cid: links to pictures sent inside the message. */

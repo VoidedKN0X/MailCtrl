@@ -498,6 +498,11 @@
     <string name="enc_part_only">Alleen versleuteld deel</string>
     <string name="enc_part_shown">Alleen het versleutelde deel is te zien</string>
     <string name="enc_part_shown_body">Er staat meer in dit bericht dat niet versleuteld was.</string>
+    <string name="remote_never">Afbeeldingen van internet blijven hier geblokkeerd: ze laden kan prijsgeven wat versleuteld was.</string>
+    <string name="part_not_encrypted">Niet versleuteld</string>
+    <string name="quote_not_encrypted">Dit was niet versleuteld:</string>
+    <string name="quote_encrypted">Dit was versleuteld:</string>
+    <string name="quote_files">Bijlagen: %1$s</string>
     <string name="sig_part_only">Alleen het ondertekende deel</string>
     <string name="pgp_offer_title">De sleutel van de afzender zit in dit bericht</string>
     <string name="pgp_offer_replaces">Je hebt een andere sleutel voor dit adres</string>
