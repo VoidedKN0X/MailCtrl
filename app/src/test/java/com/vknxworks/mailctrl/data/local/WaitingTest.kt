@@ -38,7 +38,7 @@ class WaitingTest {
         // Android ends MailCtrl before the server got all of it: it can simply go out the next time.
         assertFalse(outbox().begin("d1")!!.first.handed)
         // The server has all of it, and MailCtrl is ended before the answer comes.
-        first.handed("d1")
+        assertTrue(first.handed("d1"))
         val again = outbox()
         assertTrue(again.begin("d1")!!.first.handed)
         // It's then told so, and waits for "Send now".
@@ -101,5 +101,77 @@ class WaitingTest {
         assertEquals(d, json.decodeFromString(Draft.serializer(), json.encodeToString(Draft.serializer(), d)))
         // One of an earlier version has none.
         assertEquals(emptyList<Any>(), json.decodeFromString(Draft.serializer(), """{"id":"d","accountId":"a","subject":"x"}""").files)
+    }
+
+    @Test
+    fun onlyTheLastOfOppositesCounts() = runBlocking {
+        val star = Change("a", "INBOX", 7, listOf(1), Change.What.FLAGGED)
+        val unstar = star.copy(what = Change.What.UNFLAGGED)
+        listOf(star, unstar, star).forEach { assertTrue(pending().add(it)) }
+        assertEquals(listOf(star), pending().all())
+        // The same with read and unread, which has nothing to do with the star.
+        val unread = star.copy(what = Change.What.UNSEEN)
+        listOf(unread, unread.copy(what = Change.What.SEEN), unread).forEach { assertTrue(pending().add(it)) }
+        assertEquals(listOf(star, unread), pending().all())
+        // Only for the messages it is about, in their own folder.
+        assertTrue(pending().add(star.copy(uids = listOf(1, 2, 3))))
+        assertTrue(pending().add(unstar.copy(uids = listOf(2))))
+        assertTrue(pending().add(unstar.copy(folder = "Sent", uids = listOf(3))))
+        assertEquals(
+            listOf(unread, star.copy(uids = listOf(1, 3)), unstar.copy(uids = listOf(2)), unstar.copy(folder = "Sent", uids = listOf(3))),
+            pending().all(),
+        )
+    }
+
+    @Test
+    fun whatIsHandedOverIsNotedOrItStops() = runBlocking {
+        assertTrue(outbox().add(item, "raw".toByteArray()))
+        val o = outbox()
+        o.begin("d1")
+        // Nothing can be written: a folder stands where the new list has to go.
+        val inTheWay = File(dir, "outbox/outbox.bin.tmp/x").apply { mkdirs() }
+        assertFalse(o.handed("d1"))
+        inTheWay.parentFile!!.deleteRecursively()
+        assertFalse(outbox().begin("d1")!!.first.handed)
+        assertTrue(o.handed("d1"))
+        assertTrue(outbox().begin("d1")!!.first.handed)
+    }
+
+    @Test
+    fun aSentMessageOnlyWaitsForItsCopy() = runBlocking {
+        assertTrue(outbox().add(item, "raw".toByteArray()))
+        val o = outbox()
+        o.begin("d1")
+        assertTrue(o.handed("d1"))
+        o.accepted("d1", 99)
+        // MailCtrl ends here: the next start knows it went out, and that nothing is unsure.
+        val again = outbox().begin("d1")!!.first
+        assertEquals(99L, again.sentAt)
+        assertFalse(again.handed)
+        // Also after "Send now" on it.
+        outbox().reschedule("d1", 5)
+        assertEquals(99L, outbox().begin("d1")!!.first.sentAt)
+    }
+
+    /** An earlier version deleted the file before it put the new one there, and could be left with only the latter. */
+    @Test
+    fun theOnlyCopyLeftIsUsedAndNeverWrittenOver() = runBlocking {
+        assertTrue(outbox().add(item, "raw".toByteArray()))
+        val list = File(dir, "outbox/outbox.bin")
+        val msg = File(dir, "outbox/d1.msg")
+        assertTrue(list.renameTo(File(list.path + ".tmp")) && msg.renameTo(File(msg.path + ".tmp")))
+        assertArrayEquals("raw".toByteArray(), outbox().begin("d1")!!.second)
+        assertTrue(list.isFile && msg.isFile)
+
+        assertTrue(pending().add(change))
+        val f = File(dir, "pending.bin")
+        val tmp = File(dir, "pending.bin.tmp")
+        val bytes = f.readBytes().also { it[it.size - 1] = (it[it.size - 1] + 1).toByte() }
+        f.delete()
+        tmp.writeBytes(bytes)
+        // This one doesn't open (now): a new list doesn't take its place.
+        assertTrue(pending().add(change.copy(uids = listOf(9))))
+        assertArrayEquals(bytes, dir.listFiles()!!.single { it.name.startsWith("pending.bin.tmp.left-") }.readBytes())
+        assertEquals(1, pending().all().size)
     }
 }

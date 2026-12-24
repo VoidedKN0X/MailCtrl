@@ -134,8 +134,8 @@ class MailActions(
         refreshFolders(accountId)
     }
 
-    private inline fun groups(headers: Collection<MessageHeader>, block: (String, String, List<Long>) -> Unit) {
-        headers.groupBy { it.accountId to it.folder }.forEach { (key, list) -> block(key.first, key.second, list.map { it.uid }) }
+    private inline fun groups(headers: Collection<MessageHeader>, block: (String, String, List<Long>, List<MessageHeader>) -> Unit) {
+        headers.groupBy { it.accountId to it.folder }.forEach { (key, list) -> block(key.first, key.second, list.map { it.uid }, list) }
     }
 
     private suspend fun onServer(accountId: String, folder: String, block: suspend () -> Unit) {
@@ -186,14 +186,23 @@ class MailActions(
     private fun later(e: Throwable): Boolean =
         Handover.unreachable(e) || e is LockedException || e is PasswordNeededException || e is AuthException || e is UntrustedCertificateException
 
-    /** Does what waits for every account, for as far as possible. True when nothing is left. */
-    suspend fun catchUpAll(): Boolean {
-        pending.all().map { it.accountId }.distinct().forEach { runCatching { catchUp(it) } }
-        return pending.all().isEmpty()
-    }
+    /**
+     * Does what waits for every account, for as far as possible. False when it's worth trying again soon: not after a
+     * refused sign-in, which is only repeated when you refresh (servers lock an account after too many).
+     */
+    suspend fun catchUpAll(): Boolean = pending.all().map { it.accountId }.distinct()
+        .mapNotNull { runCatching { catchUp(it) }.exceptionOrNull() }.none(Handover::unreachable)
 
     /** On the server now, or, without a connection, as soon as there is one. The list on the phone shows it already. */
-    private suspend fun change(accountId: String, folder: String, uids: List<Long>, what: Change.What, target: String? = null) {
+    private suspend fun change(
+        accountId: String,
+        folder: String,
+        uids: List<Long>,
+        what: Change.What,
+        target: String? = null,
+        /** The messages as they were in the list, for when it is refused. */
+        before: List<MessageHeader> = emptyList(),
+    ) {
         val c = Change(accountId, folder, validity(accountId, folder), uids, what, target)
         try {
             // First what still waits, so everything happens in the order you did it.
@@ -206,17 +215,19 @@ class MailActions(
                 onWaiting()
                 return
             }
+            // Still as it was on the server: shown like that, also when it can't be asked. A refresh corrects the rest.
+            runCatching { cache.putOlder(before) }
             runCatching { refresh(accountId, folder) }
             throw e
         }
     }
 
-    suspend fun setSeen(headers: Collection<MessageHeader>, seen: Boolean) = groups(headers) { acc, folder, uids ->
+    suspend fun setSeen(headers: Collection<MessageHeader>, seen: Boolean) = groups(headers) { acc, folder, uids, _ ->
         cache.setFlags(acc, folder, uids, seen = seen)
         change(acc, folder, uids, if (seen) Change.What.SEEN else Change.What.UNSEEN)
     }
 
-    suspend fun setFlagged(headers: Collection<MessageHeader>, flagged: Boolean) = groups(headers) { acc, folder, uids ->
+    suspend fun setFlagged(headers: Collection<MessageHeader>, flagged: Boolean) = groups(headers) { acc, folder, uids, _ ->
         cache.setFlags(acc, folder, uids, flagged = flagged)
         change(acc, folder, uids, if (flagged) Change.What.FLAGGED else Change.What.UNFLAGGED)
     }
@@ -246,14 +257,14 @@ class MailActions(
     }
 
     /** Hides messages from the list before the server is asked (for Undo). */
-    suspend fun hide(headers: Collection<MessageHeader>) = groups(headers) { acc, folder, uids -> cache.remove(acc, folder, uids) }
+    suspend fun hide(headers: Collection<MessageHeader>) = groups(headers) { acc, folder, uids, _ -> cache.remove(acc, folder, uids) }
 
     /** Puts hidden messages back (Undo). */
     suspend fun unhide(headers: Collection<MessageHeader>) = cache.putOlder(headers.toList())
 
-    suspend fun delete(headers: Collection<MessageHeader>) = groups(headers) { acc, folder, uids ->
+    suspend fun delete(headers: Collection<MessageHeader>) = groups(headers) { acc, folder, uids, list ->
         cache.remove(acc, folder, uids)
-        change(acc, folder, uids, Change.What.DELETE)
+        change(acc, folder, uids, Change.What.DELETE, before = list)
     }
 
     /** Whether messages of this account can be archived (it has an Archive or All Mail folder). */
@@ -262,25 +273,25 @@ class MailActions(
         return target != folder
     }
 
-    suspend fun archive(headers: Collection<MessageHeader>) = groups(headers) { acc, folder, uids ->
+    suspend fun archive(headers: Collection<MessageHeader>) = groups(headers) { acc, folder, uids, list ->
         val target = accounts.get(acc)?.archiveFolder ?: return@groups
         if (target == folder) return@groups
         cache.remove(acc, folder, uids)
-        change(acc, folder, uids, Change.What.MOVE, target)
+        change(acc, folder, uids, Change.What.MOVE, target, list)
     }
 
-    suspend fun move(headers: Collection<MessageHeader>, target: String) = groups(headers) { acc, folder, uids ->
+    suspend fun move(headers: Collection<MessageHeader>, target: String) = groups(headers) { acc, folder, uids, list ->
         if (target == folder) return@groups
         cache.remove(acc, folder, uids)
-        change(acc, folder, uids, Change.What.MOVE, target)
+        change(acc, folder, uids, Change.What.MOVE, target, list)
     }
 
     /** Moves to the account's Junk folder. */
-    suspend fun junk(headers: Collection<MessageHeader>) = groups(headers) { acc, folder, uids ->
+    suspend fun junk(headers: Collection<MessageHeader>) = groups(headers) { acc, folder, uids, list ->
         val target = accounts.get(acc)?.junkFolder ?: return@groups
         if (target == folder) return@groups
         cache.remove(acc, folder, uids)
-        change(acc, folder, uids, Change.What.MOVE, target)
+        change(acc, folder, uids, Change.What.MOVE, target, list)
     }
 
     suspend fun emptyFolder(accountId: String, folder: String) {

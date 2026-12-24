@@ -381,6 +381,7 @@ class MailClient(private val context: Context, private val accounts: AccountStor
         while (cause != null) {
             when (cause) {
                 is AuthenticationFailedException -> return authError(cause.message, e)
+                is NotNotedException -> return MailException(str(R.string.send_not_noted), e)
                 is UnknownHostException -> return MailException(str(R.string.error_unknown_host), e)
                 is SocketTimeoutException -> return MailException(str(R.string.error_timeout), e)
                 is ConnectException, is NoRouteToHostException -> return MailException(str(R.string.error_connect), e)
@@ -1567,35 +1568,14 @@ class MailClient(private val context: Context, private val accounts: AccountStor
         if (values.any { it.hasControlChars() }) throw MailException(str(R.string.error_control_chars))
     }
 
-    /**
-     * Sends [out] from account [accountId]. Returns false when it was sent but the copy for the Sent folder
-     * couldn't be saved (the mail itself is gone either way).
-     */
-    suspend fun send(accountId: String, out: OutgoingMessage): Boolean = withContext(Dispatchers.IO) {
-        val a = accounts.get(accountId) ?: throw MailException(str(R.string.error_no_account))
-        requireCleanHeaders(a, out)
-        val password = passwordOf(a)
-        val trust = ServerTrust.forServer(a.smtp.host, a.trustedCerts).also { it.clearRejection() }
-        val (session, proto) = session(a.smtp, smtp = true, trust = trust, from = a.sender(out.from).email)
-        val mime = try {
-            build(session, a, out)
-        } catch (e: PgpFailure) {
-            throw MailException(e.friendly(), e)
-        } catch (e: SmimeFailure) {
-            throw MailException(e.friendly(), e)
-        } catch (e: Exception) {
-            throw MailException(str(R.string.error_build), e)
-        }
-        deliver(a, password, session, proto, trust, mime, mime.allRecipients)
-        saveSent(a, mime)
-    }
-
     /** Hands [mime] to the mail server. Throws [MaybeSentException] when it may have gone out all the same. */
-    private fun deliver(a: Account, password: String, session: Session, proto: String, trust: ServerTrust, mime: HandedMessage, to: Array<javax.mail.Address>) {
+    private fun deliver(a: Account, password: String, session: Session, proto: String, trust: ServerTrust, mime: HandedMessage, to: Array<javax.mail.Address>, onAccepted: () -> Unit) {
         val t = session.getTransport(proto)
         try {
             t.connect(a.smtp.host, a.smtp.port, a.smtp.username, password)
             t.sendMessage(mime, to)
+            // Before saying goodbye to the server, which can take a while.
+            runCatching(onAccepted)
         } catch (e: Exception) {
             if (mime.handed && !Handover.refused(e)) throw MaybeSentException(str(R.string.later_maybe_sent), e)
             throw translate(e, trust)
@@ -1605,10 +1585,10 @@ class MailClient(private val context: Context, private val accounts: AccountStor
     }
 
     /** Keeps a copy of a sent message in the Sent folder, when the account wants that. False when it couldn't. */
-    private suspend fun saveSent(a: Account, mime: MimeMessage): Boolean {
+    private suspend fun saveSent(a: Account, mime: MimeMessage, again: Boolean = false): Boolean {
         if (!a.saveSent) return true
         val sent = a.sentFolder ?: return false
-        var tried = false
+        var tried = again
         return runCatching {
             // On the sync connection, which has no folder open, so appending needs no extra sign-in.
             withStore(a.id, Lane.SYNC) { _, link ->
@@ -1647,9 +1627,10 @@ class MailClient(private val context: Context, private val accounts: AccountStor
     /**
      * Sends a message made by [prepare], with the date of now. Its content isn't touched, so a signature made
      * when it was prepared still matches. Returns false when it was sent but the copy for the Sent folder
-     * couldn't be saved. [onHanded]: all of it was written to the server; from here on it may go out.
+     * couldn't be saved. [onHanded]: all of it was written to the server; from here on it may go out, unless this throws a
+     * [NotNotedException]. [onAccepted]: the server took it.
      */
-    suspend fun sendPrepared(accountId: String, raw: ByteArray, onHanded: (() -> Unit)? = null): Boolean = withContext(Dispatchers.IO) {
+    suspend fun sendPrepared(accountId: String, raw: ByteArray, onHanded: () -> Unit, onAccepted: () -> Unit): Boolean = withContext(Dispatchers.IO) {
         val a = accounts.get(accountId) ?: throw MailException(str(R.string.error_no_account))
         val password = passwordOf(a)
         val trust = ServerTrust.forServer(a.smtp.host, a.trustedCerts).also { it.clearRejection() }
@@ -1665,8 +1646,15 @@ class MailClient(private val context: Context, private val accounts: AccountStor
         val recipients = mime.allRecipients
         if (recipients == null || recipients.isEmpty()) throw MailException(str(R.string.no_recipient))
         mime.onHanded = onHanded
-        deliver(a, password, session, proto, trust, mime, recipients)
+        deliver(a, password, session, proto, trust, mime, recipients, onAccepted)
         saveSent(a, mime)
+    }
+
+    /** Puts the copy of a message that went out [at] in the Sent folder, when it isn't there yet. False when it couldn't. */
+    suspend fun saveCopy(accountId: String, raw: ByteArray, at: Long): Boolean = withContext(Dispatchers.IO) {
+        val a = accounts.get(accountId) ?: return@withContext false
+        val mime = MimeMessage(reader.parseSession, ByteArrayInputStream(raw)).apply { setHeader("Date", MailDateFormat().format(Date(at))) }
+        saveSent(a, mime, again = true)
     }
 
     /** The bytes of an attachment, for forwarding it. */

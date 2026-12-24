@@ -105,7 +105,7 @@ fun LaterScreen() {
                             listOfNotNull(
                                 stringResource(R.string.to_line, to.ifBlank { "—" }),
                                 item.error
-                                    ?: if (item.sendAt <= now) stringResource(R.string.later_waiting) else stringResource(R.string.later_at, shortWhen(context, item.sendAt)),
+                                    ?: if (item.sentAt != null) stringResource(R.string.sent_copy_later) else if (item.sendAt <= now) stringResource(R.string.later_waiting) else stringResource(R.string.later_at, shortWhen(context, item.sendAt)),
                                 account?.takeIf { accounts.size > 1 },
                             ).joinToString("\n"),
                             icon = Icons.Outlined.Schedule,
@@ -146,16 +146,16 @@ fun LaterScreen() {
 
     cancelling?.let { item ->
         ConfirmDialog(
-            stringResource(R.string.later_cancel_title),
-            stringResource(if (item.draft.filesKept) R.string.later_cancel_body else R.string.later_cancel_body_old),
-            stringResource(R.string.later_cancel),
+            stringResource(if (item.sentAt != null) R.string.sent_remove_title else R.string.later_cancel_title),
+            stringResource(if (item.sentAt != null) R.string.sent_remove_body else if (item.draft.filesKept) R.string.later_cancel_body else R.string.later_cancel_body_old),
+            stringResource(if (item.sentAt != null) R.string.sent_remove else R.string.later_cancel),
             onDismiss = { cancelling = null },
         ) {
             cancelling = null
             c.runTask {
                 val draft = c.takeBack(item.id)
                 if (draft == null) {
-                    Toast.makeText(context, gone, Toast.LENGTH_LONG).show()
+                    if (item.sentAt == null) Toast.makeText(context, gone, Toast.LENGTH_LONG).show()
                 } else {
                     nav.navigate(ComposeRoute(mode = ComposeMode.DRAFT, draftId = draft.id, accountId = draft.accountId))
                 }

@@ -29,6 +29,8 @@ import com.vknxworks.mailctrl.mail.MessageHeader
 import com.vknxworks.mailctrl.mail.OutgoingAttachment
 import com.vknxworks.mailctrl.mail.OutgoingMessage
 import com.vknxworks.mailctrl.notify.LaterWork
+import com.vknxworks.mailctrl.notify.SendEnd
+import com.vknxworks.mailctrl.notify.Sending
 import com.vknxworks.mailctrl.notify.Notifier
 import com.vknxworks.mailctrl.pgp.UnlockedKey
 import com.vknxworks.mailctrl.ui.components.friendlyMessage
@@ -236,6 +238,11 @@ class AppContainer(val context: Context) {
     suspend fun takeBack(id: String): Draft? {
         if (pendingUndo.value?.id == id) pendingUndo.value = null
         val waiting = outbox.load().firstOrNull { it.id == id } ?: return null
+        // It went out, only its copy in the Sent folder isn't there: nothing to send again.
+        if (waiting.sentAt != null) {
+            if (outbox.cancel(id) != null) LaterWork.cancelSend(context, id)
+            return null
+        }
         draftFiles.hold(id)
         try {
             // A draft first: a message that can't be kept as one goes on waiting.
@@ -250,6 +257,26 @@ class AppContainer(val context: Context) {
         }
         LaterWork.cancelSend(context, id)
         return waiting.draft
+    }
+
+    /**
+     * Sends the waiting message [id] right now, and says how that went. WorkManager takes over when it has to be tried
+     * again, or when MailCtrl is ended meanwhile.
+     */
+    private suspend fun sendWaiting(id: String) {
+        LaterWork.send(context, id, System.currentTimeMillis() + TAKE_OVER_MS)
+        val r = Sending.send(context, this, id, tries = 0)
+        if (r.end == SendEnd.LATER || r.end == SendEnd.COPY_LATER) LaterWork.send(context, id, System.currentTimeMillis()) else LaterWork.cancelSend(context, id)
+        // It certainly didn't go out: a draft again, to change what is wrong.
+        val back = r.end == SendEnd.FAILED && runCatching { takeBack(id) }.getOrNull() != null
+        val say = when (r.end) {
+            SendEnd.SENT -> str(R.string.sent)
+            SendEnd.SENT_NO_COPY -> str(R.string.sent_no_copy)
+            SendEnd.COPY_LATER -> str(R.string.sent_copy_later)
+            SendEnd.LATER -> str(R.string.send_waiting)
+            else -> r.error?.let { if (back) str(R.string.send_failed, it) else it } ?: return
+        }
+        withContext(Dispatchers.Main) { Toast.makeText(context, say, if (r.end == SendEnd.SENT) Toast.LENGTH_SHORT else Toast.LENGTH_LONG).show() }
     }
 
     /** Sends a waiting message now instead of at its time. */
@@ -336,19 +363,19 @@ class AppContainer(val context: Context) {
                         from = draft.from,
                         protectSubject = options.encryptSubject,
                     )
-                // Sent later, or held for the Undo seconds: put together now (signed or encrypted now) and kept
-                // encrypted on the phone until its time, when Android's WorkManager sends it.
+                // Put together now (signed or encrypted now) and kept encrypted on the phone until it's gone. Sent
+                // later, or held for the Undo seconds: Android's WorkManager sends it at its time.
                 val now = System.currentTimeMillis()
-                val at = sendAt ?: if (options.undoSend > 0) now + options.undoSend * 1000L else null
-                var waiting = false
-                if (at != null) {
-                    val raw = mail.prepare(draft.accountId, out)
-                    waiting = outbox.add(OutboxItem(draft.id, draft.accountId, draft, at, now, undo = sendAt == null), raw)
-                    // It can't be kept encrypted on this phone: a scheduled message isn't sent early instead.
-                    if (!waiting && sendAt != null) throw IllegalStateException(str(R.string.later_cant_keep))
+                val at = sendAt ?: (now + options.undoSend * 1000L)
+                val raw = mail.prepare(draft.accountId, out)
+                // It can't be kept on this phone: then nothing could tell whether it went out when MailCtrl is ended.
+                if (!outbox.add(OutboxItem(draft.id, draft.accountId, draft, at, now, undo = sendAt == null), raw)) {
+                    throw IllegalStateException(str(if (sendAt != null) R.string.later_cant_keep else R.string.send_cant_keep))
                 }
-                if (waiting && at != null) {
-                    drafts.delete(draft.id)
+                drafts.delete(draft.id)
+                if (sendAt == null && options.undoSend == 0) {
+                    sendWaiting(draft.id)
+                } else {
                     LaterWork.send(context, draft.id, at)
                     if (sendAt == null) {
                         pendingUndo.value = PendingUndo(draft.id, draft.accountId, at)
@@ -356,14 +383,6 @@ class AppContainer(val context: Context) {
                         withContext(Dispatchers.Main) {
                             Toast.makeText(context, str(R.string.later_scheduled, fullTime(context, at)), Toast.LENGTH_LONG).show()
                         }
-                    }
-                } else {
-                    val savedSent = mail.send(draft.accountId, out)
-                    drafts.delete(draft.id)
-                    // It's gone: a hiccup in what follows must not report it as not sent.
-                    runCatching { afterSent(draft) }
-                    withContext(Dispatchers.Main) {
-                        Toast.makeText(context, str(if (savedSent) R.string.sent else R.string.sent_no_copy), Toast.LENGTH_SHORT).show()
                     }
                 }
                 true
@@ -382,6 +401,11 @@ class AppContainer(val context: Context) {
             tidyFiles()
             withContext(Dispatchers.Main) { onDone(ok) }
         }
+    }
+
+    private companion object {
+        /** After this, a message that was being sent when MailCtrl was ended is looked at by WorkManager. */
+        const val TAKE_OVER_MS = 60_000L
     }
 }
 

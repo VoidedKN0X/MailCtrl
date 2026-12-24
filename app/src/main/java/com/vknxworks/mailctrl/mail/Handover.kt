@@ -20,6 +20,9 @@ import javax.net.ssl.SSLHandshakeException
 /** The connection broke after the whole message was handed over and before the server answered: it may have gone out. */
 class MaybeSentException(message: String, cause: Throwable) : Exception(message, cause)
 
+/** MailCtrl couldn't note that the message was being handed over, so it stopped before the server had all of it. */
+class NotNotedException : java.io.IOException("not noted")
+
 /** The folder was numbered again on the server: the numbers on the phone mean other messages now. */
 class RenumberedException(message: String) : Exception(message)
 

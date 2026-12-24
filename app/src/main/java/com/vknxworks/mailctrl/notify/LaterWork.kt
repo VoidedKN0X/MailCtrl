@@ -10,10 +10,13 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
+import com.vknxworks.mailctrl.AppContainer
 import com.vknxworks.mailctrl.R
 import com.vknxworks.mailctrl.container
 import com.vknxworks.mailctrl.mail.Handover
 import com.vknxworks.mailctrl.mail.LockedException
+import com.vknxworks.mailctrl.mail.MaybeSentException
+import com.vknxworks.mailctrl.mail.NotNotedException
 import com.vknxworks.mailctrl.ui.components.friendlyMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
@@ -61,11 +64,37 @@ object LaterWork {
     }
 }
 
-/** Sends one waiting message when its time has come. */
-class OutboxWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
-    override suspend fun doWork(): Result {
-        val id = inputData.getString(KEY_ID) ?: return Result.success()
-        val c = applicationContext.container
+/** How sending a waiting message ended. */
+enum class SendEnd {
+    /** Gone, already being sent, or waiting for you: nothing was done. */
+    NOTHING,
+    /** It's still there, but can't be opened on this phone now. */
+    UNOPENED,
+    SENT,
+    /** Sent, and there is no copy in the Sent folder. */
+    SENT_NO_COPY,
+    /** Sent; the copy for the Sent folder is still to be saved. */
+    COPY_LATER,
+    /** The server was never reached: it goes out later. */
+    LATER,
+    /** It certainly didn't go out. */
+    FAILED,
+    /** It may have gone out, or waits for the unlock: it stays listed with the reason. */
+    HELD,
+}
+
+class SendResult(val end: SendEnd, val error: String? = null)
+
+/**
+ * Sends one waiting message. Every message goes this way, also with "Send" and no Undo seconds: the list on storage says
+ * how far it got, so MailCtrl can be ended at any moment without it being sent twice or getting lost.
+ */
+object Sending {
+    /** How often it's tried again by itself. */
+    const val MAX_TRIES = 5
+
+    suspend fun send(context: Context, c: AppContainer, id: String, tries: Int): SendResult {
+        fun text(res: Int) = context.getString(res)
         val claimed = try {
             c.outbox.begin(id)
         } catch (e: CancellationException) {
@@ -73,68 +102,117 @@ class OutboxWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         } catch (_: Throwable) {
             null
         }
-        if (claimed == null) {
-            // Gone, or already being sent. Or the list can't be opened: tried again for a few minutes, then you're told.
-            if (!runCatching { c.outbox.isUnopened(id) }.getOrDefault(false)) return Result.success()
-            if (runAttemptCount < 3) return Result.retry()
-            c.outbox.hold(id)
-            c.notifier.sendUnopened(c.outbox.unopened.value)
-            return Result.success()
-        }
+        // Gone, or already being sent. Or the list can't be opened.
+        if (claimed == null) return SendResult(if (runCatching { c.outbox.isUnopened(id) }.getOrDefault(false)) SendEnd.UNOPENED else SendEnd.NOTHING)
         val (item, raw) = claimed
         // MailCtrl was ended while the server was taking this message: it may have gone out, so not by itself again.
         if (item.handed && item.error == null) {
-            val note = applicationContext.getString(R.string.later_maybe_sent)
+            val note = text(R.string.later_maybe_sent)
             runCatching { c.outbox.finish(id, sent = false, error = note) }
             c.accounts.get(item.accountId)?.let { c.notifier.sendFailed(it, item.draft.subject, note) }
-            return Result.success()
+            return SendResult(SendEnd.HELD, note)
         }
         // A message that failed before waits for "Send now" (which clears the note); it never goes out by itself.
         if (item.error != null) {
             runCatching { c.outbox.finish(id, sent = false, error = item.error) }
-            return Result.success()
+            return SendResult(SendEnd.NOTHING)
         }
         val account = c.accounts.get(item.accountId)
-        var sent = false
+        var accepted = item.sentAt != null
+        var end = SendEnd.FAILED
         var error: String? = null
-        var retry = false
         try {
             when {
-                account == null -> error = applicationContext.getString(R.string.error_no_account)
+                account == null -> error = text(R.string.error_no_account)
                 // The list is readable but this message isn't: it stays where it is, with the reason.
-                raw == null -> error = applicationContext.getString(R.string.later_unreadable)
+                raw == null -> {
+                    error = text(R.string.later_unreadable)
+                    end = SendEnd.HELD
+                }
                 // Passwords are sealed with the app PIN and MailCtrl is locked: it goes out once you unlock.
-                c.backgroundBlocked() -> error = applicationContext.getString(R.string.later_locked)
+                c.backgroundBlocked() -> {
+                    error = text(R.string.later_locked)
+                    end = SendEnd.HELD
+                }
                 else -> {
-                    c.mail.sendPrepared(item.accountId, raw) { c.outbox.handed(id) }
-                    sent = true
+                    val copied = if (item.sentAt != null) {
+                        c.mail.saveCopy(item.accountId, raw, item.sentAt)
+                    } else {
+                        c.mail.sendPrepared(
+                            item.accountId,
+                            raw,
+                            onHanded = { if (!c.outbox.handed(id)) throw NotNotedException() },
+                            onAccepted = {
+                                accepted = true
+                                c.outbox.accepted(id, System.currentTimeMillis())
+                            },
+                        )
+                    }
+                    end = when {
+                        copied -> SendEnd.SENT
+                        account.sentFolder == null -> SendEnd.SENT_NO_COPY
+                        tries < MAX_TRIES -> SendEnd.COPY_LATER
+                        else -> {
+                            error = text(R.string.sent_no_copy)
+                            SendEnd.HELD
+                        }
+                    }
                 }
             }
         } catch (e: CancellationException) {
             // Stopped by Android while it was being sent: it may or may not have gone out, so it is not tried again
             // by itself. It stays listed with that note until you send it again or cancel it.
-            val note = if (raw != null && account != null) applicationContext.getString(R.string.later_interrupted) else item.error
+            val note = if (accepted) null else text(R.string.later_interrupted)
             withContext(NonCancellable) { runCatching { c.outbox.finish(id, sent = false, error = note) } }
             throw e
         } catch (e: LockedException) {
-            error = applicationContext.getString(R.string.later_locked)
+            error = text(R.string.later_locked)
+            end = SendEnd.HELD
         } catch (e: Throwable) {
             // Only when the server was never reached is another try certain not to send it twice.
-            if (LaterWork.neverConnected(e) && runAttemptCount < MAX_TRIES) retry = true else error = e.friendlyMessage()
+            if (LaterWork.neverConnected(e) && tries < MAX_TRIES) {
+                end = SendEnd.LATER
+            } else {
+                error = e.friendlyMessage()
+                end = if (e is MaybeSentException) SendEnd.HELD else SendEnd.FAILED
+            }
         }
-        runCatching { c.outbox.finish(id, sent = sent, error = if (retry) item.error else error) }
-        if (sent) {
-            c.tidyFiles()
-            runCatching { c.afterSent(item.draft) }
-        } else if (error != null && account != null) {
-            c.notifier.sendFailed(account, item.draft.subject, error)
+        // Unlocked again while it was being held back: nothing would come to fetch it any more.
+        if (error == text(R.string.later_locked) && !c.backgroundBlocked() && tries < MAX_TRIES) {
+            error = null
+            end = if (accepted) SendEnd.COPY_LATER else SendEnd.LATER
         }
-        return if (retry) Result.retry() else Result.success()
+        val sent = end == SendEnd.SENT || end == SendEnd.SENT_NO_COPY
+        runCatching { c.outbox.finish(id, sent = sent, error = error) }
+        if (sent) c.tidyFiles()
+        // Once: when it goes out, not when only its copy follows.
+        if (accepted && item.sentAt == null) runCatching { c.afterSent(item.draft) }
+        if (error != null && !accepted && account != null) c.notifier.sendFailed(account, item.draft.subject, error)
+        return SendResult(end, error)
+    }
+}
+
+/** Sends one waiting message when its time has come. */
+class OutboxWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result {
+        val id = inputData.getString(KEY_ID) ?: return Result.success()
+        val c = applicationContext.container
+        return when (Sending.send(applicationContext, c, id, runAttemptCount).end) {
+            SendEnd.LATER, SendEnd.COPY_LATER -> Result.retry()
+            // Tried again for a few minutes, then you're told.
+            SendEnd.UNOPENED -> if (runAttemptCount < 3) {
+                Result.retry()
+            } else {
+                c.outbox.hold(id)
+                c.notifier.sendUnopened(c.outbox.unopened.value)
+                Result.success()
+            }
+            else -> Result.success()
+        }
     }
 
     companion object {
         const val KEY_ID = "id"
-        private const val MAX_TRIES = 5
     }
 }
 

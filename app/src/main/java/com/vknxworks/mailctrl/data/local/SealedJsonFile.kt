@@ -33,7 +33,9 @@ fun DataKeyStore.open(bytes: ByteArray): ByteArray? {
  *   just stays there;
  * - without a data key nothing is written at all (the value then lives in memory only), so nothing personal
  *   ever lands on storage unencrypted;
- * - a write replaces the file in one step, after the sealed copy was checked by opening it again.
+ * - a write replaces the file in one step, after the sealed copy was checked by opening it again. An earlier version
+ *   could be left with only the copy it was writing (`<name>.tmp`): that takes the file's place when it opens, and is
+ *   never written over when it doesn't.
  *
  * Reading and writing ask the secure hardware for the key the first time: only call this off the main thread.
  */
@@ -44,6 +46,7 @@ class SealedJsonFile<T>(
     private val empty: T,
     private val merge: ((now: T, older: T) -> T)? = null,
 ) {
+    private val tmp = File(file.path + ".tmp")
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private var loaded = false
     private var value: T = empty
@@ -105,6 +108,7 @@ class SealedJsonFile<T>(
         if (loaded && !unreadable) return
         val first = !loaded
         loaded = true
+        if (!file.exists() && tmp.exists() && open(tmp) != null) tmp.renameTo(file)
         if (file.exists()) {
             val opened = open(file)
             unreadable = opened == null
@@ -145,11 +149,23 @@ class SealedJsonFile<T>(
             if (!file.renameTo(File(file.path + ASIDE + time))) return false
             unreadable = false
         }
-        SealedFile.writeAtomic(file, File(file.path + ".tmp"), sealed)
+        if (!file.exists() && tmp.exists()) {
+            var time = System.currentTimeMillis()
+            while (File(tmp.path + LEFT + time).exists()) time++
+            if (!tmp.renameTo(File(tmp.path + LEFT + time))) return false
+        }
+        try {
+            SealedFile.writeAtomic(file, tmp, sealed)
+        } catch (e: Exception) {
+            // What it holds is still in memory; the file itself is as it was.
+            tmp.delete()
+            throw e
+        }
         return true
     }
 
     private companion object {
         const val ASIDE = ".unreadable-"
+        const val LEFT = ".left-"
     }
 }

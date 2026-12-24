@@ -37,6 +37,8 @@ data class OutboxItem(
     val error: String? = null,
     /** The whole message was handed to the server, and its answer hasn't come (yet): it may have gone out. */
     val handed: Boolean = false,
+    /** When the server took it. Only its copy in the Sent folder is still missing: it's never sent again. */
+    val sentAt: Long? = null,
 )
 
 /**
@@ -116,11 +118,16 @@ class Outbox(
             val k = key.toSave() ?: return@withLock false
             val sealed = SealedFile.sealChecked(k, raw) ?: return@withLock false
             val target = file(item.id)
+            val tmp = File(target.path + ".tmp")
             val written = runCatching {
                 root.mkdirs()
-                SealedFile.writeAtomic(target, File(target.path + ".tmp"), sealed)
+                SealedFile.writeAtomic(target, tmp, sealed)
             }.isSuccess
-            if (!written) return@withLock false
+            if (!written) {
+                // It's still a draft.
+                runCatching { tmp.delete() }
+                return@withLock false
+            }
             // Only counts when the list really has it on storage now (it's saved in one step, or not at all).
             val listed = index.save { list -> list.filterNot { it.id == item.id } + item }
             if (!listed && index.read().none { it.id == item.id }) runCatching { target.delete() }
@@ -137,17 +144,26 @@ class Outbox(
         mutex.withLock {
             val item = readList().firstOrNull { it.id == id } ?: return@withLock null
             if (!sending.add(id)) return@withLock null
-            val raw = runCatching { key.open(file(id).readBytes()) }.getOrNull()
+            val raw = runCatching {
+                val f = file(id)
+                val tmp = File(f.path + ".tmp")
+                // An earlier version could be left with only the copy it was writing.
+                if (!f.exists() && tmp.exists()) key.open(tmp.readBytes())?.also { tmp.renameTo(f) } else key.open(f.readBytes())
+            }.getOrNull()
             item to raw
         }
     }
 
     /**
      * All of [id] has been written to the server; noted on storage before the line that ends the message, so that a
-     * MailCtrl that is ended right now doesn't send it again by itself.
+     * MailCtrl that is ended right now doesn't send it again by itself. False when that can't be noted: then that line
+     * must not follow.
      */
-    fun handed(id: String) {
-        index.update { list -> list.map { if (it.id == id) it.copy(handed = true) else it } }
+    fun handed(id: String): Boolean = index.save { list -> list.map { if (it.id == id) it.copy(handed = true) else it } }
+
+    /** The server took [id]: from now on it's only about the copy in the Sent folder. */
+    fun accepted(id: String, at: Long) {
+        index.update { list -> list.map { if (it.id == id) it.copy(handed = false, sentAt = at) else it } }
     }
 
     /** After [begin]: [sent] removes the message; otherwise it stays, with [error] when there is one. */
@@ -189,6 +205,7 @@ class Outbox(
 
     private fun drop(id: String) = runCatching {
         file(id).delete()
+        file(id, "$MSG.tmp").delete()
         file(id, HELD).delete()
     }
 

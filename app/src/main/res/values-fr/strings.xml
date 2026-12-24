@@ -353,7 +353,7 @@
         <item quantity="other">%1$d comptes</item>
     </plurals>
     <plurals name="archived_n">
-        <item quantity="one">Archivé</item>
+        <item quantity="one">%1$d archivé</item>
         <item quantity="other">%1$d archivés</item>
     </plurals>
     <plurals name="attachments_n">
@@ -361,7 +361,7 @@
         <item quantity="other">%1$d pièces jointes</item>
     </plurals>
     <plurals name="deleted_n">
-        <item quantity="one">Supprimé</item>
+        <item quantity="one">%1$d supprimé</item>
         <item quantity="other">%1$d supprimés</item>
     </plurals>
     <plurals name="notify_interval_hours">
@@ -533,11 +533,11 @@
         <item quantity="other">%1$d ans</item>
     </plurals>
     <plurals name="pgp_import_title">
-        <item quantity="one">Importer cette clé ?</item>
-        <item quantity="other">Importer ces clés ?</item>
+        <item quantity="one">Importer %1$d clé ?</item>
+        <item quantity="other">Importer %1$d clés ?</item>
     </plurals>
     <plurals name="pgp_imported">
-        <item quantity="one">Clé importée</item>
+        <item quantity="one">%1$d clé importée</item>
         <item quantity="other">%1$d clés importées</item>
     </plurals>
     <string name="speed_test">Tester la vitesse de connexion</string>
@@ -619,6 +619,13 @@
         <item quantity="one">%1$d brouillon ne peut pas être ouvert sur ce téléphone pour le moment. Il est conservé tel quel, et MailCtrl réessaie à chaque démarrage.</item>
         <item quantity="other">%1$d brouillons ne peuvent pas être ouverts sur ce téléphone pour le moment. Ils sont conservés tels quels, et MailCtrl réessaie à chaque démarrage.</item>
     </plurals>
+    <string name="send_cant_keep">Ce message ne peut pas être gardé chiffré sur ce téléphone pour le moment, il n\'a donc pas été envoyé. C\'est toujours un brouillon.</string>
+    <string name="send_not_noted">MailCtrl n\'a pas pu écrire dans la mémoire de ce téléphone et s\'est arrêté avant le départ du message</string>
+    <string name="sent_copy_later">Envoyé. La copie pour le dossier Envoyés suit dès que possible</string>
+    <string name="sent_remove_title">Retirer ce message de la liste ?</string>
+    <string name="sent_remove_body">Il a été envoyé. Seule sa copie n\'est pas encore dans le dossier Envoyés, et elle n\'y sera plus mise.</string>
+    <string name="sent_remove">Retirer</string>
+    <string name="send_waiting">Pas de connexion pour le moment. Le message attend et partira tout seul. Pour le voir ou l\'annuler : Vous, « Programmés et reportés »</string>
     <string name="later_subtitle">%1$d à envoyer plus tard, %2$d reportés</string>
     <string name="later_empty">Rien de programmé ni de reporté</string>
     <string name="later_empty_body">Les messages à envoyer plus tard et les messages reportés apparaissent ici.</string>

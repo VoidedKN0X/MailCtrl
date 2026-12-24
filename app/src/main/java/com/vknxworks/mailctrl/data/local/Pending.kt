@@ -23,6 +23,22 @@ data class Change(
 
     /** The messages are gone from their folder once it's done. */
     val leaves: Boolean get() = what == What.MOVE || what == What.DELETE
+
+    /** What this undoes or repeats: of read and unread (starred and not) only the last one done counts. */
+    private val same: List<What> get() = when (what) {
+        What.SEEN, What.UNSEEN -> listOf(What.SEEN, What.UNSEEN)
+        What.FLAGGED, What.UNFLAGGED -> listOf(What.FLAGGED, What.UNFLAGGED)
+        else -> emptyList()
+    }
+
+    /** [list] with this done after it. */
+    fun after(list: List<Change>): List<Change> = list.mapNotNull { c ->
+        when {
+            c == this -> null
+            c.what !in same || c.accountId != accountId || c.folder != folder || c.validity != validity -> c
+            else -> c.copy(uids = c.uids - uids.toSet()).takeIf { it.uids.isNotEmpty() }
+        }
+    } + this
 }
 
 /**
@@ -46,7 +62,7 @@ class PendingChanges(private val dir: File, private val key: DataKeyStore) {
     suspend fun add(c: Change): Boolean = withContext(Dispatchers.IO) {
         if (c.validity == 0L || c.uids.isEmpty()) return@withContext false
         // Only counts when it's really on storage now.
-        file.save { list -> if (c in list) list else (list + c).takeLast(MAX) } && c in open().read()
+        file.save { list -> c.after(list).takeLast(MAX) } && c in open().read()
     }
 
     suspend fun done(c: Change) = withContext(Dispatchers.IO) { file.update { it - c }; Unit }

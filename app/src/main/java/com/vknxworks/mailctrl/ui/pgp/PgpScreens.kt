@@ -587,7 +587,7 @@ fun KeyImportDialog(rings: List<PGPKeyRing>, onDismiss: () -> Unit, replaces: Bo
     GuardedScreen()
     CtrlAlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(pluralStringResource(R.plurals.pgp_import_title, infos.size)) },
+        title = { Text(pluralStringResource(R.plurals.pgp_import_title, infos.size, infos.size)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 infos.forEach { info ->

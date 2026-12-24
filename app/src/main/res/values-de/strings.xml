@@ -619,6 +619,13 @@
         <item quantity="one">%1$d Entwurf lässt sich auf diesem Telefon gerade nicht öffnen. Er bleibt unverändert erhalten, und MailCtrl versucht es bei jedem Start erneut.</item>
         <item quantity="other">%1$d Entwürfe lassen sich auf diesem Telefon gerade nicht öffnen. Sie bleiben unverändert erhalten, und MailCtrl versucht es bei jedem Start erneut.</item>
     </plurals>
+    <string name="send_cant_keep">Diese Nachricht kann gerade nicht verschlüsselt auf diesem Telefon gespeichert werden und wurde daher nicht gesendet. Sie bleibt ein Entwurf.</string>
+    <string name="send_not_noted">MailCtrl konnte nicht in den Speicher dieses Telefons schreiben und hat angehalten, bevor die Nachricht hinausging</string>
+    <string name="sent_copy_later">Gesendet. Die Kopie für den Ordner „Gesendet“ folgt so bald wie möglich</string>
+    <string name="sent_remove_title">Diese Nachricht aus der Liste entfernen?</string>
+    <string name="sent_remove_body">Sie wurde gesendet. Nur ihre Kopie ist noch nicht im Ordner „Gesendet“, und sie wird dann auch nicht mehr abgelegt.</string>
+    <string name="sent_remove">Entfernen</string>
+    <string name="send_waiting">Gerade keine Verbindung. Die Nachricht wartet und geht von selbst hinaus. Ansehen oder abbrechen: Du, „Geplant und zurückgestellt“</string>
     <string name="later_subtitle">%1$d später zu senden, %2$d zurückgestellt</string>
     <string name="later_empty">Nichts geplant oder zurückgestellt</string>
     <string name="later_empty_body">Später zu sendende und zurückgestellte Nachrichten erscheinen hier.</string>
