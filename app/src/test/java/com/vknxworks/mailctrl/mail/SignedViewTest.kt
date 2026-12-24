@@ -15,6 +15,7 @@ import org.bouncycastle.asn1.DEROctetString
 import org.bouncycastle.asn1.cms.CMSObjectIdentifiers
 import org.bouncycastle.asn1.cms.ContentInfo
 import org.bouncycastle.asn1.cms.SignedData
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Base64
@@ -182,7 +183,17 @@ class SignedViewTest {
         say = { it.toString() },
     )
 
-    private fun everything(b: MessageBody) = "${b.text} ${b.html} ${b.attachments.joinToString { it.name }}"
+    /** A picture stays off the list of files only when the text shows it. */
+    @Test
+    fun aPictureNoTextShowsIsListed() {
+        fun picture(id: String) = "Content-Type: image/png; name=\"$id.png\"\r\nContent-ID: <$id>\r\nContent-Disposition: inline\r\nContent-Transfer-Encoding: base64\r\n\r\nAAAA"
+        fun files(text: String) = reader.bodyFromRaw("a", "INBOX", 1, ("MIME-Version: 1.0\r\n" + multi("related", "r-1", text, picture("one@x"), picture("two@x"))).toByteArray(), null, null).files().map { it.name }
+        assertEquals(listOf("two@x.png"), files(part("text/html", "<p>Look: <img src=\"cid:one%40x\"></p>")))
+        assertEquals(emptyList<String>(), files(part("text/html", "<img src='cid:one@x'><img src=CID:two@x>")))
+        assertEquals(listOf("one@x.png", "two@x.png"), files(part("text/plain", "Two pictures")))
+    }
+
+    private fun everything(b: MessageBody) = "${b.text} ${b.html} ${b.files().joinToString { it.name }}"
 
     private fun problems(known: Boolean): List<String> = buildList {
         val rings = if (known) listOf(bob, alice) else listOf(alice)

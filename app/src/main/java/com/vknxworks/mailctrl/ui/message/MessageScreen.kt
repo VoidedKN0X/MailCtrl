@@ -520,7 +520,7 @@ private fun MessageContent(
 ) {
     val context = LocalContext.current
     val h = body.header
-    val files = body.attachments.filterNot { it.isInline && body.inlineImages.containsKey(it.contentId) }
+    val files = body.files()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Text(
             h.subject.ifBlank { stringResource(R.string.no_subject) },

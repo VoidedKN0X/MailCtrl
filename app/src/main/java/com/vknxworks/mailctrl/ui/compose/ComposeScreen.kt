@@ -242,7 +242,7 @@ private suspend fun buildStart(context: Context, route: ComposeRoute, fallbackAc
                     accountId = account.id,
                     subject = prefixed(h.subject.withoutControlChars(), "Fwd: ", listOf("fwd:", "fw:")),
                     body = signature + head + quotedText,
-                    forwarded = original.attachments.filterNot { it.isInline && original.inlineImages.containsKey(it.contentId) },
+                    forwarded = original.files(),
                     forwardFolder = folder,
                     forwardUid = route.uid,
                     encrypt = secure,
