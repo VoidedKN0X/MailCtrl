@@ -6,7 +6,12 @@ To publish a new version: bump `versionCode` and `versionName` in `app/build.gra
 
 ## v0.15.2 (2026-12-25)
 
-Checked before this release was published: only with automatic tests on a PC so far, not on a phone.
+Checked before this release was published, with test builds on a Galaxy S9 (Android 16), a made-up account and made-up mail, against a test server on a PC. No crash in MailCtrl:
+- Updating from 0.15.1 with the app lock on, in a test build made like the release: the PIN still works, a wrong one doesn't, and a draft is intact. Turning the app lock off and on again and choosing another PIN.
+- With damaged files, in a copy of the app that can be debugged: drafts, OpenPGP keys, S/MIME certificates, accounts and settings that can't be read are each said, "Try again" brought drafts and accounts back once they could be read, and "Start over" only happened after asking. The damaged files were kept.
+- With unreadable settings an account was changed and its page left at once: the change was saved.
+- "Forgot PIN?" on a phone without a screen lock, in the same copy: accounts, mail, drafts and keys were gone from MailCtrl's files, and it started without a PIN at the sign-in page.
+- Not tried on a phone: full storage (only in automatic tests), the notice after a restart of the phone, the fingerprint, "Forgot PIN?" with the phone's screen lock, real mail providers.
 
 ### Fixed
 - **Settings that can't be read no longer turn into the standard ones.** MailCtrl says so and keeps the file; you choose between trying again and starting over. Until then everything that hides or asks first is on: notifications say "New mail" and nothing more, pictures from the internet stay blocked, a swipe does nothing, and nothing is deleted or changed because of it.
