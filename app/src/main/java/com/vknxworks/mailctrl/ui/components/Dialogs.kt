@@ -64,9 +64,11 @@ fun AppContainer.runTask(block: suspend () -> Unit) {
 }
 
 /** Says what went wrong over whatever is on screen. On the main thread. */
-fun AppContainer.report(e: Throwable) {
-    val why = e.friendlyMessage()
-    if (why.length > TOAST_FITS) notice.value = why else Toast.makeText(context, why, Toast.LENGTH_SHORT).show()
+fun AppContainer.report(e: Throwable) = say(e.friendlyMessage(), short = true)
+
+/** Says [text] over whatever is on screen: as a toast, or in a window when it's too long for one. On the main thread. */
+fun AppContainer.say(text: String, short: Boolean = false) {
+    if (text.length > TOAST_FITS) notice.value = text else Toast.makeText(context, text, if (short) Toast.LENGTH_SHORT else Toast.LENGTH_LONG).show()
 }
 
 /** Android cuts a toast off after two lines, about this many characters. */

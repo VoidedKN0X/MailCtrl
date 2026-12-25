@@ -8,12 +8,14 @@ import android.database.sqlite.SQLiteOpenHelper
 import com.vknxworks.mailctrl.data.crypto.DataKeyStore
 import com.vknxworks.mailctrl.data.crypto.SealedFile
 import com.vknxworks.mailctrl.data.local.toSave
+import com.vknxworks.mailctrl.data.severalTimes
 import com.vknxworks.mailctrl.mail.Address
 import com.vknxworks.mailctrl.mail.FolderInfo
 import com.vknxworks.mailctrl.mail.FolderRole
 import com.vknxworks.mailctrl.mail.FolderSync
 import com.vknxworks.mailctrl.mail.KnownRange
 import com.vknxworks.mailctrl.mail.MessageHeader
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -26,6 +28,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
+import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 
 /** Who a listed message is from and to, and its subject: what is encrypted together, per message. */
@@ -704,12 +707,42 @@ class MailCache(
 
     // ------------------------------------------------------------------ accounts
 
-    suspend fun clearAccount(accountId: String) = withContext(Dispatchers.IO) {
-        val db = writableDatabase
-        db.delete("messages", "account = ?", arrayOf(accountId))
-        db.delete("folders", "account = ?", arrayOf(accountId))
-        db.delete("folder_sync", "account = ?", arrayOf(accountId))
+    /**
+     * Removes the lists of an account, also from the free parts of the file. [strict]: throws when that didn't work.
+     * Otherwise the lists are gone all the same: writing the file anew needs room for the lists of the other accounts.
+     */
+    suspend fun clearAccount(accountId: String, strict: Boolean) = withContext(Dispatchers.IO) {
+        writableDatabase.run {
+            beginTransaction()
+            try {
+                for (table in listOf("messages", "folders", "folder_sync")) delete(table, "account = ?", arrayOf(accountId))
+                setTransactionSuccessful()
+            } finally {
+                endTransaction()
+            }
+        }
         changedEverywhere()
+        try {
+            leaveNothing()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (strict) throw e
+        }
+    }
+
+    /**
+     * SQLite only marks deleted rows as free: account ids, folder names and dates stay in the file and in "-wal". This
+     * writes the file anew with what is left, and empties "-wal". A list that is just being read can be in the way for a
+     * moment, so it is tried for about two seconds. Throws when it didn't work.
+     */
+    private suspend fun leaveNothing() = severalTimes(5, 400) {
+        writableDatabase.run {
+            execSQL("VACUUM")
+            rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null).use {
+                if (!it.moveToFirst() || it.getInt(0) != 0) throw IOException("the removed lists are still in the file")
+            }
+        }
     }
 
     suspend fun clearAll() = withContext(Dispatchers.IO) {

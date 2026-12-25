@@ -21,6 +21,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.vknxworks.mailctrl.R
 import com.vknxworks.mailctrl.container
+import com.vknxworks.mailctrl.data.accounts.Account
 import com.vknxworks.mailctrl.mail.FolderInfo
 import com.vknxworks.mailctrl.mail.FolderRules
 import com.vknxworks.mailctrl.ui.components.CtrlAlertDialog
@@ -92,10 +93,12 @@ fun DeleteFolderDialog(accountId: String, f: FolderInfo, onDismiss: () -> Unit, 
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var hasTrash by remember { mutableStateOf(false) }
     val count by produceState<Int?>(null, accountId, f.fullName) {
-        value = runCatching { c.mail.countIn(accountId, f.fullName) }.onFailure { error = it.friendlyMessage() }.getOrNull()
+        value = runCatching {
+            c.mail.countIn(accountId, f.fullName).also { if (it > 0) hasTrash = c.mail.special(accountId, Account::trashFolder) != null }
+        }.onFailure { error = it.friendlyMessage() }.getOrNull()
     }
-    val hasTrash = c.accounts.get(accountId)?.trashFolder != null
     val n = count
     com.vknxworks.mailctrl.ui.components.GuardedScreen()
     CtrlAlertDialog(

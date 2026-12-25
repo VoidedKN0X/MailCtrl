@@ -6,6 +6,7 @@
     <string name="account_remove">Supprimer le compte</string>
     <string name="account_remove_body">MailCtrl oublie ce compte, son mot de passe, ses brouillons et sa liste de messages. Vos e-mails restent sur le serveur.</string>
     <string name="account_remove_kept">Une liste de comptes endommagée que MailCtrl avait conservée est aussi supprimée, car cette connexion peut s\'y trouver.</string>
+    <string name="account_remove_failed">Le compte est toujours là : sa liste de messages n\'a pas pu être effacée de ce téléphone. Réessayez.</string>
     <string name="account_remove_title">Supprimer %1$s ?</string>
     <string name="account_unencrypted">Non chiffré</string>
     <string name="add_account">Ajouter un compte</string>
@@ -250,6 +251,7 @@
     <string name="notify_push_test">Envoyer un réveil de test</string>
     <string name="notify_push_test_body">Envoie à l\'adresse push, comme le fera votre surveillance des e-mails, pour que MailCtrl vérifie aussitôt</string>
     <string name="notify_push_test_failed">Adresse push injoignable. Votre serveur ntfy est-il joignable depuis ce téléphone ?</string>
+    <string name="notify_push_test_redirected">Non effectué : l\'adresse push a renvoyé ceci vers une autre adresse (%1$s). Vérifiez l\'adresse de votre serveur ntfy.</string>
     <string name="notify_push_test_sent">Envoyé. « Dernier réveil » se met à jour à son arrivée.</string>
     <string name="notify_push_unavailable">ntfy momentanément indisponible : son serveur est injoignable. Votre adresse reste la même, et les vérifications en arrière-plan continuent.</string>
     <string name="notify_push_waiting">En attente d\'une adresse de ntfy…</string>

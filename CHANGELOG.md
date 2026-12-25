@@ -4,6 +4,17 @@ What changed in each MailCtrl release. Every release on the [Releases page](http
 
 To publish a new version: bump `versionCode` and `versionName` in `app/build.gradle.kts`, add a section here, and push to `main`. Pushes without a version bump only build; they don't make a release.
 
+## v0.15.3 (2026-12-25)
+
+Checked before this release was published: only with automatic tests on a PC so far, not on a phone.
+
+### Fixed
+- **A deleted message goes to Trash, also when MailCtrl doesn't know that folder yet.** When the server got its Trash folder after you added the account, a message you deleted was gone for good until you had opened Folders. MailCtrl now asks the server first, and deletes for good only when you're in Trash or the server has none. Without a connection the deletion waits. The same goes for the copy in Sent and for deleting a folder with mail in it.
+- **OpenPGP keys and S/MIME certificates that can't be read** are said on their own page too, with "Try again". It said "No keys yet" after "Not now".
+- **Removing an account** also takes its folder names, dates and numbers out of the free parts of the file they were in.
+- **"Send a test wake-up"** goes to your push address only. When that sends it on to another address, MailCtrl says so instead of following it.
+- **A long reason why something wasn't done** is shown in a window you close yourself in more places: when a message isn't sent, a draft can't be saved, or a key or certificate is missing. Android cut it off after two lines.
+
 ## v0.15.2 (2026-12-25)
 
 Checked before this release was published, with test builds on a Galaxy S9 (Android 16), a made-up account and made-up mail, against a test server on a PC. No crash in MailCtrl:

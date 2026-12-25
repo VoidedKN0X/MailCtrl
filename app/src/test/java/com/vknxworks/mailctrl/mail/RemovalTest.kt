@@ -185,4 +185,12 @@ class RemovalTest {
         assertTrue(sets.size > 1 && sets.all { it.length < 7100 })
         assertEquals(many, sets.joinToString(",").split(",").map { it.toLong() })
     }
+
+    @Test
+    fun `without knowing the Trash nothing is deleted for good`() = kotlinx.coroutines.runBlocking {
+        assertEquals("Trash", Removal.trashFor("INBOX") { "Trash" })
+        assertEquals("in it already: for good", null, Removal.trashFor("Trash") { "Trash" })
+        assertEquals("the server has none: for good", null, Removal.trashFor("INBOX") { null })
+        assertTrue(runCatching { Removal.trashFor("INBOX") { throw java.io.IOException("no answer") } }.isFailure)
+    }
 }

@@ -92,6 +92,7 @@ import com.vknxworks.mailctrl.pgp.KeyInfo
 import com.vknxworks.mailctrl.pgp.PgpEngine
 import com.vknxworks.mailctrl.pgp.PgpFailure
 import com.vknxworks.mailctrl.pgp.UnlockedKey
+import com.vknxworks.mailctrl.ui.components.say
 import com.vknxworks.mailctrl.ui.pgp.KeyImportDialog
 import com.vknxworks.mailctrl.ui.pgp.PassphraseDialog
 import com.vknxworks.mailctrl.ui.pgp.WkdLookup
@@ -765,7 +766,7 @@ private fun AttachmentRow(accountId: String, folder: String, uid: Long, att: Att
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Toast.makeText(context, e.friendlyMessage(), Toast.LENGTH_LONG).show()
+                c.say(e.friendlyMessage())
             } finally {
                 busy = false
             }

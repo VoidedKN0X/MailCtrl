@@ -6,7 +6,6 @@ import androidx.compose.ui.autofill.ContentDataType
 import android.content.Context
 import android.net.Uri
 import android.text.format.DateUtils
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -70,8 +69,10 @@ import com.vknxworks.mailctrl.ui.components.GroupSwitch
 import com.vknxworks.mailctrl.ui.components.GuardedScreen
 import com.vknxworks.mailctrl.ui.components.ScreenTopBar
 import com.vknxworks.mailctrl.ui.components.SecureScreen
+import com.vknxworks.mailctrl.ui.components.UnreadableRow
 import com.vknxworks.mailctrl.ui.components.ctrlFieldColors
 import com.vknxworks.mailctrl.ui.components.runTask
+import com.vknxworks.mailctrl.ui.components.say
 import com.vknxworks.mailctrl.ui.components.shareFile
 import com.vknxworks.mailctrl.ui.lock.AppLock
 import com.vknxworks.mailctrl.ui.nav.LocalNavigator
@@ -120,7 +121,7 @@ private suspend fun readUri(context: Context, uri: Uri): ByteArray = withContext
     } ?: throw SmimeFailure(SmimeFailure.Kind.NOT_SMIME)
 }
 
-private fun toast(context: Context, text: String) = Toast.makeText(context, text, Toast.LENGTH_LONG).show()
+private fun toast(context: Context, text: String) = context.container.say(text)
 
 @Composable
 private fun CertRow(info: CertInfo, own: Boolean, onClick: () -> Unit) {
@@ -144,6 +145,7 @@ fun SmimeCertsScreen() {
     val nav = LocalNavigator.current
     val scope = rememberCoroutineScope()
     val certs by c.smimeCerts.certs.collectAsStateWithLifecycle()
+    val lost by c.unreadableCerts.now.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { c.smimeCerts.load() }
     var p12 by remember { mutableStateOf<ByteArray?>(null) }
     var identity by remember { mutableStateOf<SmimeIdentity?>(null) }
@@ -184,6 +186,7 @@ fun SmimeCertsScreen() {
             val own = certs.filter { it.own }
             val theirs = certs.filterNot { it.own }
             Group(stringResource(R.string.smime_your_certs), footer = stringResource(R.string.smime_your_certs_footer)) {
+                if (lost) UnreadableRow(c.unreadableCerts, Icons.Outlined.ContactMail)
                 own.forEach { s -> CertRow(s.info, true) { nav.navigate(SmimeCertRoute(s.info.fingerprint)) } }
                 GroupRow(
                     stringResource(R.string.smime_import_own),
@@ -196,7 +199,9 @@ fun SmimeCertsScreen() {
                 )
             }
             Group(stringResource(R.string.smime_contact_certs), footer = stringResource(R.string.smime_contact_certs_footer)) {
-                if (theirs.isEmpty()) {
+                if (lost) {
+                    UnreadableRow(c.unreadableCerts, Icons.Outlined.ContactMail)
+                } else if (theirs.isEmpty()) {
                     GroupRow(stringResource(R.string.smime_no_contact_certs), icon = Icons.Outlined.ContactMail, iconTint = CtrlColors.Muted)
                 }
                 theirs.forEach { s -> CertRow(s.info, false) { nav.navigate(SmimeCertRoute(s.info.fingerprint)) } }

@@ -26,6 +26,7 @@ import com.vknxworks.mailctrl.smime.SmimeEngine
 import com.vknxworks.mailctrl.smime.SmimeFailure
 import com.vknxworks.mailctrl.smime.SmimeMime
 import com.vknxworks.mailctrl.str
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -683,7 +684,8 @@ class MailClient(private val context: Context, private val accounts: AccountStor
         return FolderRules.roleOfName(f.name)
     }
 
-    private fun listFolders(store: IMAPStore): List<FolderInfo> {
+    /** [count]: with how many messages are in each. */
+    private fun listFolders(store: IMAPStore, count: Boolean = true): List<FolderInfo> {
         val all = store.defaultFolder.list("*").filterIsInstance<IMAPFolder>()
         val infos = all.map { f ->
             val attrs = runCatching { f.attributes }.getOrNull().orEmpty().map { it.lowercase() }
@@ -694,7 +696,7 @@ class MailClient(private val context: Context, private val accounts: AccountStor
             var total = 0
             // One request per folder for both counts. Gmail's All Mail is skipped: counting it is slow and its
             // number says little.
-            if (selectable && role != FolderRole.ALL) {
+            if (count && selectable && role != FolderRole.ALL) {
                 runCatching {
                     val st = f.doCommand(IMAPFolder.ProtocolCommand { p -> p.status(f.fullName, arrayOf("MESSAGES", "UNSEEN")) }) as? Status
                     if (st != null) {
@@ -725,13 +727,30 @@ class MailClient(private val context: Context, private val accounts: AccountStor
             link.release()
             listFolders(link.store)
         }
-        val a = accounts.get(accountId)
-        if (a != null) {
-            val updated = withRoles(a, list)
-            // Only remembered: found again the next time when it can't be saved.
-            if (updated != a) runCatching { accounts.update(accountId) { withRoles(it, list) } }
-        }
+        rememberRoles(accountId, list)
         return list
+    }
+
+    private suspend fun rememberRoles(accountId: String, list: List<FolderInfo>) {
+        val a = accounts.get(accountId) ?: return
+        val updated = withRoles(a, list)
+        // Only remembered: found again the next time when it can't be saved.
+        if (updated != a) runCatching { accounts.update(accountId) { withRoles(it, list) } }
+    }
+
+    /**
+     * The account's Trash ([which]: `Account::trashFolder`) or Sent. When it isn't known, the server is asked. Null only
+     * when the server has none; throws when it can't be asked.
+     */
+    suspend fun special(accountId: String, which: (Account) -> String?): String? {
+        val a = accounts.get(accountId) ?: throw MailException(str(R.string.error_no_account))
+        which(a)?.let { return it }
+        val list = withStore(accountId, Lane.SYNC) { _, link ->
+            link.release()
+            listFolders(link.store, count = false)
+        }
+        rememberRoles(accountId, list)
+        return which(withRoles(a, list))
     }
 
     /** The refusal of a folder command in the server's own words, and not only "false". */
@@ -795,7 +814,7 @@ class MailClient(private val context: Context, private val accounts: AccountStor
      * now, nothing happens.
      */
     suspend fun deleteFolder(accountId: String, folder: String, expected: Int) {
-        val trash = accounts.get(accountId)?.trashFolder
+        val trash = if (expected > 0) special(accountId, Account::trashFolder) else null
         var tried = false
         withStore(accountId) { _, link ->
             link.release()
@@ -1407,11 +1426,11 @@ class MailClient(private val context: Context, private val accounts: AccountStor
         forgetKept(accountId, folderName, uids)
     }
 
-    /** Deletes messages: to the Trash folder, or for good when they're already there (or there is no Trash). */
+    /** Deletes messages: to the Trash folder, or for good when they're already there (or the server has no Trash). */
     suspend fun delete(accountId: String, folderName: String, uids: Collection<Long>, validity: Long = 0, again: Boolean = false) {
         if (uids.isEmpty()) return
-        val trash = accounts.get(accountId)?.trashFolder
-        if (trash != null && trash != folderName) {
+        val trash = Removal.trashFor(folderName) { special(accountId, Account::trashFolder) }
+        if (trash != null) {
             move(accountId, folderName, uids, trash, validity, again)
             return
         }
@@ -1600,9 +1619,9 @@ class MailClient(private val context: Context, private val accounts: AccountStor
     /** Keeps a copy of a sent message in the Sent folder, when the account wants that. False when it couldn't. */
     private suspend fun saveSent(a: Account, mime: MimeMessage, again: Boolean = false): Boolean {
         if (!a.saveSent) return true
-        val sent = a.sentFolder ?: return false
         var tried = again
         return runCatching {
+            val sent = special(a.id, Account::sentFolder) ?: return false
             // On the sync connection, which has no folder open, so appending needs no extra sign-in.
             withStore(a.id, Lane.SYNC) { _, link ->
                 val f = link.store.getFolder(sent)
@@ -1663,6 +1682,15 @@ class MailClient(private val context: Context, private val accounts: AccountStor
         mime.onHanded = onHanded
         deliver(a, password, session, proto, trust, mime, recipients, onAccepted)
         saveSent(a, mime)
+    }
+
+    /** The server has no Sent folder. False as well when it can't be asked now. */
+    suspend fun lacksSent(accountId: String): Boolean = try {
+        special(accountId, Account::sentFolder) == null
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        false
     }
 
     /** Puts the copy of a message that went out [at] in the Sent folder, when it isn't there yet. False when it couldn't. */

@@ -6,6 +6,7 @@
     <string name="account_remove">Konto entfernen</string>
     <string name="account_remove_body">MailCtrl vergisst dieses Konto, sein Passwort, seine Entwürfe und seine Nachrichtenliste. Deine E-Mails bleiben auf dem Server.</string>
     <string name="account_remove_kept">Eine beschädigte Kontenliste, die MailCtrl aufbewahrt hat, wird auch gelöscht, weil diese Anmeldung darin stehen kann.</string>
+    <string name="account_remove_failed">Das Konto ist noch da: Seine Nachrichtenliste konnte nicht von diesem Telefon gelöscht werden. Versuche es noch einmal.</string>
     <string name="account_remove_title">%1$s entfernen?</string>
     <string name="account_unencrypted">Unverschlüsselt</string>
     <string name="add_account">Konto hinzufügen</string>
@@ -250,6 +251,7 @@
     <string name="notify_push_test">Test-Weckruf senden</string>
     <string name="notify_push_test_body">Sendet an die Push-Adresse, wie es dein E-Mail-Wächter tun wird, damit MailCtrl sofort abruft</string>
     <string name="notify_push_test_failed">Push-Adresse nicht erreichbar. Ist dein ntfy-Server von diesem Telefon aus erreichbar?</string>
+    <string name="notify_push_test_redirected">Nicht ausgeführt: Die Push-Adresse hat dies an eine andere Adresse weitergeleitet (%1$s). Prüfe die Adresse deines ntfy-Servers.</string>
     <string name="notify_push_test_sent">Gesendet. „Letztes Wecken“ wird aktualisiert, sobald es ankommt.</string>
     <string name="notify_push_unavailable">ntfy vorübergehend nicht verfügbar: Sein Server ist nicht erreichbar. Deine Adresse bleibt gleich, und Abrufe im Hintergrund laufen weiter.</string>
     <string name="notify_push_waiting">Warte auf eine Adresse von ntfy…</string>

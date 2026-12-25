@@ -26,6 +26,12 @@ object Removal {
         }
     }
 
+    /**
+     * Where messages deleted in [folder] go: the Trash that [look] finds, or null for good, when they're in it already or
+     * the server has none. When it can't be found out now, [look] throws, and so does this: nothing is deleted then.
+     */
+    suspend fun trashFor(folder: String, look: suspend () -> String?): String? = look()?.takeIf { it != folder }
+
     /** What was in a folder when it was asked to be emptied. */
     class Noted {
         internal val numbers = Numbers(0)

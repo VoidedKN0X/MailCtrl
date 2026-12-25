@@ -7,6 +7,7 @@
     <string name="account_remove">Account verwijderen</string>
     <string name="account_remove_body">MailCtrl vergeet dit account, het wachtwoord, de concepten en de berichtenlijst ervan. Je mail blijft op de server staan.</string>
     <string name="account_remove_kept">Een beschadigde accountlijst die MailCtrl bewaarde, wordt ook verwijderd, omdat deze aanmelding erin kan staan.</string>
+    <string name="account_remove_failed">Het account is er nog: de berichtenlijst ervan kon niet van deze telefoon gewist worden. Probeer het opnieuw.</string>
     <string name="account_remove_title">%1$s verwijderen?</string>
     <string name="account_unencrypted">Onversleuteld</string>
     <string name="add_account">Account toevoegen</string>
@@ -251,6 +252,7 @@
     <string name="notify_push_test">Een testwekbericht sturen</string>
     <string name="notify_push_test_body">Post naar het pushadres, zoals wat je mail in het oog houdt dat zal doen, zodat MailCtrl meteen controleert</string>
     <string name="notify_push_test_failed">Het pushadres is niet bereikbaar. Is je ntfy-server bereikbaar vanaf deze telefoon?</string>
+    <string name="notify_push_test_redirected">Niet uitgevoerd: het pushadres stuurde dit door naar een ander adres (%1$s). Controleer het adres van je ntfy-server.</string>
     <string name="notify_push_test_sent">Verzonden. “Laatste wekbericht” wordt bijgewerkt wanneer het aankomt.</string>
     <string name="notify_push_unavailable">ntfy is tijdelijk niet beschikbaar: de server ervan is niet bereikbaar. Je adres blijft hetzelfde, en de controles op de achtergrond lopen door.</string>
     <string name="notify_push_waiting">Wachten tot ntfy een adres geeft…</string>

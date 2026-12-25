@@ -18,6 +18,7 @@ import androidx.compose.ui.res.stringResource
 import com.vknxworks.mailctrl.BuildConfig
 import com.vknxworks.mailctrl.R
 import com.vknxworks.mailctrl.container
+import com.vknxworks.mailctrl.str
 import com.vknxworks.mailctrl.data.settings.AccountRestore
 import com.vknxworks.mailctrl.data.settings.BackupFile
 import com.vknxworks.mailctrl.data.settings.BackupFormatException
@@ -25,6 +26,7 @@ import com.vknxworks.mailctrl.data.settings.SettingsBackups
 import com.vknxworks.mailctrl.ui.components.ConfirmDialog
 import com.vknxworks.mailctrl.ui.components.Group
 import com.vknxworks.mailctrl.ui.components.GroupRow
+import com.vknxworks.mailctrl.ui.components.say
 import com.vknxworks.mailctrl.ui.lock.AppLock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -74,7 +76,7 @@ fun BackupGroup() {
                 p.accounts.added.isNotEmpty() -> R.string.backup_restored_passwords
                 else -> R.string.backup_restored
             }
-            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+            c.say(str(message))
         }
     }
 
@@ -121,7 +123,7 @@ fun BackupGroup() {
             result.onSuccess { pending = it }.onFailure { e ->
                 if (e is CancellationException) throw e
                 val message = if (e is BackupFormatException && e.newer) R.string.backup_too_new else R.string.backup_not_valid
-                Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                c.say(str(message))
             }
         }
     }

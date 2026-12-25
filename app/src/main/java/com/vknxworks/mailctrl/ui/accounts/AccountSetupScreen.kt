@@ -1,6 +1,7 @@
 package com.vknxworks.mailctrl.ui.accounts
 
 import androidx.compose.ui.res.pluralStringResource
+import com.vknxworks.mailctrl.mail.MailException
 import com.vknxworks.mailctrl.mail.SpeedReport
 import android.text.format.DateUtils
 import androidx.compose.foundation.background
@@ -42,6 +43,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import com.vknxworks.mailctrl.str
 import com.vknxworks.mailctrl.ui.components.GroupChoice
 import com.vknxworks.mailctrl.ui.components.GroupRow
 import com.vknxworks.mailctrl.ui.components.accountColor
@@ -564,15 +566,24 @@ fun AccountSetupScreen(accountId: String?, first: Boolean) {
             nav?.back()
             c.runTask {
                 c.mail.close(id)
+                try {
+                    // The last account: everything goes, or it stays.
+                    c.cache.clearAccount(id, strict = c.accounts.accounts.value.none { it.id != id })
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    throw MailException(str(R.string.account_remove_failed), e)
+                }
                 c.notifier.cancelAccount(id)
                 NotifyChecker.forget(context, id)
                 c.drafts.deleteForAccount(id)
                 c.tidyFiles()
                 c.pending.forgetAccount(id)
                 c.snoozes.forgetAccount(id)
-                c.cache.clearAccount(id)
                 c.messages.clearAccount(id)
                 c.accounts.remove(id)
+                // What a refresh that was still running wrote meanwhile.
+                c.cache.clearAccount(id, strict = false)
                 if (c.accounts.accounts.value.isEmpty()) c.drafts.dropAsides()
                 // An account that isn't there any more is never the default one, also when this can't be saved.
                 runCatching { c.settings.update { if (it.defaultAccount == id) it.copy(defaultAccount = "") else it } }

@@ -92,6 +92,7 @@ import com.vknxworks.mailctrl.ui.components.ChoiceSheet
 import com.vknxworks.mailctrl.ui.components.ConfirmDialog
 import com.vknxworks.mailctrl.ui.components.CtrlCardShape
 import com.vknxworks.mailctrl.ui.components.CtrlChip
+import com.vknxworks.mailctrl.ui.components.say
 import com.vknxworks.mailctrl.ui.pgp.PassphraseDialog
 import com.vknxworks.mailctrl.ui.pgp.WkdLookup
 import com.vknxworks.mailctrl.ui.components.CtrlFieldShape
@@ -445,7 +446,7 @@ private fun ComposeForm(draftId: String, start: Start, loadProblem: String?) {
     }
 
     LaunchedEffect(Unit) {
-        loadProblem?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
+        loadProblem?.let { c.say(it) }
         gone = withContext(Dispatchers.IO) {
             start.files.filterNot { c.draftFiles.has(it) }.map { it.id }.toSet()
         }
@@ -543,7 +544,7 @@ private fun ComposeForm(draftId: String, start: Start, loadProblem: String?) {
         val ccList = parseAddresses(cc)
         val bccList = parseAddresses(bcc)
         if (toList == null || ccList == null || bccList == null) {
-            Toast.makeText(context, resources.getString(R.string.bad_address), Toast.LENGTH_LONG).show()
+            c.say(resources.getString(R.string.bad_address))
             return
         }
         if (toList.isEmpty() && ccList.isEmpty() && bccList.isEmpty()) {
@@ -551,25 +552,25 @@ private fun ComposeForm(draftId: String, start: Start, loadProblem: String?) {
             return
         }
         if (subject.hasControlChars()) {
-            Toast.makeText(context, resources.getString(R.string.subject_control_chars), Toast.LENGTH_LONG).show()
+            c.say(resources.getString(R.string.subject_control_chars))
             return
         }
         // Never sent unprotected by surprise: a missing key or certificate stops it here, with the reason.
         if (useSmime && (encrypt || sign)) {
             if (ownCert == null) {
-                Toast.makeText(context, resources.getString(R.string.smime_error_no_own_cert), Toast.LENGTH_LONG).show()
+                c.say(resources.getString(R.string.smime_error_no_own_cert))
                 return
             }
             if (encrypt && missing.isNotEmpty()) {
-                Toast.makeText(context, resources.getString(R.string.smime_error_missing_certs, missing.joinToString(", ")), Toast.LENGTH_LONG).show()
+                c.say(resources.getString(R.string.smime_error_missing_certs, missing.joinToString(", ")))
                 return
             }
         } else if ((encrypt || sign) && ownKey == null) {
-            Toast.makeText(context, resources.getString(R.string.pgp_error_no_own_key), Toast.LENGTH_LONG).show()
+            c.say(resources.getString(R.string.pgp_error_no_own_key))
             return
         }
         if (encrypt && missing.isNotEmpty()) {
-            Toast.makeText(context, resources.getString(R.string.pgp_error_missing_keys, missing.joinToString(", ")), Toast.LENGTH_LONG).show()
+            c.say(resources.getString(R.string.pgp_error_missing_keys, missing.joinToString(", ")))
             return
         }
         if (!useSmime && sign && signer == null && ownKey != null && !c.pgp.isOpen(ownKey.info.fingerprint)) {
@@ -582,7 +583,7 @@ private fun ComposeForm(draftId: String, start: Start, loadProblem: String?) {
             return
         }
         files.firstOrNull { it.id in gone }?.let {
-            Toast.makeText(context, resources.getString(R.string.attachment_unreadable, it.name), Toast.LENGTH_LONG).show()
+            c.say(resources.getString(R.string.attachment_unreadable, it.name))
             return
         }
         val d = draft().copy(accountId = a.id, to = toList, cc = ccList, bcc = bccList, toText = null, ccText = null, bccText = null)
@@ -940,7 +941,7 @@ private suspend fun copyOrTell(context: Context, store: DraftFiles, draftId: Str
     }
     copied.exceptionOrNull()?.let {
         val text = if (it is FileTooBigException) context.getString(R.string.attachments_too_big) else context.getString(R.string.attachment_unreadable, name)
-        withContext(Dispatchers.Main) { Toast.makeText(context, text, Toast.LENGTH_LONG).show() }
+        withContext(Dispatchers.Main) { context.container.say(text) }
     }
     return copied.getOrNull()
 }
@@ -951,7 +952,7 @@ private fun kotlinx.coroutines.CoroutineScope.launchSave(c: com.vknxworks.mailct
         val kept = runCatching { c.drafts.save(d) }.getOrDefault(false)
         // Locked: it's saved right after the unlock.
         if (!kept && tell && !(c.vault.enabled && !c.vault.isOpen)) {
-            withContext(Dispatchers.Main) { Toast.makeText(c.context, str(R.string.draft_unsaved), Toast.LENGTH_LONG).show() }
+            withContext(Dispatchers.Main) { c.say(str(R.string.draft_unsaved)) }
         }
         c.draftFiles.release(d.id)
     })

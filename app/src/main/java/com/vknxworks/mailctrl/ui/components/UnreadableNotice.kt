@@ -12,12 +12,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vknxworks.mailctrl.R
 import java.io.IOException
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import com.vknxworks.mailctrl.ui.theme.CtrlColors
 
 /** Something kept on this phone that may turn out not to be readable, what is said then, and what you can do. */
 class Unreadable(
@@ -44,6 +46,22 @@ fun UnreadableNotices(all: List<Unreadable>) {
             return
         }
     }
+}
+
+/** In place of "No keys yet": [u] can't be read. A tap tries again; when that doesn't work, the choice is asked again. */
+@Composable
+fun UnreadableRow(u: Unreadable, icon: ImageVector) {
+    val scope = rememberCoroutineScope()
+    GroupRow(stringResource(u.title), stringResource(R.string.settings_unreadable_try_again), icon = icon, iconTint = CtrlColors.Error, onClick = {
+        scope.launch {
+            val there = try {
+                u.tryAgain()
+            } catch (_: IOException) {
+                false
+            }
+            if (!there) u.dismissed = false
+        }
+    })
 }
 
 /** [onDismiss] null: there is nothing to go on with, so it stays. */

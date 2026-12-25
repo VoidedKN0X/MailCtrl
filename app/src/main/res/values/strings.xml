@@ -6,6 +6,7 @@
     <string name="account_remove">Remove account</string>
     <string name="account_remove_body">MailCtrl forgets this account, its password, its drafts and its message list. Your mail stays on the server.</string>
     <string name="account_remove_kept">A damaged list of accounts that MailCtrl kept is removed too, because this sign-in may be in it.</string>
+    <string name="account_remove_failed">The account is still here: its list of messages couldn\'t be erased from this phone. Try again.</string>
     <string name="account_remove_title">Remove %1$s?</string>
     <string name="account_unencrypted">Unencrypted</string>
     <string name="add_account">Add account</string>
@@ -250,6 +251,7 @@
     <string name="notify_push_test">Send a test wake-up</string>
     <string name="notify_push_test_body">Posts to the push address, like your mail watcher will, so MailCtrl checks straight away</string>
     <string name="notify_push_test_failed">Couldn\'t reach the push address. Is your ntfy server reachable from this phone?</string>
+    <string name="notify_push_test_redirected">Not carried out: the push address sent this on to another address (%1$s). Check the address of your ntfy server.</string>
     <string name="notify_push_test_sent">Sent. “Last wake-up” updates when it arrives.</string>
     <string name="notify_push_unavailable">ntfy temporarily unavailable: its server can\'t be reached. Your address stays the same, and background checks keep running.</string>
     <string name="notify_push_waiting">Waiting for ntfy to give an address…</string>

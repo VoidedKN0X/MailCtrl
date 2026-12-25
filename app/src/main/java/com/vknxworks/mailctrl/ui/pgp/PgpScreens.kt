@@ -6,7 +6,6 @@ import androidx.compose.ui.autofill.ContentDataType
 import android.content.Context
 import android.net.Uri
 import android.text.format.DateUtils
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -88,10 +87,12 @@ import com.vknxworks.mailctrl.ui.components.InfoDialog
 import com.vknxworks.mailctrl.ui.components.ScreenTopBar
 import com.vknxworks.mailctrl.ui.components.SecureScreen
 import com.vknxworks.mailctrl.ui.components.TextInputDialog
+import com.vknxworks.mailctrl.ui.components.UnreadableRow
 import com.vknxworks.mailctrl.ui.components.ctrlFieldColors
 import com.vknxworks.mailctrl.ui.components.friendlyMessage
 import com.vknxworks.mailctrl.ui.components.report
 import com.vknxworks.mailctrl.ui.components.runTask
+import com.vknxworks.mailctrl.ui.components.say
 import com.vknxworks.mailctrl.ui.components.shareFile
 import com.vknxworks.mailctrl.ui.lock.AppLock
 import com.vknxworks.mailctrl.ui.nav.LocalNavigator
@@ -149,7 +150,7 @@ private suspend fun readUri(context: Context, uri: Uri): ByteArray = withContext
     } ?: throw PgpFailure(PgpFailure.Kind.NOT_PGP)
 }
 
-private fun toast(context: Context, text: String) = Toast.makeText(context, text, Toast.LENGTH_LONG).show()
+private fun toast(context: Context, text: String) = context.container.say(text)
 
 @Composable
 private fun KeyRow(info: KeyInfo, onClick: () -> Unit) {
@@ -173,6 +174,7 @@ fun PgpKeysScreen() {
     val nav = LocalNavigator.current
     val scope = rememberCoroutineScope()
     val keys by c.pgpKeys.keys.collectAsStateWithLifecycle()
+    val lost by c.unreadableKeys.now.collectAsStateWithLifecycle()
     val settings by c.settings.settings.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { c.pgpKeys.load() }
     var importing by remember { mutableStateOf<List<PGPKeyRing>?>(null) }
@@ -200,6 +202,7 @@ fun PgpKeysScreen() {
             val own = keys.filter { it.info.secret }
             val theirs = keys.filterNot { it.info.secret }
             Group(stringResource(R.string.pgp_your_keys), footer = stringResource(R.string.pgp_your_keys_footer)) {
+                if (lost) UnreadableRow(c.unreadableKeys, Icons.Outlined.Key)
                 own.forEach { k -> KeyRow(k.info) { nav.navigate(PgpKeyRoute(k.info.fingerprint)) } }
                 GroupRow(stringResource(R.string.pgp_generate), icon = Icons.Outlined.Add, showChevron = true, onClick = { nav.navigate(PgpGenerateRoute()) })
                 GroupRow(
@@ -213,7 +216,9 @@ fun PgpKeysScreen() {
                 )
             }
             Group(stringResource(R.string.pgp_contact_keys), footer = stringResource(R.string.pgp_contact_keys_footer)) {
-                if (theirs.isEmpty()) {
+                if (lost) {
+                    UnreadableRow(c.unreadableKeys, Icons.Outlined.Key)
+                } else if (theirs.isEmpty()) {
                     GroupRow(stringResource(R.string.pgp_no_contact_keys), icon = Icons.Outlined.Key, iconTint = CtrlColors.Muted)
                 }
                 theirs.forEach { k -> KeyRow(k.info) { nav.navigate(PgpKeyRoute(k.info.fingerprint)) } }

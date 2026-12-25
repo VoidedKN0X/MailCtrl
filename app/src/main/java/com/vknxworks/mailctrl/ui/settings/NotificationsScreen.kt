@@ -1,5 +1,6 @@
 package com.vknxworks.mailctrl.ui.settings
 
+import com.vknxworks.mailctrl.notify.TestWake
 import com.vknxworks.mailctrl.ui.components.runTask
 import com.vknxworks.mailctrl.ui.components.changeSettings
 import android.content.ClipData
@@ -54,6 +55,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vknxworks.mailctrl.R
 import com.vknxworks.mailctrl.container
+import com.vknxworks.mailctrl.str
 import com.vknxworks.mailctrl.data.settings.AppSettings
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.LinkOff
@@ -69,12 +71,11 @@ import com.vknxworks.mailctrl.ui.components.GroupRow
 import com.vknxworks.mailctrl.ui.components.GroupSwitch
 import com.vknxworks.mailctrl.ui.components.ScreenTopBar
 import com.vknxworks.mailctrl.ui.components.rememberNotificationAccess
+import com.vknxworks.mailctrl.ui.components.say
 import com.vknxworks.mailctrl.ui.lock.AppLock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.net.HttpURLConnection
-import java.net.URL
 
 private val INTERVALS = listOf(15, 30, 60, 180, 0)
 
@@ -353,24 +354,13 @@ private fun PushRows(s: AppSettings, tick: Int, update: ((AppSettings) -> AppSet
         )
         GroupRow(stringResource(R.string.notify_push_test), stringResource(R.string.notify_push_test_body), Icons.AutoMirrored.Outlined.Send, onClick = {
             scope.launch {
-                // Posts to your own push address only, exactly as your mail watcher will.
-                val ok = withContext(Dispatchers.IO) {
-                    runCatching {
-                        val conn = URL(endpoint).openConnection() as HttpURLConnection
-                        try {
-                            conn.requestMethod = "POST"
-                            conn.connectTimeout = 15_000
-                            conn.readTimeout = 15_000
-                            conn.doOutput = true
-                            conn.setRequestProperty("Content-Type", "text/plain")
-                            conn.outputStream.use { it.write("MailCtrl test".toByteArray()) }
-                            conn.responseCode in 200..299
-                        } finally {
-                            conn.disconnect()
-                        }
-                    }.getOrDefault(false)
-                }
-                Toast.makeText(context, context.getString(if (ok) R.string.notify_push_test_sent else R.string.notify_push_test_failed), Toast.LENGTH_LONG).show()
+                context.container.say(
+                    when (val r = withContext(Dispatchers.IO) { TestWake.post(endpoint) }) {
+                        TestWake.Result.Sent -> str(R.string.notify_push_test_sent)
+                        TestWake.Result.Failed -> str(R.string.notify_push_test_failed)
+                        is TestWake.Result.SentOn -> str(R.string.notify_push_test_redirected, r.host)
+                    },
+                )
             }
         })
     }

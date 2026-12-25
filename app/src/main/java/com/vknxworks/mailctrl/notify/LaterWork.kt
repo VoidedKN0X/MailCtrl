@@ -157,7 +157,7 @@ object Sending {
                     }
                     end = when {
                         copied -> SendEnd.SENT
-                        account.sentFolder == null -> SendEnd.SENT_NO_COPY
+                        c.mail.lacksSent(item.accountId) -> SendEnd.SENT_NO_COPY
                         tries < MAX_TRIES -> SendEnd.COPY_LATER
                         else -> {
                             error = text(R.string.sent_no_copy)

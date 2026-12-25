@@ -39,6 +39,7 @@ import com.vknxworks.mailctrl.pgp.UnlockedKey
 import com.vknxworks.mailctrl.ui.components.Unreadable
 import com.vknxworks.mailctrl.ui.components.friendlyMessage
 import com.vknxworks.mailctrl.ui.components.fullTime
+import com.vknxworks.mailctrl.ui.components.say
 import com.vknxworks.mailctrl.ui.lock.AppLock
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -84,10 +85,12 @@ class AppContainer(val context: Context) {
     val accounts = AccountStore(AccountStore.record { TwicePrefs.of(context, "accounts") }, textVault)
 
     /** What can't be read is said, with the choice to try again or start over. Not for the accounts: nothing else shows then. */
+    val unreadableKeys = Unreadable(R.string.record_pgp, R.string.record_pgp_body, R.string.record_pgp_sure, pgpRecord.unreadable, { pgpKeys.tryAgain() }) { pgpKeys.startOver() }
+    val unreadableCerts = Unreadable(R.string.record_smime, R.string.record_smime_body, R.string.record_smime_sure, smimeRecord.unreadable, { smimeCerts.tryAgain() }) { smimeCerts.startOver() }
     val unreadable = listOf(
         Unreadable(R.string.record_drafts, R.string.record_drafts_body, R.string.record_drafts_sure, draftRecord.unreadable, { drafts.tryAgain() }) { drafts.startOver() },
-        Unreadable(R.string.record_pgp, R.string.record_pgp_body, R.string.record_pgp_sure, pgpRecord.unreadable, { pgpKeys.tryAgain() }) { pgpKeys.startOver() },
-        Unreadable(R.string.record_smime, R.string.record_smime_body, R.string.record_smime_sure, smimeRecord.unreadable, { smimeCerts.tryAgain() }) { smimeCerts.startOver() },
+        unreadableKeys,
+        unreadableCerts,
     )
     val unreadableAccounts = Unreadable(
         R.string.record_accounts, R.string.record_accounts_body, R.string.record_accounts_sure, accounts.unreadable,
@@ -334,7 +337,7 @@ class AppContainer(val context: Context) {
             SendEnd.LATER -> str(R.string.send_waiting)
             else -> r.error?.let { if (back) str(R.string.send_failed, it) else it } ?: return
         }
-        withContext(Dispatchers.Main) { Toast.makeText(context, say, if (r.end == SendEnd.SENT) Toast.LENGTH_SHORT else Toast.LENGTH_LONG).show() }
+        withContext(Dispatchers.Main) { say(say, short = r.end == SendEnd.SENT) }
     }
 
     /**
@@ -466,7 +469,7 @@ class AppContainer(val context: Context) {
                 val kept = runCatching { drafts.save(draft) }.getOrDefault(false)
                 if (account != null) notifier.sendFailed(account, draft.subject, reason, settings.current().notificationContentFor(vault.enabled))
                 withContext(Dispatchers.Main) {
-                    Toast.makeText(context, str(if (kept) R.string.send_failed else R.string.send_failed_unsaved, reason), Toast.LENGTH_LONG).show()
+                    say(str(if (kept) R.string.send_failed else R.string.send_failed_unsaved, reason))
                 }
                 false
             } finally {
