@@ -4,6 +4,16 @@ What changed in each MailCtrl release. Every release on the [Releases page](http
 
 To publish a new version: bump `versionCode` and `versionName` in `app/build.gradle.kts`, add a section here, and push to `main`. Pushes without a version bump only build; they don't make a release.
 
+## v0.15.1 (2026-12-25)
+
+### Fixed
+- **Emptying Trash or Junk only deletes what was in it when you asked.** When the connection broke halfway, mail that arrived in between was deleted for good as well. So was mail you had just moved out of the folder without a connection.
+- **What another app marked as deleted is left alone.** On a server that can only delete everything that is marked at once, MailCtrl now changes nothing and says why.
+- **When your mail server refuses something you did without a connection, the message comes back in the list, however far down, and MailCtrl says so.** Far down a long list it stayed away, though it was still on the server.
+- **What you snooze while the phone's secure storage doesn't answer** is kept with what you had snoozed before.
+- **A list you cleared** (senders whose pictures load, addresses you mailed) can't come back from a copy an earlier version left behind.
+- **Sending a big attachment** no longer copies the message in memory more often than needed.
+
 ## v0.15.0 (2026-12-25)
 
 Checked before this release was published, with test builds on a Galaxy S9 (Android 16), a made-up account and made-up mail, against test servers on a PC. No crash in MailCtrl:
