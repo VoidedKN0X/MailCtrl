@@ -168,14 +168,15 @@ class MailActions(
 
     private val catching = ConcurrentHashMap<String, Mutex>()
 
+    /** Folders with something back in them that you had taken out: the server refused that. */
+    private val lookAgain: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
     /**
      * Does what was done without a connection, in the order it was done. Throws when the server still can't be
-     * reached. What it refuses goes back in the list as it is on the server, and you're told. Returns the folders that
-     * was about.
+     * reached. What it refuses goes back in the list as it is on the server, and you're told.
      */
-    private suspend fun catchUp(accountId: String): Set<String> {
-        if (pending.of(accountId).isEmpty()) return emptySet()
-        val refused = HashSet<String>()
+    private suspend fun catchUp(accountId: String) {
+        if (pending.of(accountId).isEmpty()) return
         catching.getOrPut(accountId) { Mutex() }.withLock {
             for (c in pending.of(accountId)) {
                 try {
@@ -187,14 +188,13 @@ class MailActions(
                     if (e !is RenumberedException) {
                         // Only dropped after that: MailCtrl ended now, it's asked (and refused) again at the next start.
                         runCatching { putBack(c) }.exceptionOrNull()?.let { if (it is CancellationException || later(it)) throw it }
-                        refused += c.folder
+                        lookAgain += c.accountId + "|" + c.folder
+                        onRefused()
                     }
                 }
                 pending.done(c)
             }
         }
-        if (refused.isNotEmpty()) onRefused()
-        return refused
     }
 
     private suspend fun putBack(c: Change) {
@@ -320,9 +320,10 @@ class MailActions(
 
     suspend fun emptyFolder(accountId: String, folder: String) {
         // The server first: until it has agreed, nothing is gone. What you took out of it without a connection goes out
-        // before that; when that is refused it's still in there, so you look again.
+        // before that; when that was refused (also a moment ago, in the background) it's still in there, so you look again.
         onServer(accountId, folder) {
-            if (folder in catchUp(accountId)) throw MailException(str(R.string.folder_changed))
+            catchUp(accountId)
+            if (lookAgain.remove("$accountId|$folder")) throw MailException(str(R.string.folder_changed))
             mail.emptyFolder(accountId, folder)
         }
         cache.clearFolder(accountId, folder)
