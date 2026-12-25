@@ -90,6 +90,7 @@ import com.vknxworks.mailctrl.ui.components.SecureScreen
 import com.vknxworks.mailctrl.ui.components.TextInputDialog
 import com.vknxworks.mailctrl.ui.components.ctrlFieldColors
 import com.vknxworks.mailctrl.ui.components.friendlyMessage
+import com.vknxworks.mailctrl.ui.components.report
 import com.vknxworks.mailctrl.ui.components.runTask
 import com.vknxworks.mailctrl.ui.components.shareFile
 import com.vknxworks.mailctrl.ui.lock.AppLock
@@ -387,6 +388,9 @@ fun PgpGenerateScreen(accountId: String?) {
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
+    val here = remember { java.util.concurrent.atomic.AtomicBoolean(true) }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { here.set(false) } }
+
     fun make() {
         val a = account ?: return
         error = when {
@@ -403,13 +407,14 @@ fun PgpGenerateScreen(accountId: String?) {
         c.appScope.launch(Dispatchers.Main) {
             try {
                 val info = c.pgp.generate(name, a.email, chars, type, years * 365L * 24 * 3600)
-                if (c.accounts.get(a.id)?.pgpKey == null) c.accounts.update(a.id) { it.copy(pgpKey = info.fingerprint) }
-                toast(context, context.getString(R.string.pgp_generated))
+                // The key is made and kept, also when the account can't be changed now: don't make it again.
+                val linked = runCatching { if (c.accounts.get(a.id)?.pgpKey == null) c.accounts.update(a.id) { it.copy(pgpKey = info.fingerprint) } }
+                linked.exceptionOrNull()?.let(c::report) ?: toast(context, context.getString(R.string.pgp_generated))
                 nav.close(PgpGenerateRoute::class)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                error = e.friendlyMessage()
+                if (here.get()) error = e.friendlyMessage() else c.report(e)
                 busy = false
             }
         }

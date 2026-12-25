@@ -262,6 +262,32 @@ class Notifier(private val context: Context) {
         runCatching { nm.notify(TAG_PROBLEM, R.string.notify_send_unopened, n) }
     }
 
+    /**
+     * The settings can't be read, so "Instant with an open connection" doesn't start. Only when it was ever on (it has a
+     * channel then). [planned]: mail is still looked for on the schedule.
+     */
+    fun idleWaiting(planned: Boolean) {
+        if (!allowed(context) || nm.getNotificationChannel(CH_IDLE) == null) return
+        val text = context.getString(if (planned) R.string.idle_waits_planned else R.string.idle_waits)
+        val n = Notification.Builder(context, CH_PROBLEMS)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setColor(color())
+            .setContentTitle(context.getString(R.string.settings_unreadable))
+            .setContentText(text)
+            .setStyle(Notification.BigTextStyle().bigText(text))
+            .setAutoCancel(true)
+            .setOnlyAlertOnce(true)
+            .setContentIntent(openIntent(null, 7))
+            .setVisibility(Notification.VISIBILITY_PRIVATE)
+            .build()
+        runCatching { nm.notify(TAG_PROBLEM, R.string.idle_waits, n) }
+    }
+
+    /** The settings can be read again. */
+    fun idleGoesOn() {
+        runCatching { nm.cancel(TAG_PROBLEM, R.string.idle_waits) }
+    }
+
     companion object {
         const val CH_MAIL = "mail"
         const val CH_PROBLEMS = "problems"

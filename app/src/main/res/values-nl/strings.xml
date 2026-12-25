@@ -6,6 +6,7 @@
     <string name="account_password_needed">Wachtwoord nodig</string>
     <string name="account_remove">Account verwijderen</string>
     <string name="account_remove_body">MailCtrl vergeet dit account, het wachtwoord, de concepten en de berichtenlijst ervan. Je mail blijft op de server staan.</string>
+    <string name="account_remove_kept">Een beschadigde accountlijst die MailCtrl bewaarde, wordt ook verwijderd, omdat deze aanmelding erin kan staan.</string>
     <string name="account_remove_title">%1$s verwijderen?</string>
     <string name="account_unencrypted">Onversleuteld</string>
     <string name="add_account">Account toevoegen</string>
@@ -689,6 +690,8 @@
     <string name="idle_state_refused">Aanmelden geweigerd. Controleer het wachtwoord van het account en zet dit dan uit en weer aan.</string>
     <string name="idle_state_retrying">Nu geen verbinding; het probeert vanzelf opnieuw</string>
     <string name="idle_state_stopped">Loopt niet. Open MailCtrl of zet Batterij op Onbeperkt zodat Android het laat starten.</string>
+    <string name="idle_waits">Als \"Direct met een open verbinding\" aanstond, wacht dat tot je MailCtrl opent en de instellingen gelezen kunnen worden. Tot dan krijg je misschien geen melding van nieuwe mail. Er is niets verwijderd.</string>
+    <string name="idle_waits_planned">Als \"Direct met een open verbinding\" aanstond, wacht dat tot je MailCtrl opent en de instellingen gelezen kunnen worden. MailCtrl kijkt nog wel volgens het schema naar nieuwe mail. Er is niets verwijderd.</string>
     <string name="notify_summary_idle">open verbinding</string>
     <string name="backup_title">Back-up en herstel</string>
     <string name="backup_footer">Het bestand bevat de instellingen van MailCtrl en van je accounts de adressen, namen, handtekeningen, identiteiten en serveradressen. Het bevat nooit wachtwoorden, vertrouwde certificaten, OpenPGP-sleutels, de app-vergrendeling, mail of concepten. Bij het herstellen blijft alles onder Privacy en beveiliging zoals het op deze telefoon is, en kunnen afbeeldingen van het internet en sleutels opzoeken (WKD) alleen strenger worden, nooit losser.</string>

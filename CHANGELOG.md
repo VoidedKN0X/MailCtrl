@@ -13,6 +13,8 @@ Checked before this release was published: only with automatic tests on a PC so 
 - **Accounts, drafts, OpenPGP keys and S/MIME certificates are kept twice.** When one copy is damaged the other is used. When both are, MailCtrl says so instead of showing nothing, and doesn't write over them.
 - **The app lock's own file is kept twice as well,** and a damaged one doesn't open the app.
 - **What can't be saved, because the phone is full for example, is said,** and isn't shown as if it was saved. An account, a draft or a key you remove only counts as removed once it's gone from the phone's storage.
+- **"Instant with an open connection" says it when it can't start** after a restart of the phone because the settings can't be read, and whether MailCtrl still looks for mail on the schedule.
+- **Saving an account goes on when you leave its page,** and says so when that didn't work.
 - **Turning the app lock off** only happens when every draft and password could be opened first. Otherwise the lock stays on, and MailCtrl says so.
 - **"Forgot PIN?" without the phone's screen lock** erases everything first (accounts, mail, drafts, waiting messages) and takes the lock off last, also when it's interrupted.
 

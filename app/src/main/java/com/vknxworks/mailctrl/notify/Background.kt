@@ -135,6 +135,11 @@ object NotifySchedule {
         }
     }
 
+    /** Whether the periodic check is still planned, whatever the settings say. Waits for WorkManager: not on the main thread. */
+    fun planned(context: Context): Boolean = runCatching {
+        WorkManager.getInstance(context).getWorkInfosForUniqueWork(PERIODIC).get().any { !it.state.isFinished }
+    }.getOrDefault(false)
+
     /** Checks straight away (a push woke MailCtrl, or you tapped Check now). */
     fun checkNow(context: Context, push: Boolean) {
         val req = OneTimeWorkRequestBuilder<CheckWorker>()

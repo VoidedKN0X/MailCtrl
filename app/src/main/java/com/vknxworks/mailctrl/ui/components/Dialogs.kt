@@ -58,10 +58,15 @@ fun AppContainer.runTask(block: suspend () -> Unit) {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
-            val why = e.friendlyMessage()
-            if (why.length > TOAST_FITS) notice.value = why else Toast.makeText(context, why, Toast.LENGTH_SHORT).show()
+            report(e)
         }
     }
+}
+
+/** Says what went wrong over whatever is on screen. On the main thread. */
+fun AppContainer.report(e: Throwable) {
+    val why = e.friendlyMessage()
+    if (why.length > TOAST_FITS) notice.value = why else Toast.makeText(context, why, Toast.LENGTH_SHORT).show()
 }
 
 /** Android cuts a toast off after two lines, about this many characters. */

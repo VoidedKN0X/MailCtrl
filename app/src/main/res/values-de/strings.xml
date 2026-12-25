@@ -5,6 +5,7 @@
     <string name="account_password_needed">Passwort erforderlich</string>
     <string name="account_remove">Konto entfernen</string>
     <string name="account_remove_body">MailCtrl vergisst dieses Konto, sein Passwort, seine Entwürfe und seine Nachrichtenliste. Deine E-Mails bleiben auf dem Server.</string>
+    <string name="account_remove_kept">Eine beschädigte Kontenliste, die MailCtrl aufbewahrt hat, wird auch gelöscht, weil diese Anmeldung darin stehen kann.</string>
     <string name="account_remove_title">%1$s entfernen?</string>
     <string name="account_unencrypted">Unverschlüsselt</string>
     <string name="add_account">Konto hinzufügen</string>
@@ -688,6 +689,8 @@
     <string name="idle_state_refused">Anmeldung abgelehnt. Prüfe das Passwort des Kontos und schalte dies dann aus und wieder ein.</string>
     <string name="idle_state_retrying">Gerade keine Verbindung; neuer Versuch erfolgt automatisch</string>
     <string name="idle_state_stopped">Läuft nicht. Öffne MailCtrl oder stelle Akku auf Uneingeschränkt, damit Android es starten lässt.</string>
+    <string name="idle_waits">Falls „Sofort mit offener Verbindung“ an war, wartet es, bis du MailCtrl öffnest und die Einstellungen gelesen werden können. Bis dahin erfährst du vielleicht nichts von neuen E-Mails. Es wurde nichts gelöscht.</string>
+    <string name="idle_waits_planned">Falls „Sofort mit offener Verbindung“ an war, wartet es, bis du MailCtrl öffnest und die Einstellungen gelesen werden können. MailCtrl ruft E-Mails weiterhin nach Zeitplan ab. Es wurde nichts gelöscht.</string>
     <string name="notify_summary_idle">offene Verbindung</string>
     <string name="backup_title">Sichern und wiederherstellen</string>
     <string name="backup_footer">Die Datei enthält die Einstellungen von MailCtrl und die Adressen, Namen, Signaturen, Identitäten und Serveradressen deiner Konten. Sie enthält nie Passwörter, vertraute Zertifikate, OpenPGP-Schlüssel, die App-Sperre, E-Mails oder Entwürfe. Beim Wiederherstellen bleibt alles unter „Datenschutz und Sicherheit“ auf diesem Telefon, wie es ist, und Bilder aus dem Internet und das Nachschlagen von Schlüsseln (WKD) können nur strenger werden, nie lockerer.</string>

@@ -333,6 +333,9 @@ class AccountStore(
         _accounts.value = load()
     }
 
+    /** A damaged list that was kept: it goes when an account is removed. */
+    suspend fun hasKept(): Boolean = change { record.prefs.run { hasAside || all.keys.any { it.startsWith(ASIDE) } } }
+
     fun get(id: String): Account? = current().firstOrNull { it.id == id }
 
     /** What can be done with the saved password now. */
@@ -409,7 +412,8 @@ class AccountStore(
         val list = current()
         val next = list.map { a -> crypto.renewed(a.secretEnc)?.let { a.copy(secretEnc = it) } ?: a }
         if (next != list) save(next)
-        next.none { crypto.isOld(it.secretEnc) }
+        // An empty list says nothing while the accounts can't be read.
+        !areUnreadable() && next.none { crypto.isOld(it.secretEnc) }
     }
 
     suspend fun move(id: String, up: Boolean) = change {
@@ -423,9 +427,11 @@ class AccountStore(
 
     /**
      * Seals or unseals every password to match [sealPolicy]. Sealing leaves what it can't do now as it is. Unsealing
-     * throws when a password that may be sealed can't be opened just now: without the lock it would be lost.
+     * throws when a password that may be sealed can't be opened just now: without the lock it would be lost. Both throw
+     * while the accounts can't be read: their passwords may be sealed in there.
      */
     suspend fun applySealing() = change {
+        if (areUnreadable()) throw NotSavedException()
         val seal = sealPolicy()
         val list = current()
         val next = list.map { a ->

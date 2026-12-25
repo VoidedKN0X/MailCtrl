@@ -5,6 +5,7 @@
     <string name="account_password_needed">Mot de passe requis</string>
     <string name="account_remove">Supprimer le compte</string>
     <string name="account_remove_body">MailCtrl oublie ce compte, son mot de passe, ses brouillons et sa liste de messages. Vos e-mails restent sur le serveur.</string>
+    <string name="account_remove_kept">Une liste de comptes endommagée que MailCtrl avait conservée est aussi supprimée, car cette connexion peut s\'y trouver.</string>
     <string name="account_remove_title">Supprimer %1$s ?</string>
     <string name="account_unencrypted">Non chiffré</string>
     <string name="add_account">Ajouter un compte</string>
@@ -688,6 +689,8 @@
     <string name="idle_state_refused">Connexion refusée. Vérifiez le mot de passe du compte, puis désactivez et réactivez cette option.</string>
     <string name="idle_state_retrying">Pas de connexion pour le moment ; nouvelle tentative automatique</string>
     <string name="idle_state_stopped">Inactif. Ouvrez MailCtrl ou réglez Batterie sur Sans restriction pour qu\'Android le laisse démarrer.</string>
+    <string name="idle_waits">Si « Instantané avec une connexion ouverte » était activé, il attend que vous ouvriez MailCtrl et que les réglages puissent être lus. D\'ici là, vous ne serez peut-être pas averti des nouveaux e-mails. Rien n\'a été supprimé.</string>
+    <string name="idle_waits_planned">Si « Instantané avec une connexion ouverte » était activé, il attend que vous ouvriez MailCtrl et que les réglages puissent être lus. MailCtrl cherche toujours les nouveaux e-mails selon la programmation. Rien n\'a été supprimé.</string>
     <string name="notify_summary_idle">connexion ouverte</string>
     <string name="backup_title">Sauvegarder et restaurer</string>
     <string name="backup_footer">Le fichier contient les paramètres de MailCtrl et les adresses, noms, signatures, identités et adresses de serveur de vos comptes. Il ne contient jamais de mots de passe, certificats approuvés, clés OpenPGP, verrouillage de l\'appli, e-mails ni brouillons. La restauration laisse tout ce qui est sous Confidentialité et sécurité tel quel sur ce téléphone, et ne peut que rendre les images d\'Internet et la recherche de clés (WKD) plus strictes, jamais plus permissives.</string>

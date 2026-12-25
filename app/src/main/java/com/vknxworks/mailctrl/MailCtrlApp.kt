@@ -57,6 +57,7 @@ class MailCtrlApp : Application() {
         c.appScope.launch {
             c.settings.stored.distinctUntilChangedBy { it.notifyEnabled to it.idle }.collect { s ->
                 runCatching {
+                    c.notifier.idleGoesOn()
                     // The channel only exists once you've turned this on, so it doesn't sit unused in Android's settings.
                     if (s.idle) c.notifier.createIdleChannel()
                     IdleControl.apply(this@MailCtrlApp, s)

@@ -1,6 +1,5 @@
 package com.vknxworks.mailctrl.ui.accounts
 
-import com.vknxworks.mailctrl.data.local.NotSavedException
 import androidx.compose.ui.res.pluralStringResource
 import com.vknxworks.mailctrl.mail.SpeedReport
 import android.text.format.DateUtils
@@ -35,6 +34,7 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.VpnKey
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.draw.clip
@@ -108,12 +108,16 @@ import com.vknxworks.mailctrl.ui.components.SecureScreen
 import com.vknxworks.mailctrl.ui.components.ctrlFieldColors
 import com.vknxworks.mailctrl.ui.components.friendlyMessage
 import com.vknxworks.mailctrl.ui.components.openLink
+import com.vknxworks.mailctrl.ui.components.report
 import com.vknxworks.mailctrl.ui.components.runTask
+import com.vknxworks.mailctrl.ui.nav.AccountSetupRoute
 import com.vknxworks.mailctrl.ui.nav.LocalNavigator
 import com.vknxworks.mailctrl.ui.theme.CtrlColors
 import com.vknxworks.mailctrl.ui.theme.CtrlType
 import com.vknxworks.mailctrl.ui.theme.Gutter
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 
@@ -222,8 +226,17 @@ fun AccountSetupScreen(accountId: String?, first: Boolean) {
         )
     }
 
+    // A save goes on when you leave this screen meanwhile; what went wrong is then said elsewhere.
+    val here = remember { java.util.concurrent.atomic.AtomicBoolean(true) }
+    DisposableEffect(Unit) { onDispose { here.set(false) } }
+
     fun finish() {
-        if (nav != null) nav.back()
+        if (here.get()) nav?.close(AccountSetupRoute::class)
+    }
+
+    fun failed(e: Throwable) {
+        busy = false
+        if (here.get()) error = e.friendlyMessage() else c.report(e)
     }
 
     // The phone can't open the saved password: it has to be typed, whatever else changes.
@@ -259,14 +272,15 @@ fun AccountSetupScreen(accountId: String?, first: Boolean) {
         if (!needsTest) {
             // Only names, signature or switches changed: no need to sign in again.
             busy = true
-            scope.launch {
+            c.appScope.launch(Dispatchers.Main) {
                 try {
                     c.accounts.put(a, null)
                     busy = false
                     finish()
-                } catch (e: NotSavedException) {
-                    busy = false
-                    error = e.friendlyMessage()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    failed(e)
                 }
             }
             return
@@ -276,20 +290,22 @@ fun AccountSetupScreen(accountId: String?, first: Boolean) {
             try {
                 val pw = Presets.cleanPassword(a.email, password)
                 val tested = c.mail.test(a, pw)
-                c.mail.close(tested.id)
-                c.accounts.put(tested, pw)
-                if (!editing) NotifyChecker.forget(context, tested.id)
+                // Signed in: saved now, also when you leave.
+                withContext(NonCancellable) {
+                    c.mail.close(tested.id)
+                    c.accounts.put(tested, pw)
+                    if (!editing) NotifyChecker.forget(context, tested.id)
+                }
                 c.runTask { c.actions.refreshFolders(tested.id) }
                 busy = false
                 finish()
             } catch (e: UntrustedCertificateException) {
                 busy = false
                 untrusted = e
-            } catch (e: kotlinx.coroutines.CancellationException) {
+            } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                busy = false
-                error = e.friendlyMessage()
+                failed(e)
                 // A known address that didn't sign in: show what was tried, so it can be checked.
                 if (e !is AuthException) showServers = true
             }
@@ -535,9 +551,11 @@ fun AccountSetupScreen(accountId: String?, first: Boolean) {
     }
 
     if (removing && existing != null) {
+        // A damaged list that was kept goes too: it may hold this sign-in.
+        val kept by produceState(false) { value = runCatching { c.accounts.hasKept() }.getOrDefault(false) }
         ConfirmDialog(
             stringResource(R.string.account_remove_title, existing.title),
-            stringResource(R.string.account_remove_body),
+            stringResource(R.string.account_remove_body) + if (kept) "\n\n" + stringResource(R.string.account_remove_kept) else "",
             stringResource(R.string.account_remove),
             onDismiss = { removing = false },
         ) {

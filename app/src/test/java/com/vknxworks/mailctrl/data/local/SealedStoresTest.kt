@@ -73,7 +73,7 @@ class SealedStoresTest {
     @Test fun `a removed account's sign-in isn't left in a damaged copy`() = runBlocking {
         accounts().put(account("a"), "pw")
         phone.damage("accounts")
-        accounts().run { startOver(); put(account("b"), "pw2"); assertTrue(phone.asides().isNotEmpty()); remove("b") }
+        accounts().run { startOver(); put(account("b"), "pw2"); assertTrue(phone.asides().isNotEmpty()); assertTrue(hasKept()); remove("b"); assertFalse(hasKept()) }
         assertTrue(phone.asides().isEmpty())
     }
 
@@ -106,6 +106,17 @@ class SealedStoresTest {
         accounts(seal = false).applySealing()
         assertFalse(accounts().anySealed())
         assertEquals("pw", accounts().run { password(get("a")!!) })
+    }
+
+    @Test fun `accounts that can't be read may hold sealed passwords, so the lock stays`() = runBlocking {
+        lock()
+        accounts().put(account("a"), "pw")
+        val good = phone.copy("accounts").readText()
+        phone.damage("accounts")
+        accounts(seal = false).run { fails { applySealing() }; assertFalse("tried again at the next start", renewKeys()) }
+        phone.copy("accounts").writeText(good)
+        accounts(seal = false).run { applySealing(); assertTrue(renewKeys()) }
+        assertFalse(accounts().anySealed())
     }
 
     @Test fun `a password sealed with another PIN doesn't hold the lock`() = runBlocking {

@@ -94,7 +94,8 @@ class BootReceiver : BroadcastReceiver() {
         val pending = goAsync()
         c.appScope.launch {
             try {
-                c.settings.currentIfReal()?.let { IdleControl.apply(app, it) }
+                val s = c.settings.currentIfReal()
+                if (s != null) IdleControl.apply(app, s) else c.notifier.idleWaiting(NotifySchedule.planned(app))
             } catch (_: Throwable) {
             } finally {
                 pending.finish()
@@ -126,6 +127,13 @@ class IdleService : Service() {
         super.onCreate()
         goForeground()
         val c = container
+        // Restarted by Android, and what you chose can't be read: nothing to connect with, so don't say that it does.
+        scope.launch {
+            if (c.settings.currentIfReal() == null) {
+                c.notifier.idleWaiting(NotifySchedule.planned(applicationContext))
+                stopSelf()
+            }
+        }
         // Follows the accounts and settings: an account added, removed or changed gets its connection (re)made.
         scope.launch {
             combine(c.accounts.accounts, c.settings.stored) { accounts, s ->

@@ -7,6 +7,7 @@ import android.content.Intent
 import android.os.Binder
 import android.os.IBinder
 import com.vknxworks.mailctrl.container
+import com.vknxworks.mailctrl.data.settings.SettingsUnreadableException
 import kotlinx.coroutines.launch
 
 /**
@@ -58,7 +59,13 @@ class PushReceiver : BroadcastReceiver() {
         val pending = goAsync()
         val c = context.container
         c.appScope.launch {
-            try { block(c) } finally { pending.finish() }
+            try {
+                block(c)
+            } catch (_: SettingsUnreadableException) {
+                // MailCtrl says so when you open it. Registering again at the next start gets the address, or the refusal, once more.
+            } finally {
+                pending.finish()
+            }
         }
     }
 }

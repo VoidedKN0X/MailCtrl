@@ -5,6 +5,7 @@
     <string name="account_password_needed">Password needed</string>
     <string name="account_remove">Remove account</string>
     <string name="account_remove_body">MailCtrl forgets this account, its password, its drafts and its message list. Your mail stays on the server.</string>
+    <string name="account_remove_kept">A damaged list of accounts that MailCtrl kept is removed too, because this sign-in may be in it.</string>
     <string name="account_remove_title">Remove %1$s?</string>
     <string name="account_unencrypted">Unencrypted</string>
     <string name="add_account">Add account</string>
@@ -705,6 +706,8 @@
     <string name="idle_state_refused">Sign-in refused. Check the account\'s password, then turn this off and on again.</string>
     <string name="idle_state_retrying">No connection right now; trying again by itself</string>
     <string name="idle_state_stopped">Not running. Open MailCtrl or set Battery to Unrestricted so Android lets it start.</string>
+    <string name="idle_waits">If \"Instant with an open connection\" was on, it waits until you open MailCtrl and the settings can be read. Until then you may not be told about new mail. Nothing was deleted.</string>
+    <string name="idle_waits_planned">If \"Instant with an open connection\" was on, it waits until you open MailCtrl and the settings can be read. MailCtrl still looks for new mail on the schedule. Nothing was deleted.</string>
     <string name="notify_summary_idle">open connection</string>
     <!-- Back up and restore -->
     <string name="backup_title">Back up and restore</string>
