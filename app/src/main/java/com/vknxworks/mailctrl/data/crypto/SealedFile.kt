@@ -58,7 +58,13 @@ object SealedFile {
         val cipher = Cipher.getInstance(AES_GCM)
         cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(TAG_LEN * 8, iv))
         cipher.updateAAD(MAGIC)
-        return MAGIC + iv + cipher.doFinal(plain)
+        // In one array: a message with a big attachment isn't held once more just to put the start before it.
+        val start = MAGIC.size + IV_LEN
+        val sealed = ByteArray(start + cipher.getOutputSize(plain.size))
+        MAGIC.copyInto(sealed)
+        iv.copyInto(sealed, MAGIC.size)
+        val n = cipher.doFinal(plain, 0, plain.size, sealed, start)
+        return if (start + n == sealed.size) sealed else sealed.copyOf(start + n)
     }
 
     /** Decrypts what [seal] made. Throws [SealedDataException] for a wrong key or a damaged file. */

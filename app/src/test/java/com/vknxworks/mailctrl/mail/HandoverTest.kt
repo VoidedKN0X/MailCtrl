@@ -111,4 +111,19 @@ class HandoverTest {
         assertTrue(Handover.unreachable(MailException("said for people", e)))
         assertFalse(Handover.unreachable(MailException("NO not allowed", null)))
     }
+
+    /** A waiting message goes out byte for byte as it was kept, also when it isn't copied in memory first. */
+    @Test
+    fun aKeptMessageGoesOutUnchanged() {
+        val body = "--b\r\nContent-Type: text/plain\r\n\r\n  two  spaces \t\r\n.dot\r\n--b\r\nContent-Type: application/octet-stream\r\n\r\n" + "QUJD".repeat(40_000) + "\r\n--b--\r\n"
+        val raw = ("From: alice@example.org\r\nTo: bob@example.org\r\nDate: x\r\nSubject: =?utf-8?q?h=C3=A9?=\r\n =?utf-8?q?_two?=\r\nContent-Type: multipart/signed; boundary=b\r\n\r\n" + body).toByteArray()
+        fun written(from: java.io.InputStream): ByteArray {
+            val m = HandedMessage(Session.getInstance(Properties()), from).apply { setHeader("Date", "y") }
+            // Twice: to the server, and for the copy in Sent.
+            return List(2) { java.io.ByteArrayOutputStream().also { m.writeTo(it) }.toByteArray() }.also { assertTrue(it[0].contentEquals(it[1])) }[0]
+        }
+        val shared = written(javax.mail.util.SharedByteArrayInputStream(raw))
+        assertTrue(shared.contentEquals(written(raw.inputStream())))
+        assertTrue(shared.contentEquals(String(raw).replace("Date: x", "Date: y").toByteArray()))
+    }
 }

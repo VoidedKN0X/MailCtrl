@@ -77,6 +77,7 @@ import javax.mail.search.RecipientStringTerm
 import javax.mail.search.SearchTerm
 import javax.mail.search.SubjectTerm
 import javax.mail.util.ByteArrayDataSource
+import javax.mail.util.SharedByteArrayInputStream
 import javax.net.ssl.SSLException
 
 /** The app is locked and the password is sealed with the app PIN: nothing can sign in until it's unlocked. */
@@ -1625,7 +1626,9 @@ class MailClient(private val context: Context, private val accounts: AccountStor
         val (session, _) = session(a.smtp, smtp = true, trust = trust, from = a.sender(out.from).email)
         try {
             val mime = build(session, a, out)
-            ByteArrayOutputStream().also { mime.writeTo(it) }.toByteArray()
+            // Big enough at once for what is attached (a third more as text), so it isn't copied again and again as it grows.
+            ByteArrayOutputStream((out.attachments.sumOf { it.bytes.size.toLong() } * 11 / 8 + 16_384).coerceIn(16_384, 64L * 1024 * 1024).toInt())
+                .also { mime.writeTo(it) }.toByteArray()
         } catch (e: PgpFailure) {
             throw MailException(e.friendly(), e)
         } catch (e: SmimeFailure) {
@@ -1646,11 +1649,11 @@ class MailClient(private val context: Context, private val accounts: AccountStor
         val password = passwordOf(a)
         val trust = ServerTrust.forServer(a.smtp.host, a.trustedCerts).also { it.clearRejection() }
         val sender = runCatching {
-            (MimeMessage(reader.parseSession, ByteArrayInputStream(raw)).from?.firstOrNull() as? InternetAddress)?.address
+            (MimeMessage(reader.parseSession, SharedByteArrayInputStream(raw)).from?.firstOrNull() as? InternetAddress)?.address
         }.getOrNull()?.takeIf { a.isOwn(it) } ?: a.email
         val (session, proto) = session(a.smtp, smtp = true, trust = trust, from = sender)
         val mime = try {
-            HandedMessage(session, ByteArrayInputStream(raw)).apply { setHeader("Date", MailDateFormat().format(Date())) }
+            HandedMessage(session, SharedByteArrayInputStream(raw)).apply { setHeader("Date", MailDateFormat().format(Date())) }
         } catch (e: Exception) {
             throw MailException(str(R.string.error_build), e)
         }
@@ -1664,7 +1667,7 @@ class MailClient(private val context: Context, private val accounts: AccountStor
     /** Puts the copy of a message that went out [at] in the Sent folder, when it isn't there yet. False when it couldn't. */
     suspend fun saveCopy(accountId: String, raw: ByteArray, at: Long): Boolean = withContext(Dispatchers.IO) {
         val a = accounts.get(accountId) ?: return@withContext false
-        val mime = MimeMessage(reader.parseSession, ByteArrayInputStream(raw)).apply { setHeader("Date", MailDateFormat().format(Date(at))) }
+        val mime = MimeMessage(reader.parseSession, SharedByteArrayInputStream(raw)).apply { setHeader("Date", MailDateFormat().format(Date(at))) }
         saveSent(a, mime, again = true)
     }
 
