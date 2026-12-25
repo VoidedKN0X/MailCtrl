@@ -39,7 +39,7 @@ import androidx.compose.ui.res.stringResource
 import com.vknxworks.mailctrl.R
 import com.vknxworks.mailctrl.ui.theme.CtrlColors
 
-/** Runs a task that outlives the screen or sheet that started it, reporting a failure as a toast. */
+/** Runs a task that outlives the screen or sheet that started it, reporting a failure as a toast, or as a dialog when it's too long for one. */
 fun AppContainer.runTask(block: suspend () -> Unit) {
     appScope.launch(Dispatchers.Main) {
         try {
@@ -47,10 +47,14 @@ fun AppContainer.runTask(block: suspend () -> Unit) {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
-            Toast.makeText(context, e.friendlyMessage(), Toast.LENGTH_SHORT).show()
+            val why = e.friendlyMessage()
+            if (why.length > TOAST_FITS) notice.value = why else Toast.makeText(context, why, Toast.LENGTH_SHORT).show()
         }
     }
 }
+
+/** Android cuts a toast off after two lines, about this many characters. */
+private const val TOAST_FITS = 64
 
 /** One row of a bottom sheet menu. */
 data class SheetAction(

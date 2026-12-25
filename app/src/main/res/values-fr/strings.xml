@@ -673,7 +673,7 @@
     <string name="later_interrupted">MailCtrl a été arrêté pendant l\'envoi : le message est peut-être déjà arrivé. MailCtrl ne peut pas le savoir et ne le renvoie pas de lui-même. Si vous le renvoyez, il arrivera peut-être deux fois.</string>
     <string name="later_maybe_sent">La connexion a été perdue tout à la fin : le message est peut-être déjà arrivé. MailCtrl ne peut pas le savoir et ne le renvoie pas de lui-même. Si vous le renvoyez, il arrivera peut-être deux fois.</string>
     <string name="error_others_marked">Rien n\'a été supprimé ni déplacé. Une autre application a marqué d\'autres messages de ce dossier comme supprimés, et ce serveur les supprimerait aussi. Terminez ou annulez d\'abord cela dans l\'autre application.</string>
-    <string name="offline_refused">Votre serveur de messagerie a refusé quelque chose que vous avez fait sans connexion. La liste montre ce qui est sur le serveur.</string>
+    <string name="offline_refused">Le serveur a refusé un changement fait hors connexion.</string>
     <string name="error_renumbered">Le serveur de messagerie a renuméroté les messages de ce dossier, rien n\'a donc été modifié. Actualisez la liste et réessayez.</string>
     <string name="idle_title">Instantané avec une connexion ouverte</string>
     <string name="idle_subtitle">MailCtrl garde une connexion ouverte vers chaque boîte de réception, et le serveur de messagerie le signale dès qu\'un e-mail arrive (IMAP IDLE). Pas besoin de ntfy. Android affiche une notification pendant ce temps, et cela consomme plus de batterie que la vérification programmée.</string>

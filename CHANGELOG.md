@@ -10,6 +10,7 @@ To publish a new version: bump `versionCode` and `versionName` in `app/build.gra
 - **Emptying Trash or Junk only deletes what was in it when you asked.** When the connection broke halfway, mail that arrived in between was deleted for good as well. So was mail you had just moved out of the folder without a connection.
 - **What another app marked as deleted is left alone.** On a server that can only delete everything that is marked at once, MailCtrl now changes nothing and says why.
 - **When your mail server refuses something you did without a connection, the message comes back in the list, however far down, and MailCtrl says so.** Far down a long list it stayed away, though it was still on the server.
+- **A long reason why something wasn't done** is shown in a window you close yourself. Android cut it off after two lines.
 - **What you snooze while the phone's secure storage doesn't answer** is kept with what you had snoozed before.
 - **A list you cleared** (senders whose pictures load, addresses you mailed) can't come back from a copy an earlier version left behind.
 - **Sending a big attachment** no longer copies the message in memory more often than needed.

@@ -102,6 +102,9 @@ class AppContainer(val context: Context) {
 
     /** The server refused something you did without a connection: said when MailCtrl is on screen. */
     val offlineRefused = MutableStateFlow(false)
+
+    /** Why something you asked for wasn't done, when that's too long for a toast: shown as a dialog, until you close it. */
+    val notice = MutableStateFlow<String?>(null)
     val drafts by lazy { DraftStore(context, vault, appScope) }
     /** The attachments of drafts and of messages that wait to be sent: copies, encrypted. */
     val draftWork = com.vknxworks.mailctrl.data.drafts.DraftWork()

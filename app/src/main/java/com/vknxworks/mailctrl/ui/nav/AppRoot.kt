@@ -40,6 +40,7 @@ import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -74,6 +75,7 @@ import com.vknxworks.mailctrl.ui.compose.ComposeScreen
 import com.vknxworks.mailctrl.ui.compose.DraftsScreen
 import com.vknxworks.mailctrl.ui.compose.LaterScreen
 import com.vknxworks.mailctrl.ui.compose.UndoSendBar
+import com.vknxworks.mailctrl.ui.components.CtrlAlertDialog
 import com.vknxworks.mailctrl.ui.components.CtrlBottomBar
 import com.vknxworks.mailctrl.ui.components.CtrlNavItem
 import com.vknxworks.mailctrl.ui.components.LocalBottomClearance
@@ -107,6 +109,15 @@ fun AppRoot() {
     Surface(Modifier.fillMaxSize().pulseBackground(), color = androidx.compose.ui.graphics.Color.Transparent, contentColor = androidx.compose.material3.MaterialTheme.colorScheme.onBackground) {
         // No account yet: adding the first one is the start screen.
         if (accounts.isEmpty()) AccountSetupScreen(accountId = null, first = true) else MainScaffold()
+    }
+    val notice by c.notice.collectAsStateWithLifecycle()
+    notice?.let { why ->
+        val close = { c.notice.value = null }
+        CtrlAlertDialog(
+            onDismissRequest = close,
+            confirmButton = { TextButton(onClick = close) { Text(stringResource(R.string.ok)) } },
+            text = { Text(why) },
+        )
     }
 }
 
