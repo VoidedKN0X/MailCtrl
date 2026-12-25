@@ -6,6 +6,13 @@ To publish a new version: bump `versionCode` and `versionName` in `app/build.gra
 
 ## v0.15.1 (2026-12-25)
 
+Checked before this release was published, with test builds on a Galaxy S9 (Android 16), a made-up account and made-up mail, against a test server on a PC. No crash in MailCtrl:
+- Updating from 0.15.0 with the app lock on: the PIN still works, a draft is intact, and something deleted without a connection in 0.15.0 is still carried out.
+- Emptying Trash while the connection breaks halfway and a message arrives, and emptying Junk right after moving a message out of it without a connection. 0.15.0 lost a message for good in both; now both messages are kept.
+- A server that refuses a deletion or a move made without a connection, also for a message more than 350 places down, and a server where another app had marked mail as deleted.
+- Sending a 20 MB attachment: it arrives whole.
+- Not tried on a phone: the changes for secure storage that doesn't answer or loses its key (only in automatic tests), real mail providers.
+
 ### Fixed
 - **Emptying Trash or Junk only deletes what was in it when you asked.** When the connection broke halfway, mail that arrived in between was deleted for good as well. So was mail you had just moved out of the folder without a connection.
 - **What another app marked as deleted is left alone.** On a server that can only delete everything that is marked at once, MailCtrl now changes nothing and says why.
