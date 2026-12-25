@@ -44,6 +44,8 @@ class SealedJsonFile<T>(
     private val key: DataKeyStore,
     private val serializer: KSerializer<T>,
     private val empty: T,
+    /** Whether what was moved aside joins again when it opens; without it, [merge] is only for this file itself. */
+    private val rejoin: Boolean = true,
     private val merge: ((now: T, older: T) -> T)? = null,
 ) {
     private val tmp = File(file.path + ".tmp")
@@ -90,6 +92,8 @@ class SealedJsonFile<T>(
     @Synchronized
     fun clear(): T {
         aside().forEach { it.delete() }
+        // Copies an earlier version left behind would come back otherwise.
+        file.parentFile?.listFiles().orEmpty().filter { it.name == tmp.name || it.name.startsWith(tmp.name + LEFT) }.forEach { it.delete() }
         file.delete()
         loaded = true
         unreadable = false
@@ -116,11 +120,17 @@ class SealedJsonFile<T>(
         } else if (file.exists()) {
             val opened = open(file)
             unreadable = opened == null
-            if (opened != null) value = joined(opened)
+            if (opened != null) {
+                val now = joined(opened)
+                val more = now != opened
+                value = now
+                // What only lived in memory so far.
+                if (more) runCatching { persist() }
+            }
         } else {
             unreadable = false
         }
-        if (first && !unreadable && merge != null) takeBack(merge)
+        if (first && !unreadable && rejoin && merge != null) takeBack(merge)
     }
 
     /** What was in the file, with what only lived in memory so far. */

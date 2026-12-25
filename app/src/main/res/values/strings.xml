@@ -688,6 +688,8 @@
     <string name="snoozed_until">Until %1$s</string>
     <string name="later_interrupted">MailCtrl was stopped while this was being sent, so it may already have arrived. MailCtrl can\'t tell, and doesn\'t send it again by itself. If you do, it may arrive twice.</string>
     <string name="later_maybe_sent">The connection was lost at the very end, so this may already have arrived. MailCtrl can\'t tell, and doesn\'t send it again by itself. If you do, it may arrive twice.</string>
+    <string name="error_others_marked">Nothing was deleted or moved. Another app marked other mail in this folder as deleted, and this server would delete that too. Finish or undo that in the other app first.</string>
+    <string name="offline_refused">Your mail server refused something you did without a connection. The list shows what is on the server.</string>
     <string name="error_renumbered">The mail server numbered the messages of this folder again, so nothing was changed. Refresh the list and try once more.</string>
     <!-- IMAP IDLE -->
     <string name="idle_title">Instant with an open connection</string>

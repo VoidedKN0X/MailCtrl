@@ -673,6 +673,8 @@
     <string name="snoozed_until">Tot %1$s</string>
     <string name="later_interrupted">MailCtrl werd gestopt terwijl dit verzonden werd, dus het kan al aangekomen zijn. MailCtrl kan dat niet weten en verstuurt het niet vanzelf opnieuw. Doe je dat zelf, dan komt het misschien twee keer aan.</string>
     <string name="later_maybe_sent">De verbinding viel op het allerlaatste weg, dus dit kan al aangekomen zijn. MailCtrl kan dat niet weten en verstuurt het niet vanzelf opnieuw. Doe je dat zelf, dan komt het misschien twee keer aan.</string>
+    <string name="error_others_marked">Er is niets verwijderd of verplaatst. Een andere app markeerde andere mail in deze map als verwijderd, en deze server zou die ook verwijderen. Werk dat eerst af in de andere app, of maak het daar ongedaan.</string>
+    <string name="offline_refused">Je mailserver weigerde iets wat je zonder verbinding deed. De lijst toont wat er op de server staat.</string>
     <string name="error_renumbered">De mailserver heeft de berichten van deze map opnieuw genummerd, dus er is niets gewijzigd. Vernieuw de lijst en probeer nog eens.</string>
     <string name="idle_title">Direct met een open verbinding</string>
     <string name="idle_subtitle">MailCtrl houdt een verbinding met elke inbox open, en de mailserver laat het weten zodra er mail aankomt (IMAP IDLE). Geen ntfy nodig. Android toont een melding terwijl dit loopt, en het verbruikt meer batterij dan de geplande controle.</string>

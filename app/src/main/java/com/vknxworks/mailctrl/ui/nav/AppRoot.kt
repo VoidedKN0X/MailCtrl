@@ -66,6 +66,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.vknxworks.mailctrl.PendingAction
+import android.widget.Toast
 import com.vknxworks.mailctrl.R
 import com.vknxworks.mailctrl.container
 import com.vknxworks.mailctrl.ui.accounts.AccountSetupScreen
@@ -96,6 +97,13 @@ import com.vknxworks.mailctrl.ui.theme.CtrlColors
 fun AppRoot() {
     val c = LocalContext.current.container
     val accounts by c.accounts.accounts.collectAsStateWithLifecycle()
+    val refused by c.offlineRefused.collectAsStateWithLifecycle()
+    LaunchedEffect(refused) {
+        if (refused) {
+            Toast.makeText(c.context, c.context.getString(R.string.offline_refused), Toast.LENGTH_LONG).show()
+            c.offlineRefused.value = false
+        }
+    }
     Surface(Modifier.fillMaxSize().pulseBackground(), color = androidx.compose.ui.graphics.Color.Transparent, contentColor = androidx.compose.material3.MaterialTheme.colorScheme.onBackground) {
         // No account yet: adding the first one is the start screen.
         if (accounts.isEmpty()) AccountSetupScreen(accountId = null, first = true) else MainScaffold()

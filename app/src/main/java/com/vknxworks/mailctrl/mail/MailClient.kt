@@ -376,6 +376,8 @@ class MailClient(private val context: Context, private val accounts: AccountStor
     /** Turns what went wrong into something a person can act on. */
     private fun translate(e: Throwable, trust: ServerTrust?): Throwable {
         trust?.rejection()?.let { return it }
+        if (e is Removal.ChangedException) return RenumberedException(str(R.string.error_renumbered))
+        if (e is Removal.OthersMarkedException) return MailException(str(R.string.error_others_marked), e)
         if (e is UntrustedCertificateException || e is RenumberedException || e is AuthException || e is MailException || e is LockedException || e is PasswordNeededException) return e
         var cause: Throwable? = e
         while (cause != null) {
@@ -807,9 +809,8 @@ class MailClient(private val context: Context, private val accounts: AccountStor
                 if (f.can("MOVE")) {
                     f.moveMessages(msgs, dest)
                 } else {
-                    f.copyMessages(msgs, dest)
-                    f.setFlags(msgs, Flags(Flags.Flag.DELETED), true)
-                    f.expunge()
+                    val uids = msgs.map { f.getUID(it) }
+                    Removal.move(f, uids, uids, dest.fullName)
                 }
             }
             link.release()
@@ -1032,6 +1033,23 @@ class MailClient(private val context: Context, private val accounts: AccountStor
             val msgs = f.getMessages(start, end)
             f.fetch(msgs, listProfile)
             MessagePage(msgs.mapNotNull { header(a.id, f, it) }.sortedByDescending { it.uid }, start > 1)
+        }
+
+    /**
+     * [uids] as the server has them now, for putting back in a list whose oldest message is [oldest]. The numbers belong
+     * to [validity]; numbered again since, or no list: nothing, the refresh reads the folder from the start then.
+     */
+    suspend fun headersAgain(accountId: String, folderName: String, uids: Collection<Long>, oldest: Long, validity: Long): List<MessageHeader> =
+        withStore(accountId) { a, link ->
+            val f = link.current(folderName)
+            if (f.uidValidity != validity) return@withStore emptyList()
+            val low = uids.filter { it < oldest }.minOrNull()
+            // The list has no holes: with one from below its end comes what is in between, or none of those.
+            val between = if (low == null) emptyList() else f.uidFetch("$low:${oldest - 1}", "UID").map { it.uid() }
+            val msgs = f.byUids(Refused.toPutBack(uids, oldest, between, MAX_NEW))
+            if (msgs.isEmpty()) return@withStore emptyList()
+            f.fetch(msgs, listProfile)
+            msgs.mapNotNull { header(a.id, f, it) }
         }
 
     /** Server-side search in one folder: subject, sender, recipients and text. */
@@ -1368,9 +1386,10 @@ class MailClient(private val context: Context, private val accounts: AccountStor
     suspend fun move(accountId: String, folderName: String, uids: Collection<Long>, target: String, validity: Long = 0, again: Boolean = false) {
         if (uids.isEmpty() || folderName == target) return
         var tried = again
+        val numbers = Removal.Numbers(validity)
         withStore(accountId) { _, link ->
             val f = link.folder(folderName, write = true)
-            sameNumbers(f, validity)
+            numbers.check(f)
             val msgs = f.byUids(uids)
             if (msgs.isEmpty()) return@withStore
             val dest = link.store.getFolder(target)
@@ -1378,18 +1397,12 @@ class MailClient(private val context: Context, private val accounts: AccountStor
                 f.moveMessages(msgs, dest)
             } else {
                 // Copied already when the connection broke before the original was deleted: not a second time.
-                val copy = if (tried) msgs.filterNot { m -> has(dest, runCatching { (m as? MimeMessage)?.messageID }.getOrNull()) }.toTypedArray() else msgs
+                val copy = if (tried) msgs.filterNot { m -> has(dest, runCatching { (m as? MimeMessage)?.messageID }.getOrNull()) } else msgs.toList()
                 tried = true
-                if (copy.isNotEmpty()) f.copyMessages(copy, dest)
-                f.setFlags(msgs, Flags(Flags.Flag.DELETED), true)
-                expunge(f, msgs)
+                Removal.move(f, msgs.map { f.getUID(it) }, copy.map { f.getUID(it) }, dest.fullName)
             }
         }
         forgetKept(accountId, folderName, uids)
-    }
-
-    private fun expunge(f: IMAPFolder, msgs: Array<Message>) {
-        if (f.can("UIDPLUS")) f.expunge(msgs) else f.expunge()
     }
 
     /** Deletes messages: to the Trash folder, or for good when they're already there (or there is no Trash). */
@@ -1400,25 +1413,19 @@ class MailClient(private val context: Context, private val accounts: AccountStor
             move(accountId, folderName, uids, trash, validity, again)
             return
         }
+        val numbers = Removal.Numbers(validity)
         withStore(accountId) { _, link ->
             val f = link.folder(folderName, write = true)
-            sameNumbers(f, validity)
-            val msgs = f.byUids(uids)
-            if (msgs.isEmpty()) return@withStore
-            f.setFlags(msgs, Flags(Flags.Flag.DELETED), true)
-            expunge(f, msgs)
+            numbers.check(f)
+            Removal.remove(f, uids)
         }
         forgetKept(accountId, folderName, uids)
     }
 
-    /** Deletes everything in a folder for good (Trash or Junk). */
-    suspend fun emptyFolder(accountId: String, folderName: String): Unit = withStore(accountId) { _, link ->
-        val f = link.folder(folderName, write = true)
-        val msgs = f.messages
-        if (msgs.isNotEmpty()) {
-            f.setFlags(msgs, Flags(Flags.Flag.DELETED), true)
-            f.expunge()
-        }
+    /** Deletes everything that is in a folder now for good (Trash or Junk); see [Removal.empty]. */
+    suspend fun emptyFolder(accountId: String, folderName: String) {
+        val noted = Removal.Noted()
+        withStore(accountId) { _, link -> Removal.empty(link.folder(folderName, write = true), noted) }
     }
 
     // ------------------------------------------------------------------ new mail

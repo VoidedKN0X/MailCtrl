@@ -1,5 +1,7 @@
 package com.vknxworks.mailctrl.data
 
+import com.vknxworks.mailctrl.R
+import com.vknxworks.mailctrl.str
 import com.vknxworks.mailctrl.data.accounts.AccountStore
 import com.vknxworks.mailctrl.data.cache.MailCache
 import com.vknxworks.mailctrl.data.local.Change
@@ -10,8 +12,10 @@ import com.vknxworks.mailctrl.mail.FolderRules
 import com.vknxworks.mailctrl.mail.Handover
 import com.vknxworks.mailctrl.mail.LockedException
 import com.vknxworks.mailctrl.mail.MailClient
+import com.vknxworks.mailctrl.mail.MailException
 import com.vknxworks.mailctrl.mail.MessageHeader
 import com.vknxworks.mailctrl.mail.PasswordNeededException
+import com.vknxworks.mailctrl.mail.RenumberedException
 import com.vknxworks.mailctrl.mail.UntrustedCertificateException
 import android.os.SystemClock
 import kotlinx.coroutines.CancellationException
@@ -38,6 +42,8 @@ class MailActions(
     private val pending: PendingChanges,
     /** Something waits for a connection ([catchUpAll] does it). */
     private val onWaiting: () -> Unit,
+    /** The server refused something that was done without a connection. */
+    private val onRefused: () -> Unit = {},
 ) {
     /** When each folder (and each account's folder list) was last brought up to date, on the phone's clock. */
     private val refreshed = ConcurrentHashMap<String, Long>()
@@ -164,10 +170,12 @@ class MailActions(
 
     /**
      * Does what was done without a connection, in the order it was done. Throws when the server still can't be
-     * reached; what it refuses is dropped, and the refresh that follows shows how it is.
+     * reached. What it refuses goes back in the list as it is on the server, and you're told. Returns the folders that
+     * was about.
      */
-    private suspend fun catchUp(accountId: String) {
-        if (pending.of(accountId).isEmpty()) return
+    private suspend fun catchUp(accountId: String): Set<String> {
+        if (pending.of(accountId).isEmpty()) return emptySet()
+        val refused = HashSet<String>()
         catching.getOrPut(accountId) { Mutex() }.withLock {
             for (c in pending.of(accountId)) {
                 try {
@@ -176,10 +184,24 @@ class MailActions(
                     throw e
                 } catch (e: Exception) {
                     if (later(e)) throw e
+                    if (e !is RenumberedException) {
+                        // Only dropped after that: MailCtrl ended now, it's asked (and refused) again at the next start.
+                        runCatching { putBack(c) }.exceptionOrNull()?.let { if (it is CancellationException || later(it)) throw it }
+                        refused += c.folder
+                    }
                 }
                 pending.done(c)
             }
         }
+        if (refused.isNotEmpty()) onRefused()
+        return refused
+    }
+
+    private suspend fun putBack(c: Change) {
+        // Unless something done later takes them away all the same.
+        val leaving = pending.of(c.accountId).filter { it != c && it.folder == c.folder && it.leaves }.flatMap { it.uids }.toSet()
+        val oldest = cache.oldestUid(c.accountId, c.folder) ?: return
+        cache.putOlder(mail.headersAgain(c.accountId, c.folder, c.uids, oldest, c.validity).filterNot { it.uid in leaving })
     }
 
     /** The server can't be reached, or MailCtrl can't sign in right now: not a refusal of what was asked. */
@@ -217,6 +239,8 @@ class MailActions(
             }
             // Still as it was on the server: shown like that, also when it can't be asked. A refresh corrects the rest.
             runCatching { cache.putOlder(before) }
+            // A star or a read mark far down the list isn't compared by a refresh.
+            if (!later(e) && !c.leaves) runCatching { putBack(c) }
             runCatching { refresh(accountId, folder) }
             throw e
         }
@@ -295,9 +319,15 @@ class MailActions(
     }
 
     suspend fun emptyFolder(accountId: String, folder: String) {
-        // The server first: until it has agreed, nothing is gone.
-        onServer(accountId, folder) { mail.emptyFolder(accountId, folder) }
+        // The server first: until it has agreed, nothing is gone. What you took out of it without a connection goes out
+        // before that; when that is refused it's still in there, so you look again.
+        onServer(accountId, folder) {
+            if (folder in catchUp(accountId)) throw MailException(str(R.string.folder_changed))
+            mail.emptyFolder(accountId, folder)
+        }
         cache.clearFolder(accountId, folder)
+        // Mail that came in meanwhile is still there.
+        runCatching { refresh(accountId, folder) }
     }
 
     companion object {

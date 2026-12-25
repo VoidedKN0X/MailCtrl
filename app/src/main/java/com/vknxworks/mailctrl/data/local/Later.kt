@@ -231,11 +231,14 @@ data class Snoozed(
 /**
  * Snoozed messages: hidden from the lists on this phone until their time, then shown again (with a
  * notification). Nothing changes on the mail server, so other mail programs keep showing them. Kept encrypted
- * on the phone ([SealedJsonFile]). When the list can't be opened, its messages simply show in their folders again; a
+ * on the phone ([SealedJsonFile]). When the list can't be opened, its messages simply show in their folders again, and
+ * what you snooze meanwhile joins it when it opens; a
  * list that had to make way for a new one isn't used again, so they don't disappear a second time.
  */
 class SnoozeStore(dir: File, key: DataKeyStore, scope: CoroutineScope) {
-    private val file = SealedJsonFile(File(dir, "snoozed.bin"), key, ListSerializer(Snoozed.serializer()), emptyList())
+    private val file = SealedJsonFile(File(dir, "snoozed.bin"), key, ListSerializer(Snoozed.serializer()), emptyList(), rejoin = false) { now, older ->
+        older.filter { o -> now.none { it.key == o.key } } + now
+    }
     private val _items = MutableStateFlow<List<Snoozed>>(emptyList())
     val items: StateFlow<List<Snoozed>> = _items.asStateFlow()
     private val _hidden = MutableStateFlow<Set<String>>(emptySet())

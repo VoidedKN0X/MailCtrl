@@ -141,6 +141,38 @@ class LostKeyTest {
         nothingLost(before)
     }
 
+    /** Snoozed while the phone's secure storage didn't answer: it joins what was snoozed before, also after a restart. */
+    @Test
+    fun snoozedWhileTheListWasClosedStays() = runBlocking {
+        fun mail(uid: Long) = MessageHeader("a", "INBOX", uid, null, emptyList(), "mail $uid", 0, true, false, false, false)
+        snoozes().snooze(listOf(mail(1), mail(2)), until = 50)
+        phone.busy = true
+        val s = snoozes()
+        s.snooze(listOf(mail(3)), until = 60)
+        s.snooze(listOf(mail(2)), until = 70)
+        assertTrue(s.lost.value)
+        phone.busy = false
+        Thread.sleep(DataKeyStore.PAUSE + 100)
+        val want = mapOf("a/INBOX/1" to 50L, "a/INBOX/2" to 70L, "a/INBOX/3" to 60L)
+        assertEquals(want, s.load().associate { it.key to it.until })
+        assertEquals(want, snoozes().load().associate { it.key to it.until })
+    }
+
+    /** A list you cleared doesn't come back from a copy that an earlier version left behind. */
+    @Test
+    fun whatYouClearedStaysCleared() = runBlocking {
+        fun senders() = PictureSenders(dir, key(), scope)
+        senders().set("alice@example.org", true)
+        val f = File(dir, "picture_senders.bin")
+        for (left in listOf(".tmp", ".tmp.left-1", ".unreadable-1")) f.copyTo(File(f.path + left))
+        val s = senders()
+        s.clear()
+        assertFalse(senders().also { it.set("bob@example.org", true) }.allowed("alice@example.org"))
+        f.delete()
+        assertFalse(senders().allowed("alice@example.org"))
+        assertEquals(emptyList<String>(), files().keys.filter { it.startsWith("picture_senders") })
+    }
+
     @Test
     fun listsJoinAgain() = runBlocking {
         PictureSenders(dir, key(), scope).set("alice@example.org", true)

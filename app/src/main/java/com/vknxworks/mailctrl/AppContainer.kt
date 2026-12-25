@@ -98,7 +98,10 @@ class AppContainer(val context: Context) {
     val mail by lazy { MailClient(context, accounts, messages) }
     /** What was done to mail without a connection, until it's done on the server too. */
     val pending by lazy { PendingChanges(context.noBackupFilesDir, dataKey) }
-    val actions by lazy { MailActions(mail, cache, accounts, appScope, pending) { LaterWork.changes(context) } }
+    val actions by lazy { MailActions(mail, cache, accounts, appScope, pending, { LaterWork.changes(context) }) { offlineRefused.value = true } }
+
+    /** The server refused something you did without a connection: said when MailCtrl is on screen. */
+    val offlineRefused = MutableStateFlow(false)
     val drafts by lazy { DraftStore(context, vault, appScope) }
     /** The attachments of drafts and of messages that wait to be sent: copies, encrypted. */
     val draftWork = com.vknxworks.mailctrl.data.drafts.DraftWork()
