@@ -1,8 +1,9 @@
 package com.vknxworks.mailctrl.data.pgp
 
-import android.content.Context
 import android.util.Base64
 import com.vknxworks.mailctrl.data.crypto.KeystoreCrypto
+import com.vknxworks.mailctrl.data.crypto.TextCrypto
+import com.vknxworks.mailctrl.data.local.KeptRecord
 import com.vknxworks.mailctrl.pgp.CertLookup
 import com.vknxworks.mailctrl.pgp.KeyInfo
 import com.vknxworks.mailctrl.pgp.PgpEngine
@@ -28,8 +29,8 @@ class StoredKey(val info: KeyInfo, val ring: PGPKeyRing) {
  * phone's secure hardware (like passwords and drafts); secret keys are also still protected by their own
  * passphrase inside that.
  */
-class PgpKeyStore(context: Context) {
-    private val prefs = context.getSharedPreferences("pgp_keys", Context.MODE_PRIVATE)
+class PgpKeyStore(private val record: KeptRecord, private val crypto: TextCrypto = KeystoreCrypto) {
+    private val prefs get() = record.prefs
     private val mutex = Mutex()
 
     private val _keys = MutableStateFlow<List<StoredKey>>(emptyList())
@@ -46,18 +47,25 @@ class PgpKeyStore(context: Context) {
     }
 
     private fun reload() {
+        record.readable()
         _keys.value = prefs.all.values.mapNotNull { v -> (v as? String)?.let(::decode) }
             .sortedWith(compareBy<StoredKey>({ !it.info.secret }, { it.info.primaryUserId.lowercase() }))
         loaded = true
     }
 
+    /** "Try again". True when they are there. */
+    suspend fun tryAgain(): Boolean = withContext(Dispatchers.IO) { mutex.withLock { record.tryAgain().also { reload() } } }
+
+    /** "Start over" with none; what can't be read is kept. */
+    suspend fun startOver() = withContext(Dispatchers.IO) { mutex.withLock { record.startOver(); reload() } }
+
     private fun decode(stored: String): StoredKey? = runCatching {
-        val plain = KeystoreCrypto.decrypt(stored) ?: return null
+        val plain = crypto.decrypt(stored) ?: return null
         val ring = PgpEngine.readKeys(Base64.decode(plain, Base64.NO_WRAP)).firstOrNull() ?: return null
         StoredKey(PgpEngine.info(ring), ring)
     }.getOrNull()
 
-    private fun encode(ring: PGPKeyRing): String = KeystoreCrypto.encrypt(Base64.encodeToString(ring.encoded, Base64.NO_WRAP))
+    private fun encode(ring: PGPKeyRing): String = crypto.encrypt(Base64.encodeToString(ring.encoded, Base64.NO_WRAP))
 
     fun get(fingerprint: String): StoredKey? = _keys.value.firstOrNull { it.info.fingerprint == fingerprint }
 
@@ -88,7 +96,7 @@ class PgpKeyStore(context: Context) {
     suspend fun import(rings: List<PGPKeyRing>): List<KeyInfo> = withContext(Dispatchers.IO) {
         load()
         mutex.withLock {
-            val edit = prefs.edit()
+            val texts = LinkedHashMap<String, String>()
             val done = mutableListOf<KeyInfo>()
             for (ring in rings) {
                 val fp = PgpEngine.fingerprintOf(ring.publicKey)
@@ -99,10 +107,10 @@ class PgpKeyStore(context: Context) {
                     existing != null -> PgpEngine.merge(existing.public, ring as PGPPublicKeyRing)
                     else -> ring
                 }
-                edit.putString(fp, encode(result))
+                texts[fp] = encode(result)
                 done += PgpEngine.info(result)
             }
-            edit.commit()
+            record.change { texts.forEach { (k, v) -> putString(k, v) } }
             reload()
             done
         }
@@ -111,21 +119,23 @@ class PgpKeyStore(context: Context) {
     /** Saved with the key of an earlier version: saved again with a newer one, while the old one still works. True when none are left. */
     suspend fun renewKeys() = withContext(Dispatchers.IO) {
         mutex.withLock {
-            val edit = prefs.edit()
-            var left = false
+            var left = !record.readable()
+            val next = HashMap<String, String>()
             prefs.all.forEach { (k, v) ->
-                if (v !is String || !KeystoreCrypto.isOld(v)) return@forEach
-                val new = KeystoreCrypto.renewed(v)
-                if (new != null) edit.putString(k, new) else left = true
+                if (v !is String || !crypto.isOld(v)) return@forEach
+                val new = crypto.renewed(v)
+                if (new != null) next[k] = new else left = true
             }
-            edit.commit() && !left
+            if (next.isNotEmpty()) record.change { next.forEach { (k, v) -> putString(k, v) } }
+            !left
         }
     }
 
+    /** Gone from the disk when this returns. Throws when it isn't: nothing changed then. */
     suspend fun delete(fingerprint: String) = withContext(Dispatchers.IO) {
         load()
         mutex.withLock {
-            prefs.edit().remove(fingerprint).commit()
+            record.remove(listOf(fingerprint))
             reload()
         }
     }

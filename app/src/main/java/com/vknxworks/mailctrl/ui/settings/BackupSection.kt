@@ -54,6 +54,11 @@ fun BackupGroup() {
 
     fun restore(p: PendingRestore) {
         scope.launch {
+            // Looked at first, so the accounts aren't restored without the settings.
+            if (c.settings.currentIfReal() == null) {
+                Toast.makeText(context, R.string.settings_unreadable, Toast.LENGTH_LONG).show()
+                return@launch
+            }
             val ok = try {
                 (p.accounts.added + p.accounts.updated).forEach { c.accounts.put(it, null) }
                 val accounts = c.accounts.accounts.value
@@ -76,8 +81,14 @@ fun BackupGroup() {
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult
         scope.launch {
+            // Never the careful ones as if they were yours.
+            val own = c.settings.currentIfReal()
+            if (own == null) {
+                Toast.makeText(context, R.string.settings_unreadable, Toast.LENGTH_LONG).show()
+                return@launch
+            }
             val ok = runCatching {
-                val text = SettingsBackups.export(c.settings.current(), c.accounts.accounts.value, BuildConfig.VERSION_NAME, OffsetDateTime.now().toString())
+                val text = SettingsBackups.export(own, c.accounts.accounts.value, BuildConfig.VERSION_NAME, OffsetDateTime.now().toString())
                 withContext(Dispatchers.IO) {
                     context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray(Charsets.UTF_8)) } ?: error("no stream")
                 }

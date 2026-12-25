@@ -1,8 +1,11 @@
 package com.vknxworks.mailctrl.data.drafts
 
-import android.content.Context
 import com.vknxworks.mailctrl.data.crypto.KeystoreCrypto
+import com.vknxworks.mailctrl.data.crypto.TextCrypto
+import com.vknxworks.mailctrl.data.local.KeptRecord
+import com.vknxworks.mailctrl.data.local.NotSavedException
 import com.vknxworks.mailctrl.data.lock.LockVault
+import com.vknxworks.mailctrl.data.lock.TextVault
 import com.vknxworks.mailctrl.mail.Address
 import com.vknxworks.mailctrl.mail.Attachment
 import kotlinx.coroutines.CoroutineScope
@@ -89,8 +92,13 @@ class DraftWork {
  * Drafts, each encrypted with a key in the phone's secure hardware. With the app lock on they're also sealed
  * with the app PIN, so they can't be read while MailCtrl is locked.
  */
-class DraftStore(context: Context, private val vault: LockVault, private val scope: CoroutineScope) {
-    private val prefs = context.getSharedPreferences("drafts", Context.MODE_PRIVATE)
+class DraftStore(
+    private val record: KeptRecord,
+    private val vault: TextVault,
+    private val scope: CoroutineScope,
+    private val crypto: TextCrypto = KeystoreCrypto,
+) {
+    private val prefs get() = record.prefs
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
     private val _drafts = MutableStateFlow<List<Draft>>(emptyList())
@@ -113,6 +121,7 @@ class DraftStore(context: Context, private val vault: LockVault, private val sco
 
     /** Reads every draft again (after unlocking, the sealed ones open). */
     fun reload() {
+        record.readable()
         unsaved.values.forEach { d -> if (write(d)) unsaved.remove(d.id, d) }
         val waiting = unsaved.toMap()
         val stored = prefs.all.filterKeys { it !in waiting }.values.filterIsInstance<String>()
@@ -122,7 +131,7 @@ class DraftStore(context: Context, private val vault: LockVault, private val sco
     }
 
     private fun decode(stored: String): Draft? {
-        val plain = KeystoreCrypto.decrypt(stored) ?: return null
+        val plain = crypto.decrypt(stored) ?: return null
         val text = if (LockVault.isSealed(plain)) vault.open(plain) ?: return null else plain
         return runCatching { json.decodeFromString(Draft.serializer(), text) }.getOrNull()
     }
@@ -135,7 +144,7 @@ class DraftStore(context: Context, private val vault: LockVault, private val sco
             // Locked: it can't be sealed, and storing it plainly would break the promise.
             else -> return null
         }
-        return KeystoreCrypto.encrypt(inner)
+        return crypto.encrypt(inner)
     }
 
     /** One after the other, in the order asked: a draft that is thrown away isn't saved again after that. */
@@ -144,8 +153,7 @@ class DraftStore(context: Context, private val vault: LockVault, private val sco
     /** False when it couldn't be written: it's then only there as long as MailCtrl isn't ended. */
     suspend fun save(d: Draft): Boolean = withContext(Dispatchers.IO) {
         order.withLock {
-            unsaved.remove(d.id)
-            if (d.isEmpty) prefs.edit().remove(d.id).commit() else unsaved[d.id] = d.copy(updated = System.currentTimeMillis())
+            if (d.isEmpty) drop(d.id) else unsaved[d.id] = d.copy(updated = System.currentTimeMillis())
             reload()
             val kept = !unsaved.containsKey(d.id)
             if (!kept) keepTrying()
@@ -177,31 +185,50 @@ class DraftStore(context: Context, private val vault: LockVault, private val sco
     }
 
     private fun write(d: Draft): Boolean =
-        runCatching { encode(d)?.let { prefs.edit().putString(d.id, it).commit() } }.getOrNull() ?: false
+        runCatching { encode(d)?.let { text -> record.change { putString(d.id, text) } } }.getOrNull() != null
+
+    /** Every draft is known by its id, so what belongs to none of them can go. Not while the drafts can't be read, or once couldn't. */
+    fun complete(): Boolean = record.complete()
 
     /** The ids of every draft, also of those that can't be read or written now. */
     fun ids(): Set<String> = prefs.all.keys + unsaved.keys
 
     fun get(id: String): Draft? = _drafts.value.firstOrNull { it.id == id }
 
+    /** Its text is gone from the disk when this returns. Throws when it isn't: the draft is still there then. */
     suspend fun delete(id: String) = withContext(Dispatchers.IO) {
         order.withLock {
-            unsaved.remove(id)
-            prefs.edit().remove(id).commit()
+            try {
+                drop(id)
+            } finally {
+                reload()
+            }
+        }
+    }
+
+    private fun drop(id: String) {
+        if (id in prefs.all) record.remove(listOf(id))
+        unsaved.remove(id)
+    }
+
+    /** Drops the drafts of an account that was removed. While the drafts can't be read, only what is in memory. */
+    suspend fun deleteForAccount(accountId: String) = withContext(Dispatchers.IO) {
+        order.withLock {
+            val ids = _drafts.value.filter { it.accountId == accountId }.map { it.id }
+            if (ids.any { it in prefs.all }) record.remove(ids)
+            ids.forEach { unsaved.remove(it) }
             reload()
         }
     }
 
-    /** Drops the drafts of an account that was removed. */
-    suspend fun deleteForAccount(accountId: String) = withContext(Dispatchers.IO) {
-        val edit = prefs.edit()
-        _drafts.value.filter { it.accountId == accountId }.forEach {
-            unsaved.remove(it.id)
-            edit.remove(it.id)
-        }
-        edit.commit()
-        reload()
-    }
+    /** The last account was removed: what couldn't be read once, and was kept, goes too. False: something is left. */
+    suspend fun dropAsides(): Boolean = withContext(Dispatchers.IO) { record.prefs.dropAsides() }
+
+    /** "Try again". True when the drafts are there. */
+    suspend fun tryAgain(): Boolean = withContext(Dispatchers.IO) { order.withLock { record.tryAgain().also { reload() } } }
+
+    /** "Start over": without the drafts that can't be read. They are kept. */
+    suspend fun startOver() = withContext(Dispatchers.IO) { order.withLock { record.startOver(); reload() } }
 
     /**
      * Saved with the key of an earlier version: saved again with a newer one, while the old one still works. A draft
@@ -209,46 +236,59 @@ class DraftStore(context: Context, private val vault: LockVault, private val sco
      */
     suspend fun renewKeys() = withContext(Dispatchers.IO) {
         prefs.all.forEach { (k, v) ->
-            val new = (v as? String)?.let(KeystoreCrypto::renewed) ?: return@forEach
-            order.withLock { if (prefs.getString(k, null) == v) prefs.edit().putString(k, new).commit() }
+            val new = (v as? String)?.let(crypto::renewed) ?: return@forEach
+            order.withLock { if (prefs.getString(k, null) == v) record.change { putString(k, new) } }
         }
-        prefs.all.values.none { it is String && KeystoreCrypto.isOld(it) }
+        record.readable() && prefs.all.values.none { it is String && crypto.isOld(it) }
     }
 
-    /** The app lock was turned on: seal every draft with the PIN. */
-    suspend fun sealAll() = rewrite()
-
-    /** The app lock is being turned off (the vault is still open): store drafts with the hardware key only. */
-    suspend fun unsealAll() = withContext(Dispatchers.IO) {
-        val edit = prefs.edit()
-        prefs.all.forEach { (k, v) ->
-            val plain = (v as? String)?.let(KeystoreCrypto::decrypt) ?: return@forEach
-            if (LockVault.isSealed(plain)) vault.open(plain)?.let { edit.putString(k, KeystoreCrypto.encrypt(it)) }
+    /**
+     * The app lock is on: seals with the PIN what isn't yet. A draft that can't be opened now stays as it is. Throws when
+     * it can't be saved; done again at the next unlock.
+     */
+    suspend fun sealAll() = withContext(Dispatchers.IO) {
+        order.withLock {
+            val next = prefs.all.mapNotNull { (k, v) ->
+                val plain = (v as? String)?.let(crypto::decrypt) ?: return@mapNotNull null
+                if (LockVault.isSealed(plain)) null else vault.seal(plain)?.let { k to crypto.encrypt(it) }
+            }
+            if (next.isNotEmpty()) record.change { next.forEach { (k, v) -> putString(k, v) } }
+            reload()
         }
-        edit.commit()
-        reload()
     }
 
-    private suspend fun rewrite() = withContext(Dispatchers.IO) {
-        val edit = prefs.edit()
-        prefs.all.forEach { (k, v) ->
-            val d = (v as? String)?.let(::decode) ?: return@forEach
-            encode(d)?.let { edit.putString(k, it) }
+    /**
+     * The app lock is being turned off (the vault is still open): stores the drafts with the hardware key only, and then
+     * has [lockOff] do it. No draft is sealed in between. Throws before [lockOff] when a draft that may be sealed can't be
+     * opened just now or can't be saved: without the lock it would be lost.
+     */
+    suspend fun unsealAll(lockOff: () -> Unit) = withContext(Dispatchers.IO) {
+        order.withLock {
+            if (!record.readable()) throw NotSavedException()
+            val next = prefs.all.mapNotNull { (k, v) ->
+                if (v !is String) return@mapNotNull null
+                val plain = crypto.decrypt(v) ?: if (crypto.isLost(v)) return@mapNotNull null else throw NotSavedException()
+                if (!LockVault.isSealed(plain)) return@mapNotNull null
+                // Sealed with another PIN than this one: no use with or without the lock.
+                val open = vault.open(plain) ?: if (vault.isOpen) return@mapNotNull null else throw NotSavedException()
+                k to crypto.encrypt(open)
+            }
+            if (next.isNotEmpty()) record.change { next.forEach { (k, v) -> putString(k, v) } }
+            lockOff()
+            reload()
         }
-        edit.commit()
-        reload()
     }
 
-    /** "Forgot PIN?": drafts sealed with the old PIN can't be opened any more. */
+    /** "Forgot PIN?": drafts sealed with the old PIN can't be opened any more. Throws when they aren't gone from the disk. */
     suspend fun dropSealed() = withContext(Dispatchers.IO) {
-        unsaved.clear()
-        val edit = prefs.edit()
-        prefs.all.forEach { (k, v) ->
-            val plain = (v as? String)?.let(KeystoreCrypto::decrypt)
-            // One the phone can't open now may open again later, and tells nothing until then: it stays.
-            if (plain != null && LockVault.isSealed(plain)) edit.remove(k)
+        order.withLock {
+            val sealed = prefs.all.filterValues { v ->
+                // One the phone can't open now may open again later, and tells nothing until then: it stays.
+                (v as? String)?.let(crypto::decrypt)?.let(LockVault::isSealed) == true
+            }.keys
+            if (sealed.isNotEmpty()) record.remove(sealed)
+            unsaved.clear()
+            reload()
         }
-        edit.commit()
-        reload()
     }
 }

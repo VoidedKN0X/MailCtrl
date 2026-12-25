@@ -1,5 +1,6 @@
 package com.vknxworks.mailctrl.ui.settings
 
+import com.vknxworks.mailctrl.ui.components.changeSettings
 import com.vknxworks.mailctrl.ui.theme.PulseAccent
 import android.content.Intent
 import android.net.Uri
@@ -287,7 +288,7 @@ fun SettingsScreen() {
     val nav = LocalNavigator.current
     val s by c.settings.settings.collectAsStateWithLifecycle()
     val accounts by c.accounts.accounts.collectAsStateWithLifecycle()
-    fun update(t: (AppSettings) -> AppSettings) { scope.launch { c.settings.update(t) } }
+    fun update(t: (AppSettings) -> AppSettings) = c.changeSettings(t)
     val bioAvailable = remember { AppLock.biometricAvailable(context) }
     val pictureSenders by c.pictureSenders.senders.collectAsStateWithLifecycle()
     val mailed by c.mailed.known.collectAsStateWithLifecycle()

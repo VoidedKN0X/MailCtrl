@@ -728,7 +728,8 @@ class MailClient(private val context: Context, private val accounts: AccountStor
         val a = accounts.get(accountId)
         if (a != null) {
             val updated = withRoles(a, list)
-            if (updated != a) accounts.update(accountId) { withRoles(it, list) }
+            // Only remembered: found again the next time when it can't be saved.
+            if (updated != a) runCatching { accounts.update(accountId) { withRoles(it, list) } }
         }
         return list
     }

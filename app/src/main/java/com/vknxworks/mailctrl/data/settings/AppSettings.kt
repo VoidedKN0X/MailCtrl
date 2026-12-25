@@ -5,20 +5,20 @@ import androidx.annotation.StringRes
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
-import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.vknxworks.mailctrl.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import java.io.File
 
-val Context.appDataStore: DataStore<Preferences> by preferencesDataStore(name = "mailctrl")
+private val Context.appDataStore: DataStore<Preferences> by preferencesDataStore(name = "mailctrl")
 
 /** When the app lock asks again after you leave the app. */
 enum class LockTimeout(@StringRes val label: Int, val millis: Long) {
@@ -119,7 +119,11 @@ data class AppSettings(
         notificationContent ?: if (lockOn) NotificationContent.NOTHING else NotificationContent.SENDER_AND_SUBJECT
 }
 
-class SettingsRepository(private val context: Context, scope: CoroutineScope) {
+/** The [SettingsRepository] on the phone. */
+fun SettingsRepository(context: Context, scope: CoroutineScope) =
+    SettingsRepository(context.appDataStore, File(context.filesDir, "datastore/mailctrl.preferences_pb"), scope)
+
+class SettingsRepository(store: DataStore<Preferences>, file: File, scope: CoroutineScope) {
     private object K {
         val lockTimeout = stringPreferencesKey("lock_timeout")
         val hideScreenshots = booleanPreferencesKey("hide_screenshots")
@@ -149,15 +153,65 @@ class SettingsRepository(private val context: Context, scope: CoroutineScope) {
         val idle = booleanPreferencesKey("imap_idle")
     }
 
-    val settings: StateFlow<AppSettings> = context.appDataStore.data
-        .map { it.toSettings() }
-        .stateIn(scope, SharingStarted.Eagerly, AppSettings())
+    /**
+     * The settings file. While it can't be read: hidden in screenshots and recent apps, asking before deleting, nothing
+     * deleted or archived by a swipe, notifications that name nobody, pictures blocked, opening doesn't mark as read, no
+     * copies of messages added, no addresses remembered or looked up, no passphrase remembered, the subject encrypted
+     * too, ten seconds to stop a message, and the app lock (when it's on) asks each time. How new mail is looked for
+     * isn't in here: whoever starts or stops that waits for the real settings ([stored], [currentIfReal]).
+     */
+    val safe = SafePrefs(store, file) {
+        it[K.hideScreenshots] = true
+        it[K.hideRecents] = true
+        it[K.confirmDelete] = true
+        it[K.swipeRight] = SwipeAction.NONE.name
+        it[K.swipeLeft] = SwipeAction.NONE.name
+        it[K.notificationContent] = NotificationContent.NOTHING.name
+        it[K.notificationContentChosen] = true
+        it[K.remoteContent] = RemoteContent.ASK.name
+        it[K.markReadOnOpen] = false
+        it[K.keepMessages] = false
+        it[K.suggestRecipients] = false
+        it[K.wkdLookup] = false
+        it[K.pgpPassphrase] = PassphraseMemory.NEVER.name
+        it[K.encryptSubject] = true
+        it[K.undoSend] = 10
+        it[K.lockTimeout] = LockTimeout.IMMEDIATELY.name
+    }
 
-    /** The stored settings, without [settings]' placeholder defaults at start-up. */
-    val stored: Flow<AppSettings> = context.appDataStore.data.map { it.toSettings() }
+    private val now = MutableStateFlow(safe.cautious.toSettings())
+    private val _real = MutableStateFlow(false)
+    private val _loaded = MutableStateFlow(false)
 
-    /** The stored settings now (waits for them to load at start-up). */
-    suspend fun current(): AppSettings = stored.first()
+    /** The settings; the careful ones until yours were read, and while they can't be. */
+    val settings: StateFlow<AppSettings> = now
+
+    /** [settings] are your own. Look at this one first and at [settings] after it. */
+    val real: StateFlow<Boolean> = _real
+
+    /** It is known what [settings] are: your own, or that those can't be read. */
+    val loaded: StateFlow<Boolean> = _loaded
+
+    init {
+        scope.launch {
+            safe.dataOrCautious.collect { p ->
+                val own = p !== safe.cautious
+                if (!own) _real.value = false
+                now.value = p.toSettings()
+                _real.value = own
+                _loaded.value = true
+            }
+        }
+    }
+
+    /** Your own settings, for whoever starts, stops or removes something because of them. Waits while they can't be read, maybe for ever. */
+    val stored: Flow<AppSettings> = safe.data.map { it.toSettings() }
+
+    /** The settings now (waits for them to load at start-up): the careful ones while yours can't be read. */
+    suspend fun current(): AppSettings = safe.dataOrCautious.first().toSettings()
+
+    /** Your own settings now, or null while they can't be read. */
+    suspend fun currentIfReal(): AppSettings? = safe.dataOrCautious.first().takeIf { it !== safe.cautious }?.toSettings()
 
     private fun Preferences.toSettings() = AppSettings(
         lockTimeout = enumOr(this[K.lockTimeout], LockTimeout.IMMEDIATELY),
@@ -186,8 +240,9 @@ class SettingsRepository(private val context: Context, scope: CoroutineScope) {
         idle = this[K.idle] ?: false,
     )
 
+    /** Throws an IOException, with nothing changed, when it can't be saved. */
     suspend fun update(transform: (AppSettings) -> AppSettings) {
-        context.appDataStore.edit { p ->
+        safe.edit { p ->
             val s = transform(p.toSettings())
             p[K.lockTimeout] = s.lockTimeout.name
             p[K.hideScreenshots] = s.hideScreenshots

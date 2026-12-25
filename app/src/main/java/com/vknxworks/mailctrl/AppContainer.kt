@@ -11,6 +11,7 @@ import com.vknxworks.mailctrl.data.crypto.KeystoreKeyWrapper
 import com.vknxworks.mailctrl.data.drafts.Draft
 import com.vknxworks.mailctrl.data.drafts.DraftFiles
 import com.vknxworks.mailctrl.data.drafts.DraftStore
+import com.vknxworks.mailctrl.data.local.KeptRecord
 import com.vknxworks.mailctrl.data.local.MailedAddresses
 import com.vknxworks.mailctrl.data.local.Outbox
 import com.vknxworks.mailctrl.data.local.PendingChanges
@@ -18,7 +19,9 @@ import com.vknxworks.mailctrl.data.local.OutboxItem
 import com.vknxworks.mailctrl.data.local.PictureSenders
 import com.vknxworks.mailctrl.data.local.SnoozeStore
 import com.vknxworks.mailctrl.data.lock.LockReset
+import com.vknxworks.mailctrl.data.lock.LockTextVault
 import com.vknxworks.mailctrl.data.lock.LockVault
+import com.vknxworks.mailctrl.data.lock.TwicePrefs
 import com.vknxworks.mailctrl.data.pgp.PgpKeyStore
 import com.vknxworks.mailctrl.data.pgp.PgpService
 import com.vknxworks.mailctrl.data.settings.SettingsRepository
@@ -33,12 +36,14 @@ import com.vknxworks.mailctrl.notify.SendEnd
 import com.vknxworks.mailctrl.notify.Sending
 import com.vknxworks.mailctrl.notify.Notifier
 import com.vknxworks.mailctrl.pgp.UnlockedKey
+import com.vknxworks.mailctrl.ui.components.Unreadable
 import com.vknxworks.mailctrl.ui.components.friendlyMessage
 import com.vknxworks.mailctrl.ui.components.fullTime
 import com.vknxworks.mailctrl.ui.lock.AppLock
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -70,8 +75,24 @@ class AppContainer(val context: Context) {
     val settings = SettingsRepository(context, appScope)
 
     /** The app lock's PIN, fingerprint key and the key that seals drafts (and passwords) while locked. */
-    val vault = LockVault(context, "mailctrl")
-    val accounts = AccountStore(context, vault)
+    val vault = LockVault(context, LockReset.ALIAS)
+    private val textVault = LockTextVault(vault)
+    // Kept twice, because losing them can't be undone. Each is opened when it's first needed.
+    private val draftRecord = KeptRecord { TwicePrefs.of(context, "drafts") }
+    private val pgpRecord = KeptRecord { TwicePrefs.of(context, "pgp_keys") }
+    private val smimeRecord = KeptRecord { TwicePrefs.of(context, "smime_certs") }
+    val accounts = AccountStore(AccountStore.record { TwicePrefs.of(context, "accounts") }, textVault)
+
+    /** What can't be read is said, with the choice to try again or start over. Not for the accounts: nothing else shows then. */
+    val unreadable = listOf(
+        Unreadable(R.string.record_drafts, R.string.record_drafts_body, R.string.record_drafts_sure, draftRecord.unreadable, { drafts.tryAgain() }) { drafts.startOver() },
+        Unreadable(R.string.record_pgp, R.string.record_pgp_body, R.string.record_pgp_sure, pgpRecord.unreadable, { pgpKeys.tryAgain() }) { pgpKeys.startOver() },
+        Unreadable(R.string.record_smime, R.string.record_smime_body, R.string.record_smime_sure, smimeRecord.unreadable, { smimeCerts.tryAgain() }) { smimeCerts.startOver() },
+    )
+    val unreadableAccounts = Unreadable(
+        R.string.record_accounts, R.string.record_accounts_body, R.string.record_accounts_sure, accounts.unreadable,
+        { accounts.tryAgain().also { if (it) appScope.launch { runCatching { sendDue() } } } },
+    ) { accounts.startOver() }
     // Made when first needed, so starting the app (or a background check) doesn't open what it won't use.
     // The data key encrypts the message list at rest; it's only read (off the main thread) when the list is.
     private val dataKey = DataKeyStore(context.noBackupFilesDir, KeystoreKeyWrapper())
@@ -105,14 +126,14 @@ class AppContainer(val context: Context) {
 
     /** Why something you asked for wasn't done, when that's too long for a toast: shown as a dialog, until you close it. */
     val notice = MutableStateFlow<String?>(null)
-    val drafts by lazy { DraftStore(context, vault, appScope) }
+    val drafts by lazy { DraftStore(draftRecord, textVault, appScope) }
     /** The attachments of drafts and of messages that wait to be sent: copies, encrypted. */
     val draftWork = com.vknxworks.mailctrl.data.drafts.DraftWork()
     val draftFiles by lazy { DraftFiles(java.io.File(context.noBackupFilesDir, "draft-files")) }
     val notifier = Notifier(context)
     /** OpenPGP keys (yours and your contacts'), read from storage in the background the first time they're needed. */
-    val pgpKeys by lazy { PgpKeyStore(context).also { store -> appScope.launch { runCatching { store.load() } } } }
-    val smimeCerts by lazy { com.vknxworks.mailctrl.data.smime.SmimeStore(context).also { store -> appScope.launch { runCatching { store.load() } } } }
+    val pgpKeys by lazy { PgpKeyStore(pgpRecord).also { store -> appScope.launch { runCatching { store.load() } } } }
+    val smimeCerts by lazy { com.vknxworks.mailctrl.data.smime.SmimeStore(smimeRecord).also { store -> appScope.launch { runCatching { store.load() } } } }
     val smime by lazy { com.vknxworks.mailctrl.data.smime.SmimeService(smimeCerts) }
     private val pgpService = lazy { PgpService(pgpKeys, settings, { mail }, { smime }) }
     val pgp by pgpService
@@ -141,21 +162,29 @@ class AppContainer(val context: Context) {
         // Unlocked first, so the lock screen doesn't flash up while the PIN is being saved.
         AppLock.markUnlocked()
         withContext(Dispatchers.Default) { vault.setUp(pin) }
+        // What can't be sealed now is sealed at the next unlock.
         runCatching { accounts.applySealing() }
         runCatching { drafts.sealAll() }
     }
 
-    /** Turns the app lock off (after the PIN was confirmed): secrets go back to the hardware key only. */
-    suspend fun disableLock() {
+    /**
+     * Turns the app lock off (after the PIN was confirmed): secrets go back to the hardware key only. Throws when that
+     * can't be done for all of them, or can't be saved: the lock is still on then.
+     */
+    suspend fun disableLock() = withContext(NonCancellable) {
         val policy = accounts.sealPolicy
         accounts.sealPolicy = { false }
         try {
-            runCatching { accounts.applySealing() }
-            runCatching { drafts.unsealAll() }
-        } finally {
+            accounts.applySealing()
+            drafts.unsealAll { vault.disable() }
+        } catch (e: Exception) {
+            // Still on: sealed again at once. What can't be saved now either is sealed at the next unlock.
             accounts.sealPolicy = policy
+            runCatching { accounts.applySealing() }
+            runCatching { drafts.sealAll() }
+            throw e
         }
-        vault.disable()
+        accounts.sealPolicy = policy
     }
 
     /**
@@ -163,21 +192,27 @@ class AppContainer(val context: Context) {
      * offers to erase everything): turns the app lock off. Drafts and
      * passwords sealed with the forgotten PIN can't be read any more: drafts are removed, and those accounts
      * ask for their password again.
-     * With [LockReset.ERASE], Android clears all of it. Runs to the end, also when the screen goes ([LockReset]).
+     * With [LockReset.ERASE], MailCtrl starts again and erases all of it first. Runs to the end, also when the screen
+     * goes ([LockReset]).
      */
     fun resetLock(what: String) {
         appScope.launch {
-            val ok = LockReset.run(vault, what, { LockReset.eraseApp(context) }) {
+            if (what == LockReset.ERASE) {
+                if (!LockReset.startErasing(vault) { LockReset.restart(context) }) LockReset.tell(context, R.string.lock_erase_failed)
+                return@launch
+            }
+            val ok = LockReset.run(vault) {
                 accounts.dropSealed()
                 drafts.dropSealed()
             }
-            if (!ok) LockReset.tellFailed(context) else if (what != LockReset.ERASE) AppLock.markUnlocked()
+            if (ok) AppLock.markUnlocked() else LockReset.tell(context, R.string.lock_off_failed)
         }
     }
 
-    /** At the start: a reset that was cut off goes on where it was, before anything is shown. */
+    /** At the start: a reset that was cut off goes on where it was, before anything is shown. Erasing is done by now. */
     fun finishReset() {
         vault.unfinishedReset?.let(::resetLock)
+        appScope.launch { LockReset.tellIfFailed(context) }
     }
 
     /**
@@ -196,7 +231,8 @@ class AppContainer(val context: Context) {
     /** Removes the copies of attachments whose message was sent or thrown away. */
     suspend fun tidyFiles() = withContext(Dispatchers.IO) {
         // The drafts first: one that is being sent is in the outbox before it stops being a draft.
-        runCatching { draftFiles.tidy { drafts.ids() + kotlinx.coroutines.runBlocking { outbox.ids() } } }
+        // A draft that can't be read now, or couldn't once, may still need its files.
+        if (runCatching { drafts.complete() }.getOrDefault(false)) runCatching { draftFiles.tidy { drafts.ids() + kotlinx.coroutines.runBlocking { outbox.ids() } } }
         Unit
     }
 
@@ -221,6 +257,12 @@ class AppContainer(val context: Context) {
     fun onUnlocked() {
         AppLock.markUnlocked()
         drafts.reload()
+        // What couldn't be sealed before is now. Passwords only when it's known whether background checks need them.
+        appScope.launch {
+            if (!vault.enabled) return@launch
+            runCatching { drafts.sealAll() }
+            if (settings.real.value) runCatching { accounts.applySealing() }
+        }
         // Messages that were due while the passwords were sealed go out now.
         appScope.launch {
             runCatching {
@@ -261,11 +303,11 @@ class AppContainer(val context: Context) {
         try {
             // A draft first: a message that can't be kept as one goes on waiting.
             if (!drafts.save(waiting.draft)) {
-                drafts.delete(id)
+                runCatching { drafts.delete(id) }
                 error(str(R.string.error_generic))
             }
             if (outbox.cancel(id) == null) {
-                drafts.delete(id)
+                runCatching { drafts.delete(id) }
                 return null
             }
         } finally {
@@ -403,7 +445,8 @@ class AppContainer(val context: Context) {
                 if (!outbox.add(OutboxItem(draft.id, draft.accountId, draft, at, now, undo = sendAt == null), raw)) {
                     throw IllegalStateException(str(if (sendAt != null) R.string.later_cant_keep else R.string.send_cant_keep))
                 }
-                drafts.delete(draft.id)
+                // It waits to be sent from here on: a draft that can't be removed doesn't change that.
+                runCatching { drafts.delete(draft.id) }
                 if (sendAt == null && options.undoSend == 0) {
                     sendWaiting(draft.id)
                 } else {
@@ -421,7 +464,7 @@ class AppContainer(val context: Context) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 val reason = e.friendlyMessage()
                 val kept = runCatching { drafts.save(draft) }.getOrDefault(false)
-                if (account != null) notifier.sendFailed(account, draft.subject, reason)
+                if (account != null) notifier.sendFailed(account, draft.subject, reason, settings.current().notificationContentFor(vault.enabled))
                 withContext(Dispatchers.Main) {
                     Toast.makeText(context, str(if (kept) R.string.send_failed else R.string.send_failed_unsaved, reason), Toast.LENGTH_LONG).show()
                 }

@@ -1,8 +1,13 @@
 package com.vknxworks.mailctrl.data.accounts
 
-import android.content.Context
+import android.content.SharedPreferences
 import com.vknxworks.mailctrl.data.crypto.KeystoreCrypto
+import com.vknxworks.mailctrl.data.crypto.TextCrypto
+import com.vknxworks.mailctrl.data.local.KeptRecord
+import com.vknxworks.mailctrl.data.local.NotSavedException
 import com.vknxworks.mailctrl.data.lock.LockVault
+import com.vknxworks.mailctrl.data.lock.TextVault
+import com.vknxworks.mailctrl.data.lock.TwicePrefs
 import com.vknxworks.mailctrl.mail.Security
 import com.vknxworks.mailctrl.mail.ServerConfig
 import kotlinx.coroutines.Dispatchers
@@ -244,9 +249,11 @@ object Presets {
 /**
  * Your accounts, kept on the phone. Passwords never leave it except to their own mail server.
  */
-class AccountStore(context: Context, private val vault: LockVault) {
-    private val prefs = context.getSharedPreferences("accounts", Context.MODE_PRIVATE)
-    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+class AccountStore(
+    private val record: KeptRecord,
+    private val vault: TextVault,
+    private val crypto: TextCrypto = KeystoreCrypto,
+) {
     private val mutex = Mutex()
 
     // Reading the list (a file read and decoding its JSON) used to hold up every start of MailCtrl, also the
@@ -292,14 +299,38 @@ class AccountStore(context: Context, private val vault: LockVault) {
     @Volatile
     var sealPolicy: () -> Boolean = { false }
 
-    private fun load(): List<Account> = prefs.getString(KEY, null)?.let {
-        runCatching { json.decodeFromString(ListSerializer(Account.serializer()), it) }.getOrNull()
-    }.orEmpty()
+    private fun load(): List<Account> = if (record.readable()) decode(record.prefs).orEmpty() else emptyList()
 
+    /** On the disk first: throws [NotSavedException] with nothing changed when that isn't possible. */
     private fun save(list: List<Account>) {
         ensureLoaded()
-        prefs.edit().putString(KEY, json.encodeToString(ListSerializer(Account.serializer()), list)).commit()
+        record.change { putString(KEY, json.encodeToString(ListSerializer(Account.serializer()), list)) }
         _accounts.value = list
+    }
+
+    /** The accounts can't be read: the list is empty then, and that doesn't mean that there are none. */
+    val unreadable: StateFlow<Boolean> get() = record.unreadable
+
+    /** [unreadable] now, once they have been read. */
+    fun areUnreadable(): Boolean {
+        ensureLoaded()
+        return record.unreadable.value
+    }
+
+    /** "Try again". True when the accounts are there. */
+    suspend fun tryAgain(): Boolean = change {
+        ensureLoaded()
+        record.tryAgain().also { if (it) _accounts.value = load() }
+    }
+
+    /** "Start over": no accounts, and what can't be read is kept until an account is removed. */
+    suspend fun startOver() = change {
+        ensureLoaded()
+        record.startOver {
+            record.prefs.getString(KEY, null)?.let { putString("$ASIDE${System.currentTimeMillis()}", it) }
+            remove(KEY)
+        }
+        _accounts.value = load()
     }
 
     fun get(id: String): Account? = current().firstOrNull { it.id == id }
@@ -325,7 +356,7 @@ class AccountStore(context: Context, private val vault: LockVault) {
 
     /** Both in one go: asking the secure hardware twice could give two answers. */
     fun readPassword(account: Account): Pair<PasswordState, String?> {
-        val plain = account.secretEnc.takeIf { it.isNotEmpty() }?.let(KeystoreCrypto::decrypt) ?: return PasswordState.UNREADABLE to null
+        val plain = account.secretEnc.takeIf { it.isNotEmpty() }?.let(crypto::decrypt) ?: return PasswordState.UNREADABLE to null
         val password = if (LockVault.isSealed(plain)) vault.open(plain) else plain
         return when {
             password != null -> PasswordState.READABLE to password
@@ -340,12 +371,12 @@ class AccountStore(context: Context, private val vault: LockVault) {
 
     /** A password can't be read right now (sealed, and MailCtrl is locked). */
     fun anySealed(): Boolean = current().any { a ->
-        a.secretEnc.isNotEmpty() && KeystoreCrypto.decrypt(a.secretEnc)?.let(LockVault::isSealed) == true
+        a.secretEnc.isNotEmpty() && crypto.decrypt(a.secretEnc)?.let(LockVault::isSealed) == true
     }
 
     private fun wrap(password: String): String {
         val inner = if (sealPolicy() && vault.isOpen) vault.seal(password) ?: password else password
-        return KeystoreCrypto.encrypt(inner)
+        return crypto.encrypt(inner)
     }
 
     /** Changes are written to disk and encrypted with the hardware key: never on the main thread. */
@@ -362,16 +393,23 @@ class AccountStore(context: Context, private val vault: LockVault) {
         save(current().map { if (it.id == id) transform(it) else it })
     }
 
+    /** When this returns, its sign-in is gone from the disk. Throws when it isn't: the account is still there then. */
     suspend fun remove(id: String) = change {
-        save(current().filterNot { it.id == id })
+        val left = current().filterNot { it.id == id }
+        // What couldn't be read once was kept, and may hold this sign-in.
+        if (!record.prefs.dropAsides()) throw NotSavedException()
+        if (record.prefs.all.keys.any { it.startsWith(ASIDE) }) {
+            record.remove(record.prefs.all.keys.filter { it.startsWith(ASIDE) })
+        }
+        save(left)
     }
 
     /** Passwords saved with the key of an earlier version are saved again with a newer one, while the old one still works. True when none are left. */
     suspend fun renewKeys() = change {
         val list = current()
-        val next = list.map { a -> KeystoreCrypto.renewed(a.secretEnc)?.let { a.copy(secretEnc = it) } ?: a }
+        val next = list.map { a -> crypto.renewed(a.secretEnc)?.let { a.copy(secretEnc = it) } ?: a }
         if (next != list) save(next)
-        next.none { KeystoreCrypto.isOld(it.secretEnc) }
+        next.none { crypto.isOld(it.secretEnc) }
     }
 
     suspend fun move(id: String, up: Boolean) = change {
@@ -384,39 +422,54 @@ class AccountStore(context: Context, private val vault: LockVault) {
     }
 
     /**
-     * Seals or unseals every password to match [sealPolicy]. Needs MailCtrl to be unlocked to seal or unseal;
-     * passwords it can't open right now are left as they are.
+     * Seals or unseals every password to match [sealPolicy]. Sealing leaves what it can't do now as it is. Unsealing
+     * throws when a password that may be sealed can't be opened just now: without the lock it would be lost.
      */
     suspend fun applySealing() = change {
         val seal = sealPolicy()
-        save(
-            current().map { a ->
-                if (a.secretEnc.isEmpty()) return@map a
-                val plain = KeystoreCrypto.decrypt(a.secretEnc) ?: return@map a
-                val sealed = LockVault.isSealed(plain)
-                when {
-                    seal && !sealed -> vault.seal(plain)?.let { a.copy(secretEnc = KeystoreCrypto.encrypt(it)) } ?: a
-                    !seal && sealed -> vault.open(plain)?.let { a.copy(secretEnc = KeystoreCrypto.encrypt(it)) } ?: a
-                    else -> a
+        val list = current()
+        val next = list.map { a ->
+            if (a.secretEnc.isEmpty()) return@map a
+            val plain = crypto.decrypt(a.secretEnc) ?: if (seal || crypto.isLost(a.secretEnc)) return@map a else throw NotSavedException()
+            val sealed = LockVault.isSealed(plain)
+            when {
+                seal && !sealed -> vault.seal(plain)?.let { a.copy(secretEnc = crypto.encrypt(it)) } ?: a
+                !seal && sealed -> when (val open = vault.open(plain)) {
+                    // Sealed with another PIN than this one: no use with or without the lock.
+                    null -> if (vault.isOpen) a else throw NotSavedException()
+                    else -> a.copy(secretEnc = crypto.encrypt(open))
                 }
-            },
-        )
+                else -> a
+            }
+        }
+        if (next != list) save(next)
     }
 
     /**
      * "Forgot PIN?": passwords sealed with the old PIN can't be opened any more. They're removed, so those
-     * accounts ask for their password again; everything else stays.
+     * accounts ask for their password again; everything else stays. Throws when they aren't gone from the disk.
      */
     suspend fun dropSealed() = change {
-        save(
-            current().map { a ->
-                val plain = a.secretEnc.takeIf { it.isNotEmpty() }?.let(KeystoreCrypto::decrypt)
-                if (plain != null && LockVault.isSealed(plain)) a.copy(secretEnc = "") else a
-            },
-        )
+        if (areUnreadable()) return@change
+        val list = current()
+        val next = list.map { a ->
+            val plain = a.secretEnc.takeIf { it.isNotEmpty() }?.let(crypto::decrypt)
+            if (plain != null && LockVault.isSealed(plain)) a.copy(secretEnc = "") else a
+        }
+        if (next != list) save(next)
     }
 
-    private companion object {
-        const val KEY = "accounts_v1"
+    companion object {
+        private const val KEY = "accounts_v1"
+        private const val ASIDE = "accounts_unreadable_"
+        private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+
+        private fun decode(prefs: SharedPreferences): List<Account>? {
+            val text = prefs.getString(KEY, null) ?: return emptyList()
+            return runCatching { json.decodeFromString(ListSerializer(Account.serializer()), text) }.getOrNull()
+        }
+
+        /** Where the accounts are kept; a list that can't be decoded can't be read either. */
+        fun record(open: () -> TwicePrefs) = KeptRecord({ decode(it) != null }, open)
     }
 }

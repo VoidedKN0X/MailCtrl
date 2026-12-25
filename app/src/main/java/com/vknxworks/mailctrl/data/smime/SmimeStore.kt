@@ -1,8 +1,9 @@
 package com.vknxworks.mailctrl.data.smime
 
-import android.content.Context
 import android.util.Base64
 import com.vknxworks.mailctrl.data.crypto.KeystoreCrypto
+import com.vknxworks.mailctrl.data.crypto.TextCrypto
+import com.vknxworks.mailctrl.data.local.KeptRecord
 import com.vknxworks.mailctrl.smime.CertInfo
 import com.vknxworks.mailctrl.smime.SmimeEngine
 import com.vknxworks.mailctrl.smime.SmimeIdentity
@@ -26,8 +27,8 @@ class StoredCert(val info: CertInfo, val cert: Certificate, val identity: SmimeI
  * entry is encrypted with the key in the phone's secure hardware, like OpenPGP keys, passwords and drafts. Your
  * private key is kept without the .p12 file's password, so it can sign and decrypt without asking each time.
  */
-class SmimeStore(context: Context) {
-    private val prefs = context.getSharedPreferences("smime_certs", Context.MODE_PRIVATE)
+class SmimeStore(private val record: KeptRecord, private val crypto: TextCrypto = KeystoreCrypto) {
+    private val prefs get() = record.prefs
     private val mutex = Mutex()
 
     private val _certs = MutableStateFlow<List<StoredCert>>(emptyList())
@@ -44,15 +45,22 @@ class SmimeStore(context: Context) {
     }
 
     private fun reload() {
+        record.readable()
         _certs.value = prefs.all.values.mapNotNull { v -> (v as? String)?.let(::decode) }
             .sortedWith(compareBy<StoredCert>({ !it.own }, { it.info.name.lowercase() }))
         loaded = true
     }
 
+    /** "Try again". True when they are there. */
+    suspend fun tryAgain(): Boolean = withContext(Dispatchers.IO) { mutex.withLock { record.tryAgain().also { reload() } } }
+
+    /** "Start over" with none; what can't be read is kept. */
+    suspend fun startOver() = withContext(Dispatchers.IO) { mutex.withLock { record.startOver(); reload() } }
+
     private fun b64(bytes: ByteArray) = Base64.encodeToString(bytes, Base64.NO_WRAP)
 
     private fun decode(stored: String): StoredCert? = runCatching {
-        val lines = (KeystoreCrypto.decrypt(stored) ?: return null).split('\n').filter { it.isNotBlank() }
+        val lines = (crypto.decrypt(stored) ?: return null).split('\n').filter { it.isNotBlank() }
         when (lines.firstOrNull()) {
             OWN -> {
                 val info = PrivateKeyInfo.getInstance(Base64.decode(lines[1], Base64.NO_WRAP))
@@ -84,7 +92,8 @@ class SmimeStore(context: Context) {
         mutex.withLock {
             val info = SmimeEngine.info(id.cert)
             val text = (listOf(OWN, b64(id.keyInfo.encoded)) + id.chain.map { b64(it.encoded) }).joinToString("\n")
-            prefs.edit().putString(info.fingerprint, KeystoreCrypto.encrypt(text)).commit()
+            val sealed = crypto.encrypt(text)
+            record.change { putString(info.fingerprint, sealed) }
             reload()
             info
         }
@@ -94,15 +103,15 @@ class SmimeStore(context: Context) {
     suspend fun importContacts(certs: List<Certificate>): List<CertInfo> = withContext(Dispatchers.IO) {
         load()
         mutex.withLock {
-            val edit = prefs.edit()
+            val texts = LinkedHashMap<String, String>()
             val added = mutableListOf<CertInfo>()
             for (cert in certs) {
                 val info = SmimeEngine.info(cert)
                 if (_certs.value.any { it.info.fingerprint == info.fingerprint } || added.any { it.fingerprint == info.fingerprint }) continue
-                edit.putString(info.fingerprint, KeystoreCrypto.encrypt(listOf(CONTACT, b64(cert.encoded)).joinToString("\n")))
+                texts[info.fingerprint] = crypto.encrypt(listOf(CONTACT, b64(cert.encoded)).joinToString("\n"))
                 added += info
             }
-            edit.commit()
+            if (texts.isNotEmpty()) record.change { texts.forEach { (k, v) -> putString(k, v) } }
             reload()
             added
         }
@@ -111,21 +120,23 @@ class SmimeStore(context: Context) {
     /** Saved with the key of an earlier version: saved again with a newer one, while the old one still works. True when none are left. */
     suspend fun renewKeys() = withContext(Dispatchers.IO) {
         mutex.withLock {
-            val edit = prefs.edit()
-            var left = false
+            var left = !record.readable()
+            val next = HashMap<String, String>()
             prefs.all.forEach { (k, v) ->
-                if (v !is String || !KeystoreCrypto.isOld(v)) return@forEach
-                val new = KeystoreCrypto.renewed(v)
-                if (new != null) edit.putString(k, new) else left = true
+                if (v !is String || !crypto.isOld(v)) return@forEach
+                val new = crypto.renewed(v)
+                if (new != null) next[k] = new else left = true
             }
-            edit.commit() && !left
+            if (next.isNotEmpty()) record.change { next.forEach { (k, v) -> putString(k, v) } }
+            !left
         }
     }
 
+    /** Gone from the disk when this returns. Throws when it isn't: nothing changed then. */
     suspend fun delete(fingerprint: String) = withContext(Dispatchers.IO) {
         load()
         mutex.withLock {
-            prefs.edit().remove(fingerprint).commit()
+            record.remove(listOf(fingerprint))
             reload()
         }
     }

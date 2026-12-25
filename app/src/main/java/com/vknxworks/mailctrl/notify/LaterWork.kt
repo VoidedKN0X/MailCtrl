@@ -99,6 +99,9 @@ object Sending {
 
     suspend fun send(context: Context, c: AppContainer, id: String, tries: Int): SendResult {
         fun text(res: Int) = context.getString(res)
+        // Nothing is wrong with the message: it stays as it is, and goes when the accounts can be read again.
+        if (c.accounts.areUnreadable()) return SendResult(SendEnd.NOTHING)
+        suspend fun shown() = c.settings.current().notificationContentFor(c.vault.enabled)
         val claimed = try {
             c.outbox.begin(id)
         } catch (e: CancellationException) {
@@ -113,7 +116,7 @@ object Sending {
         if (item.handed && item.error == null) {
             val note = text(R.string.later_maybe_sent)
             runCatching { c.outbox.finish(id, sent = false, error = note) }
-            c.accounts.get(item.accountId)?.let { c.notifier.sendFailed(it, item.draft.subject, note) }
+            c.accounts.get(item.accountId)?.let { c.notifier.sendFailed(it, item.draft.subject, note, shown()) }
             return SendResult(SendEnd.HELD, note)
         }
         // A message that failed before waits for "Send now" (which clears the note); it never goes out by itself.
@@ -191,7 +194,7 @@ object Sending {
         if (sent) c.tidyFiles()
         // Once: when it goes out, not when only its copy follows.
         if (accepted && item.sentAt == null) runCatching { c.afterSent(item.draft) }
-        if (error != null && !accepted && account != null) c.notifier.sendFailed(account, item.draft.subject, error)
+        if (error != null && !accepted && account != null) c.notifier.sendFailed(account, item.draft.subject, error, shown())
         return SendResult(end, error)
     }
 }

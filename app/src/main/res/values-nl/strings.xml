@@ -157,7 +157,7 @@
     <string name="lock_erase_sure_title">Definitief wissen?</string>
     <string name="lock_erase_sure_body">Dit kan niet ongedaan gemaakt worden. MailCtrl sluit en begint alsof het net geïnstalleerd is.</string>
     <string name="lock_erase_confirm">Alles wissen</string>
-    <string name="lock_erase_failed">Android heeft niets gewist. Probeer het opnieuw, of wis de opslag van MailCtrl in de instellingen van Android.</string>
+    <string name="lock_erase_failed">Niet alles kon gewist worden en de appvergrendeling staat nog aan. Probeer het opnieuw, of wis de opslag van MailCtrl in de instellingen van Android.</string>
     <string name="lock_forgot_screen_lock">Eerst vraagt je telefoon zijn schermvergrendeling, zodat alleen jij dit kunt resetten.</string>
     <string name="lock_reset_prompt_failed">De schermvergrendeling kon niet getoond worden</string>
     <string name="lock_forgot_confirm">Bevestigen en resetten</string>
@@ -172,6 +172,7 @@
     <string name="lock_reset_prompt_subtitle">Gebruik de schermvergrendeling van je telefoon om te bevestigen dat jij het bent</string>
     <string name="lock_reset_prompt_title">App-vergrendeling van MailCtrl resetten</string>
     <string name="lock_save_failed">De pincode kon niet bewaard worden. Probeer opnieuw.</string>
+    <string name="lock_off_failed">De vergrendeling kon niet worden uitgezet en staat nog aan. Probeer het opnieuw.</string>
     <string name="lock_too_easy">Te makkelijk te raden. Probeer een minder voor de hand liggende pincode.</string>
     <string name="lock_too_many">Te veel pogingen. Probeer opnieuw over %1$d s</string>
     <string name="lock_use_fingerprint">Vingerafdruk gebruiken</string>
@@ -806,4 +807,30 @@
         <item quantity="one">Het %1$d bericht erin gaat eerst naar de prullenbak.</item>
         <item quantity="other">De %1$d berichten erin gaan eerst naar de prullenbak.</item>
     </plurals>
+    <string name="settings_unreadable">Je instellingen kunnen niet gelezen worden</string>
+    <string name="settings_unreadable_body">Het bestand met je instellingen is beschadigd of leeg. Er is niets gewijzigd. Zolang het niet gelezen kan worden, gelden de standaardinstellingen, met alles wat iets verbergt of beschermt ingeschakeld, en worden wijzigingen van instellingen niet bewaard.</string>
+    <string name="settings_unreadable_try_again">Opnieuw proberen</string>
+    <string name="settings_unreadable_start_over">Opnieuw beginnen</string>
+    <string name="settings_unreadable_still">De instellingen kunnen nog steeds niet gelezen worden.</string>
+    <string name="settings_unreadable_sure">Opnieuw beginnen met de standaardinstellingen?</string>
+    <string name="settings_unreadable_sure_body">Je moet je eigen instellingen opnieuw maken. Opties zoals \"Verbergen in screenshots\" staan dan uit. Het beschadigde bestand wordt bewaard.</string>
+    <string name="settings_unreadable_back">Terug</string>
+    <string name="settings_unreadable_failed">Dat is niet gelukt.</string>
+    <string name="record_accounts">Je accounts kunnen niet gelezen worden</string>
+    <string name="record_accounts_body">Het bestand met je accounts is beschadigd. Er is niets gewijzigd. Zolang het niet gelezen kan worden, haalt MailCtrl geen mail op en verzendt het niets.</string>
+    <string name="record_accounts_sure">Je moet je accounts opnieuw toevoegen. Het beschadigde bestand wordt bewaard tot je een account verwijdert.</string>
+    <string name="record_drafts">Je concepten kunnen niet gelezen worden</string>
+    <string name="record_drafts_body">Het bestand met je concepten is beschadigd. Er is niets gewijzigd. Zolang het niet gelezen kan worden, blijft wat je schrijft alleen bewaard zolang MailCtrl draait.</string>
+    <string name="record_drafts_sure">Je gaat verder zonder de concepten die je had. Het beschadigde bestand wordt bewaard.</string>
+    <string name="record_pgp">Je OpenPGP-sleutels kunnen niet gelezen worden</string>
+    <string name="record_pgp_body">Het bestand met je OpenPGP-sleutels is beschadigd. Er is niets gewijzigd. Zolang het niet gelezen kan worden, kan MailCtrl er niet mee versleutelen, ondertekenen of ontsleutelen, en kan er geen sleutel bij.</string>
+    <string name="record_pgp_sure">Je gaat verder zonder sleutels en moet de jouwe opnieuw importeren. Het beschadigde bestand wordt bewaard.</string>
+    <string name="record_smime">Je S/MIME-certificaten kunnen niet gelezen worden</string>
+    <string name="record_smime_body">Het bestand met je S/MIME-certificaten is beschadigd. Er is niets gewijzigd. Zolang het niet gelezen kan worden, kan MailCtrl er niet mee versleutelen, ondertekenen of ontsleutelen, en kan er geen certificaat bij.</string>
+    <string name="record_smime_sure">Je gaat verder zonder certificaten en moet de jouwe opnieuw importeren. Het beschadigde bestand wordt bewaard.</string>
+    <string name="record_sure">Opnieuw beginnen?</string>
+    <string name="record_still">Het kan nog steeds niet gelezen worden.</string>
+    <string name="record_not_now">Niet nu</string>
+    <string name="error_not_saved">Dit kon niet op deze telefoon bewaard worden. Er is niets gewijzigd.</string>
+    <string name="notify_send_look">Open MailCtrl om te zien waarom.</string>
 </resources>

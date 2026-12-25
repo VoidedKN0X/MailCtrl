@@ -220,16 +220,24 @@ class Notifier(private val context: Context) {
         runCatching { nm.notify(TAG, id, b.build()) }
     }
 
-    /** A message couldn't be sent: shown so it isn't lost silently while you're elsewhere. */
-    fun sendFailed(account: Account, subject: String, reason: String) {
+    /**
+     * A message couldn't be sent: shown so it isn't lost silently while you're elsewhere. As much as [content] allows: with "Nothing" neither the subject, the account nor the reason, which may name one.
+     */
+    fun sendFailed(account: Account, subject: String, reason: String, content: NotificationContent) {
         if (!allowed(context)) return
+        val title = if (content == NotificationContent.SENDER_AND_SUBJECT) {
+            context.getString(R.string.notify_send_failed, subject.ifBlank { context.getString(R.string.no_subject) })
+        } else {
+            context.getString(R.string.notify_send_unopened)
+        }
+        val why = if (content == NotificationContent.NOTHING) context.getString(R.string.notify_send_look) else reason
         val n = Notification.Builder(context, CH_PROBLEMS)
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(color())
-            .setContentTitle(context.getString(R.string.notify_send_failed, subject.ifBlank { context.getString(R.string.no_subject) }))
-            .setContentText(reason)
-            .setStyle(Notification.BigTextStyle().bigText(reason))
-            .setSubText(account.title)
+            .setContentTitle(title)
+            .setContentText(why)
+            .setStyle(Notification.BigTextStyle().bigText(why))
+            .setSubText(account.title.takeIf { content != NotificationContent.NOTHING })
             .setAutoCancel(true)
             .setContentIntent(openIntent(null, 7))
             .setVisibility(Notification.VISIBILITY_PRIVATE)

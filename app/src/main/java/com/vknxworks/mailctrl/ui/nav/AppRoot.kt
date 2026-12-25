@@ -1,4 +1,7 @@
 package com.vknxworks.mailctrl.ui.nav
+import com.vknxworks.mailctrl.ui.components.UnreadableNotices
+import com.vknxworks.mailctrl.ui.components.UnreadableNotice
+import com.vknxworks.mailctrl.ui.components.SettingsNotice
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.displayCutout
@@ -108,8 +111,14 @@ fun AppRoot() {
     }
     Surface(Modifier.fillMaxSize().pulseBackground(), color = androidx.compose.ui.graphics.Color.Transparent, contentColor = androidx.compose.material3.MaterialTheme.colorScheme.onBackground) {
         // No account yet: adding the first one is the start screen.
-        if (accounts.isEmpty()) AccountSetupScreen(accountId = null, first = true) else MainScaffold()
+        // Unless the ones there are can't be read: then that is said, and nothing takes their place by itself.
+        val lost by c.accounts.unreadable.collectAsStateWithLifecycle()
+        if (lost) UnreadableNotice(c.unreadableAccounts, onDismiss = null)
+        else if (accounts.isEmpty()) AccountSetupScreen(accountId = null, first = true) else MainScaffold()
     }
+    SettingsNotice(c.settings.safe)
+    val askSettings by c.settings.safe.notice.collectAsStateWithLifecycle()
+    if (!askSettings) UnreadableNotices(c.unreadable)
     val notice by c.notice.collectAsStateWithLifecycle()
     notice?.let { why ->
         val close = { c.notice.value = null }

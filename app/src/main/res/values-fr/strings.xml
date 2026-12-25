@@ -156,7 +156,7 @@
     <string name="lock_erase_sure_title">Effacer définitivement ?</string>
     <string name="lock_erase_sure_body">C\'est irréversible. MailCtrl se ferme et redémarre comme après l\'installation.</string>
     <string name="lock_erase_confirm">Tout effacer</string>
-    <string name="lock_erase_failed">Android n\'a rien effacé. Réessayez, ou effacez le stockage de MailCtrl dans les paramètres Android.</string>
+    <string name="lock_erase_failed">Tout n\'a pas pu être effacé et le verrouillage de l\'application est toujours actif. Réessayez, ou effacez le stockage de MailCtrl dans les paramètres Android.</string>
     <string name="lock_forgot_screen_lock">Le verrouillage d\'écran de votre téléphone vous sera d\'abord demandé, pour que vous seul puissiez le réinitialiser.</string>
     <string name="lock_reset_prompt_failed">Impossible d\'afficher le verrouillage d\'écran</string>
     <string name="lock_forgot_confirm">Confirmer et réinitialiser</string>
@@ -171,6 +171,7 @@
     <string name="lock_reset_prompt_subtitle">Utilisez le verrouillage de l\'écran de votre téléphone pour confirmer votre identité</string>
     <string name="lock_reset_prompt_title">Réinitialiser le verrouillage de MailCtrl</string>
     <string name="lock_save_failed">Impossible d\'enregistrer le code PIN. Réessayez.</string>
+    <string name="lock_off_failed">Le verrouillage n\'a pas pu être désactivé et reste actif. Réessayez.</string>
     <string name="lock_too_easy">Trop facile à deviner. Essayez un code PIN moins évident.</string>
     <string name="lock_too_many">Trop de tentatives. Réessayez dans %1$d s</string>
     <string name="lock_use_fingerprint">Utiliser l\'empreinte</string>
@@ -803,4 +804,30 @@
         <item quantity="one">Son %1$d message va d\'abord dans la corbeille.</item>
         <item quantity="other">Ses %1$d messages vont d\'abord dans la corbeille.</item>
     </plurals>
+    <string name="settings_unreadable">Vos réglages ne peuvent pas être lus</string>
+    <string name="settings_unreadable_body">Le fichier de vos réglages est endommagé ou vide. Rien n\'a été modifié. Tant qu\'il ne peut pas être lu, les réglages par défaut s\'appliquent, avec tout ce qui masque ou protège activé, et les changements de réglages ne sont pas enregistrés.</string>
+    <string name="settings_unreadable_try_again">Réessayer</string>
+    <string name="settings_unreadable_start_over">Recommencer</string>
+    <string name="settings_unreadable_still">Les réglages ne peuvent toujours pas être lus.</string>
+    <string name="settings_unreadable_sure">Recommencer avec les réglages par défaut ?</string>
+    <string name="settings_unreadable_sure_body">Vous devrez refaire vos propres réglages. Les options comme « Masquer dans les captures d\'écran » seront désactivées. Le fichier endommagé est conservé.</string>
+    <string name="settings_unreadable_back">Retour</string>
+    <string name="settings_unreadable_failed">Cela n\'a pas fonctionné.</string>
+    <string name="record_accounts">Vos comptes ne peuvent pas être lus</string>
+    <string name="record_accounts_body">Le fichier de vos comptes est endommagé. Rien n\'a été modifié. Tant qu\'il ne peut pas être lu, MailCtrl ne reçoit et n\'envoie aucun e-mail.</string>
+    <string name="record_accounts_sure">Vous devrez ajouter vos comptes à nouveau. Le fichier endommagé est conservé jusqu\'à ce que vous supprimiez un compte.</string>
+    <string name="record_drafts">Vos brouillons ne peuvent pas être lus</string>
+    <string name="record_drafts_body">Le fichier de vos brouillons est endommagé. Rien n\'a été modifié. Tant qu\'il ne peut pas être lu, ce que vous écrivez n\'est gardé que pendant que MailCtrl fonctionne.</string>
+    <string name="record_drafts_sure">Vous continuez sans les brouillons que vous aviez. Le fichier endommagé est conservé.</string>
+    <string name="record_pgp">Vos clés OpenPGP ne peuvent pas être lues</string>
+    <string name="record_pgp_body">Le fichier de vos clés OpenPGP est endommagé. Rien n\'a été modifié. Tant qu\'il ne peut pas être lu, MailCtrl ne peut ni chiffrer, ni signer, ni déchiffrer avec elles, et aucune clé ne peut être ajoutée.</string>
+    <string name="record_pgp_sure">Vous continuez sans clés et devrez importer les vôtres à nouveau. Le fichier endommagé est conservé.</string>
+    <string name="record_smime">Vos certificats S/MIME ne peuvent pas être lus</string>
+    <string name="record_smime_body">Le fichier de vos certificats S/MIME est endommagé. Rien n\'a été modifié. Tant qu\'il ne peut pas être lu, MailCtrl ne peut ni chiffrer, ni signer, ni déchiffrer avec eux, et aucun certificat ne peut être ajouté.</string>
+    <string name="record_smime_sure">Vous continuez sans certificats et devrez importer les vôtres à nouveau. Le fichier endommagé est conservé.</string>
+    <string name="record_sure">Recommencer ?</string>
+    <string name="record_still">La lecture est toujours impossible.</string>
+    <string name="record_not_now">Pas maintenant</string>
+    <string name="error_not_saved">Cela n\'a pas pu être enregistré sur ce téléphone. Rien n\'a été modifié.</string>
+    <string name="notify_send_look">Ouvrez MailCtrl pour voir pourquoi.</string>
 </resources>

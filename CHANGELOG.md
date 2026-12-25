@@ -4,6 +4,21 @@ What changed in each MailCtrl release. Every release on the [Releases page](http
 
 To publish a new version: bump `versionCode` and `versionName` in `app/build.gradle.kts`, add a section here, and push to `main`. Pushes without a version bump only build; they don't make a release.
 
+## v0.15.2 (2026-12-25)
+
+Checked before this release was published: only with automatic tests on a PC so far, not on a phone.
+
+### Fixed
+- **Settings that can't be read no longer turn into the standard ones.** MailCtrl says so and keeps the file; you choose between trying again and starting over. Until then everything that hides or asks first is on: notifications say "New mail" and nothing more, pictures from the internet stay blocked, a swipe does nothing, and nothing is deleted or changed because of it.
+- **Accounts, drafts, OpenPGP keys and S/MIME certificates are kept twice.** When one copy is damaged the other is used. When both are, MailCtrl says so instead of showing nothing, and doesn't write over them.
+- **The app lock's own file is kept twice as well,** and a damaged one doesn't open the app.
+- **What can't be saved, because the phone is full for example, is said,** and isn't shown as if it was saved. An account, a draft or a key you remove only counts as removed once it's gone from the phone's storage.
+- **Turning the app lock off** only happens when every draft and password could be opened first. Otherwise the lock stays on, and MailCtrl says so.
+- **"Forgot PIN?" without the phone's screen lock** erases everything first (accounts, mail, drafts, waiting messages) and takes the lock off last, also when it's interrupted.
+
+### Changed
+- **The notification that a message couldn't be sent** follows "Notification content" too: with "Just New mail" it names no subject, account or reason.
+
 ## v0.15.1 (2026-12-25)
 
 Checked before this release was published, with test builds on a Galaxy S9 (Android 16), a made-up account and made-up mail, against a test server on a PC. No crash in MailCtrl:

@@ -156,7 +156,7 @@
     <string name="lock_erase_sure_title">Erase it for good?</string>
     <string name="lock_erase_sure_body">This can\'t be undone. MailCtrl closes and starts as if it was just installed.</string>
     <string name="lock_erase_confirm">Erase everything</string>
-    <string name="lock_erase_failed">Android didn\'t erase anything. Try again, or clear MailCtrl\'s storage in Android\'s settings.</string>
+    <string name="lock_erase_failed">Not everything could be erased, and the app lock is still on. Try again, or clear MailCtrl\'s storage in Android\'s settings.</string>
     <string name="lock_forgot_screen_lock">Your phone\'s screen lock is asked for first, so only you can reset it.</string>
     <string name="lock_reset_prompt_failed">Couldn\'t show the screen lock prompt</string>
     <string name="lock_forgot_confirm">Confirm and reset</string>
@@ -171,6 +171,7 @@
     <string name="lock_reset_prompt_subtitle">Use your phone\'s screen lock to confirm it\'s you</string>
     <string name="lock_reset_prompt_title">Reset MailCtrl\'s app lock</string>
     <string name="lock_save_failed">Couldn\'t save the PIN. Try again.</string>
+    <string name="lock_off_failed">The lock couldn\'t be turned off and is still on. Try again.</string>
     <string name="lock_too_easy">Too easy to guess. Try a less obvious PIN.</string>
     <string name="lock_too_many">Too many tries. Try again in %1$d s</string>
     <string name="lock_use_fingerprint">Use fingerprint</string>
@@ -823,4 +824,30 @@
         <item quantity="one">The %1$d message in it goes to Trash first.</item>
         <item quantity="other">The %1$d messages in it go to Trash first.</item>
     </plurals>
+    <string name="settings_unreadable">Your settings can\'t be read</string>
+    <string name="settings_unreadable_body">The file with your settings is damaged or empty. Nothing was changed. Until it can be read, the standard settings count, with everything that hides or protects something turned on, and changes to settings aren\'t saved.</string>
+    <string name="settings_unreadable_try_again">Try again</string>
+    <string name="settings_unreadable_start_over">Start over</string>
+    <string name="settings_unreadable_still">The settings still can\'t be read.</string>
+    <string name="settings_unreadable_sure">Start over with the standard settings?</string>
+    <string name="settings_unreadable_sure_body">Your own settings have to be made again. Options such as \"Hide in screenshots\" will be off. The damaged file is kept.</string>
+    <string name="settings_unreadable_back">Back</string>
+    <string name="settings_unreadable_failed">That didn\'t work.</string>
+    <string name="record_accounts">Your accounts can\'t be read</string>
+    <string name="record_accounts_body">The file with your accounts is damaged. Nothing was changed. Until it can be read, MailCtrl gets no mail and sends none.</string>
+    <string name="record_accounts_sure">You\'ll have to add your accounts again. The damaged file is kept until you remove an account.</string>
+    <string name="record_drafts">Your drafts can\'t be read</string>
+    <string name="record_drafts_body">The file with your drafts is damaged. Nothing was changed. Until it can be read, what you write is only kept while MailCtrl is running.</string>
+    <string name="record_drafts_sure">You go on without the drafts you had. The damaged file is kept.</string>
+    <string name="record_pgp">Your OpenPGP keys can\'t be read</string>
+    <string name="record_pgp_body">The file with your OpenPGP keys is damaged. Nothing was changed. Until it can be read, MailCtrl can\'t encrypt, sign or decrypt with them, and no key can be added.</string>
+    <string name="record_pgp_sure">You go on without keys, and have to import yours again. The damaged file is kept.</string>
+    <string name="record_smime">Your S/MIME certificates can\'t be read</string>
+    <string name="record_smime_body">The file with your S/MIME certificates is damaged. Nothing was changed. Until it can be read, MailCtrl can\'t encrypt, sign or decrypt with them, and no certificate can be added.</string>
+    <string name="record_smime_sure">You go on without certificates, and have to import yours again. The damaged file is kept.</string>
+    <string name="record_sure">Start over?</string>
+    <string name="record_still">It still can\'t be read.</string>
+    <string name="record_not_now">Not now</string>
+    <string name="error_not_saved">This couldn\'t be saved on this phone. Nothing was changed.</string>
+    <string name="notify_send_look">Open MailCtrl to see why.</string>
 </resources>

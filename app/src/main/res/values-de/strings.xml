@@ -156,7 +156,7 @@
     <string name="lock_erase_sure_title">Endgültig löschen?</string>
     <string name="lock_erase_sure_body">Das lässt sich nicht rückgängig machen. MailCtrl schließt sich und startet wie frisch installiert.</string>
     <string name="lock_erase_confirm">Alles löschen</string>
-    <string name="lock_erase_failed">Android hat nichts gelöscht. Versuche es erneut oder lösche den Speicher von MailCtrl in den Android-Einstellungen.</string>
+    <string name="lock_erase_failed">Es konnte nicht alles gelöscht werden, und die App-Sperre ist noch an. Versuche es erneut oder lösche den Speicher von MailCtrl in den Android-Einstellungen.</string>
     <string name="lock_forgot_screen_lock">Zuerst wird die Displaysperre deines Smartphones abgefragt, damit nur du zurücksetzen kannst.</string>
     <string name="lock_reset_prompt_failed">Displaysperre konnte nicht angezeigt werden</string>
     <string name="lock_forgot_confirm">Bestätigen und zurücksetzen</string>
@@ -171,6 +171,7 @@
     <string name="lock_reset_prompt_subtitle">Bestätige mit der Displaysperre deines Telefons, dass du es bist</string>
     <string name="lock_reset_prompt_title">App-Sperre von MailCtrl zurücksetzen</string>
     <string name="lock_save_failed">PIN konnte nicht gespeichert werden. Versuche es erneut.</string>
+    <string name="lock_off_failed">Die Sperre konnte nicht ausgeschaltet werden und ist noch an. Versuche es noch einmal.</string>
     <string name="lock_too_easy">Zu leicht zu erraten. Versuche eine weniger offensichtliche PIN.</string>
     <string name="lock_too_many">Zu viele Versuche. Versuche es in %1$d s erneut</string>
     <string name="lock_use_fingerprint">Fingerabdruck verwenden</string>
@@ -803,4 +804,30 @@
         <item quantity="one">Die %1$d Nachricht darin kommt zuerst in den Papierkorb.</item>
         <item quantity="other">Die %1$d Nachrichten darin kommen zuerst in den Papierkorb.</item>
     </plurals>
+    <string name="settings_unreadable">Deine Einstellungen können nicht gelesen werden</string>
+    <string name="settings_unreadable_body">Die Datei mit deinen Einstellungen ist beschädigt oder leer. Es wurde nichts geändert. Solange sie nicht gelesen werden kann, gelten die Standardeinstellungen, wobei alles eingeschaltet ist, was etwas verbirgt oder schützt, und Änderungen an Einstellungen werden nicht gespeichert.</string>
+    <string name="settings_unreadable_try_again">Erneut versuchen</string>
+    <string name="settings_unreadable_start_over">Neu beginnen</string>
+    <string name="settings_unreadable_still">Die Einstellungen können immer noch nicht gelesen werden.</string>
+    <string name="settings_unreadable_sure">Mit den Standardeinstellungen neu beginnen?</string>
+    <string name="settings_unreadable_sure_body">Deine eigenen Einstellungen musst du neu vornehmen. Optionen wie „In Screenshots verbergen“ sind dann aus. Die beschädigte Datei wird aufbewahrt.</string>
+    <string name="settings_unreadable_back">Zurück</string>
+    <string name="settings_unreadable_failed">Das hat nicht geklappt.</string>
+    <string name="record_accounts">Deine Konten können nicht gelesen werden</string>
+    <string name="record_accounts_body">Die Datei mit deinen Konten ist beschädigt. Es wurde nichts geändert. Solange sie nicht gelesen werden kann, ruft MailCtrl keine E-Mails ab und sendet keine.</string>
+    <string name="record_accounts_sure">Du musst deine Konten neu hinzufügen. Die beschädigte Datei wird aufbewahrt, bis du ein Konto entfernst.</string>
+    <string name="record_drafts">Deine Entwürfe können nicht gelesen werden</string>
+    <string name="record_drafts_body">Die Datei mit deinen Entwürfen ist beschädigt. Es wurde nichts geändert. Solange sie nicht gelesen werden kann, bleibt nur erhalten, was du schreibst, solange MailCtrl läuft.</string>
+    <string name="record_drafts_sure">Du machst ohne die bisherigen Entwürfe weiter. Die beschädigte Datei wird aufbewahrt.</string>
+    <string name="record_pgp">Deine OpenPGP-Schlüssel können nicht gelesen werden</string>
+    <string name="record_pgp_body">Die Datei mit deinen OpenPGP-Schlüsseln ist beschädigt. Es wurde nichts geändert. Solange sie nicht gelesen werden kann, kann MailCtrl damit nicht verschlüsseln, signieren oder entschlüsseln, und es kann kein Schlüssel hinzugefügt werden.</string>
+    <string name="record_pgp_sure">Du machst ohne Schlüssel weiter und musst deine neu importieren. Die beschädigte Datei wird aufbewahrt.</string>
+    <string name="record_smime">Deine S/MIME-Zertifikate können nicht gelesen werden</string>
+    <string name="record_smime_body">Die Datei mit deinen S/MIME-Zertifikaten ist beschädigt. Es wurde nichts geändert. Solange sie nicht gelesen werden kann, kann MailCtrl damit nicht verschlüsseln, signieren oder entschlüsseln, und es kann kein Zertifikat hinzugefügt werden.</string>
+    <string name="record_smime_sure">Du machst ohne Zertifikate weiter und musst deine neu importieren. Die beschädigte Datei wird aufbewahrt.</string>
+    <string name="record_sure">Neu beginnen?</string>
+    <string name="record_still">Das kann immer noch nicht gelesen werden.</string>
+    <string name="record_not_now">Nicht jetzt</string>
+    <string name="error_not_saved">Das konnte auf diesem Telefon nicht gespeichert werden. Es wurde nichts geändert.</string>
+    <string name="notify_send_look">Öffne MailCtrl, um den Grund zu sehen.</string>
 </resources>

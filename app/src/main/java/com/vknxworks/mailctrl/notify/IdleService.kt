@@ -94,7 +94,7 @@ class BootReceiver : BroadcastReceiver() {
         val pending = goAsync()
         c.appScope.launch {
             try {
-                IdleControl.apply(app, c.settings.current())
+                c.settings.currentIfReal()?.let { IdleControl.apply(app, it) }
             } catch (_: Throwable) {
             } finally {
                 pending.finish()

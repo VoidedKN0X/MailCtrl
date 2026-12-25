@@ -1,4 +1,7 @@
 package com.vknxworks.mailctrl.ui.components
+import com.vknxworks.mailctrl.data.settings.SettingsUnreadableException
+import com.vknxworks.mailctrl.data.lock.LockStillOnException
+import com.vknxworks.mailctrl.data.local.NotSavedException
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.verticalScroll
@@ -35,6 +38,9 @@ import com.vknxworks.mailctrl.str
 fun Throwable.friendlyMessage(): String = when (this) {
     is java.net.UnknownHostException -> str(R.string.error_unknown_host)
     is java.net.SocketTimeoutException -> str(R.string.error_timeout)
+    is NotSavedException -> str(R.string.error_not_saved)
+    is LockStillOnException -> str(R.string.lock_off_failed)
+    is SettingsUnreadableException -> str(R.string.settings_unreadable)
     is java.io.IOException -> message?.takeIf { it.isNotBlank() } ?: str(R.string.error_connect)
     else -> message?.takeIf { it.isNotBlank() } ?: str(R.string.error_generic)
 }

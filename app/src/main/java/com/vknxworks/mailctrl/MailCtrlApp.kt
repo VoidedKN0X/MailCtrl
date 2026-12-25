@@ -1,14 +1,17 @@
 package com.vknxworks.mailctrl
 
 import android.app.Application
+import android.content.Context
 import androidx.annotation.StringRes
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
+import com.vknxworks.mailctrl.data.lock.LockReset
 import com.vknxworks.mailctrl.notify.IdleControl
 import com.vknxworks.mailctrl.notify.NotifySchedule
 import com.vknxworks.mailctrl.ui.lock.AppLock
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.Dispatchers
@@ -23,6 +26,12 @@ class MailCtrlApp : Application() {
     lateinit var container: AppContainer
         private set
 
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(base)
+        // "Erase everything" was asked for: done before anything reads or writes.
+        LockReset.finish(base)
+    }
+
     override fun onCreate() {
         super.onCreate()
         // Before anything of JavaMail is used: it reads these once.
@@ -33,24 +42,24 @@ class MailCtrlApp : Application() {
         val c = container
         c.notifier.createChannels()
         // Passwords are sealed with the app PIN only while notifications are off: background checks need them.
-        c.accounts.sealPolicy = { c.vault.enabled && !c.settings.settings.value.notifyEnabled }
+        // While it can't be known whether they are off, a password typed now is sealed.
+        c.accounts.sealPolicy = { c.vault.enabled && (!c.settings.real.value || !c.settings.settings.value.notifyEnabled) }
         AppLock.onLocked = { c.onLocked() }
         // Attachments opened in other apps last only until MailCtrl starts again.
         c.appScope.launch { runCatching { File(cacheDir, "attachments").deleteRecursively() } }
 
         c.appScope.launch {
             c.settings.stored
-                .map { Triple(it.notifyEnabled, it.notifyInterval, it.pushEnabled) }
-                .distinctUntilChanged()
-                .collect { runCatching { NotifySchedule.apply(this@MailCtrlApp, c.settings.current()) } }
+                .distinctUntilChangedBy { Triple(it.notifyEnabled, it.notifyInterval, it.pushEnabled) }
+                .collect { runCatching { NotifySchedule.apply(this@MailCtrlApp, it) } }
         }
         // "Instant with an open connection" (IMAP IDLE): its service follows the two settings it depends on.
         c.appScope.launch {
-            c.settings.stored.map { it.notifyEnabled to it.idle }.distinctUntilChanged().collect { (_, idle) ->
+            c.settings.stored.distinctUntilChangedBy { it.notifyEnabled to it.idle }.collect { s ->
                 runCatching {
                     // The channel only exists once you've turned this on, so it doesn't sit unused in Android's settings.
-                    if (idle) c.notifier.createIdleChannel()
-                    IdleControl.apply(this@MailCtrlApp, c.settings.current())
+                    if (s.idle) c.notifier.createIdleChannel()
+                    IdleControl.apply(this@MailCtrlApp, s)
                 }
             }
         }

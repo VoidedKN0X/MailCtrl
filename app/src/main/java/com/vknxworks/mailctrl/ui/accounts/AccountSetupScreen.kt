@@ -1,5 +1,6 @@
 package com.vknxworks.mailctrl.ui.accounts
 
+import com.vknxworks.mailctrl.data.local.NotSavedException
 import androidx.compose.ui.res.pluralStringResource
 import com.vknxworks.mailctrl.mail.SpeedReport
 import android.text.format.DateUtils
@@ -257,8 +258,17 @@ fun AccountSetupScreen(accountId: String?, first: Boolean) {
         }
         if (!needsTest) {
             // Only names, signature or switches changed: no need to sign in again.
-            c.runTask { c.accounts.put(a, null) }
-            finish()
+            busy = true
+            scope.launch {
+                try {
+                    c.accounts.put(a, null)
+                    busy = false
+                    finish()
+                } catch (e: NotSavedException) {
+                    busy = false
+                    error = e.friendlyMessage()
+                }
+            }
             return
         }
         busy = true
@@ -545,7 +555,9 @@ fun AccountSetupScreen(accountId: String?, first: Boolean) {
                 c.cache.clearAccount(id)
                 c.messages.clearAccount(id)
                 c.accounts.remove(id)
-                c.settings.update { if (it.defaultAccount == id) it.copy(defaultAccount = "") else it }
+                if (c.accounts.accounts.value.isEmpty()) c.drafts.dropAsides()
+                // An account that isn't there any more is never the default one, also when this can't be saved.
+                runCatching { c.settings.update { if (it.defaultAccount == id) it.copy(defaultAccount = "") else it } }
             }
         }
     }

@@ -41,7 +41,7 @@ import javax.crypto.spec.GCMParameterSpec
  */
 class LockVault(context: Context, private val aliasPrefix: String, prefsName: String = "app_lock_vault") : ResetNote {
     private val appContext = context.applicationContext
-    private val prefs = appContext.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
+    private val prefs = TwicePrefs.lock(appContext, prefsName, K_PIN_WRAPPED)
     private val random = SecureRandom()
     private val owner = OwnerKey("${aliasPrefix}_lock_owner", PhoneOwnerKeystore(appContext))
 
@@ -58,7 +58,7 @@ class LockVault(context: Context, private val aliasPrefix: String, prefsName: St
     override val unfinishedReset: String? get() = _reset
 
     override fun startReset(what: String) {
-        prefs.edit().putString(K_RESET, what).commit()
+        if (!prefs.edit().putString(K_RESET, what).commit()) throw java.io.IOException("The reset couldn't be written down")
         _reset = what
     }
 
@@ -130,6 +130,7 @@ class LockVault(context: Context, private val aliasPrefix: String, prefsName: St
             is PinSeal.Opened.Ok -> {
                 failedAttempts = 0
                 vaultKey.set(opened.key)
+                prefs.opened()
                 markPinUsed()
                 // A key from before, maybe in the security chip: move to a new one while this one still works.
                 if (pepperName == oldPepperAlias) runCatching { storePin(pin, opened.key) }
@@ -177,6 +178,7 @@ class LockVault(context: Context, private val aliasPrefix: String, prefsName: St
 
     /** Asks the secure hardware whether the key behind the PIN still works. Off the main thread; deletes nothing. */
     fun checkPinKey(): PinKey {
+        if (prefs.reload()) readAgain()
         if (!enabled) return PinKey.Good
         return pinKeeper.health { now ->
             val state = when (now) {
@@ -191,6 +193,16 @@ class LockVault(context: Context, private val aliasPrefix: String, prefsName: St
     }
 
     enum class PinKey { Good, Busy, Lost }
+
+    /** The record couldn't be read when the app started, and now it can. The lock comes last: nothing opens in between. */
+    private fun readAgain() {
+        _reset = prefs.getString(K_RESET, null)
+        _bio = prefs.contains(K_BIO_WRAPPED)
+        val on = prefs.contains(K_PIN_WRAPPED)
+        // No lock, or a reset to finish: both belong to a start.
+        if (!on || _reset != null) StartAgain.now(appContext)
+        _enabled = on
+    }
 
     /**
      * Versions before this one made a new key when the old one was missing, and the PIN never worked again. The key is
@@ -340,6 +352,7 @@ class LockVault(context: Context, private val aliasPrefix: String, prefsName: St
         if (key.size != 32) return false
         if (!pinKeyLost) failedAttempts = 0
         vaultKey.set(key)
+        prefs.opened()
         key.fill(0)
         return true
     }
@@ -349,18 +362,34 @@ class LockVault(context: Context, private val aliasPrefix: String, prefsName: St
     /** Wipes the vault key from memory: the app is locked. */
     fun close() = vaultKey.wipe()
 
-    /** Turns the lock off and forgets every key. Decrypt what you need with [open] first. */
-    override fun disable() = pinKeeper.alone {
+    /**
+     * Turns the lock off and forgets every key. Decrypt what you need with [open] first, and save it. Throws when "off"
+     * can't be saved: the lock is still on then, its PIN and its fingerprint go on working, and an open vault stays open,
+     * so what was decrypted for this can be sealed again.
+     */
+    override fun disable(): Unit = pinKeeper.alone {
+        // On the disk before any key goes: a lock that comes back without its keys would refuse every PIN.
+        if (!prefs.edit().clear().putBoolean(K_KEYS_LEFT, true).commit()) throw LockStillOnException()
         close()
-        // The lock goes first: stopped in between, a lock without its key would refuse every PIN.
-        prefs.edit().clear().commit()
-        deleteKey(bioAlias)
-        deletePeppers(except = null)
         replacedKeySeen = false
         pinKeyLost = false
+        _reset = null
         _enabled = false
         _bio = false
-        _reset = null
+        // The lock is off now, whatever becomes of its keys: only [LockStillOnException] may say that it is still on.
+        runCatching { forgetKeys() }
+    }
+
+    /** The keys of a lock that is off. What can't be done now, or was cut off, is done at the next start. */
+    private fun forgetKeys() = pinKeeper.alone {
+        // A new PIN was chosen meanwhile.
+        if (prefs.contains(K_PIN_WRAPPED)) return@alone
+        // Only the copy says "off" so far. If that got lost, the old lock would be back: it has to open then.
+        if (!prefs.inBoth && !(prefs.edit().putBoolean(K_KEYS_LEFT, true).commit() && prefs.inBoth)) return@alone
+        deleteKey(bioAlias)
+        deletePeppers(except = null)
+        val left = runCatching { keyStore().aliases().toList().any { it == bioAlias || isPepper(it) } }.getOrDefault(true)
+        if (!left) prefs.edit().remove(K_KEYS_LEFT).commit()
     }
 
     /** Encrypts [plain] with the vault key. Only while unlocked. */
@@ -417,6 +446,7 @@ class LockVault(context: Context, private val aliasPrefix: String, prefsName: St
 
     /** The name of every version before; later ones are this and something random. */
     private val oldPepperAlias get() = "${aliasPrefix}_lock_pepper"
+    private fun isPepper(alias: String) = alias == oldPepperAlias || (alias.startsWith("${oldPepperAlias}_") && RANDOM.matches(alias.removePrefix("${oldPepperAlias}_")))
     private val pepperName: String get() = prefs.getString(K_PEPPER, null) ?: oldPepperAlias
     private val bioAlias get() = "${aliasPrefix}_lock_biometric"
 
@@ -426,7 +456,7 @@ class LockVault(context: Context, private val aliasPrefix: String, prefsName: St
     /** Also clears up what a PIN change that was cut off left behind. */
     private fun deletePeppers(except: String?) {
         val names = runCatching { keyStore().aliases().toList() }.getOrDefault(emptyList())
-        names.filter { it.startsWith(oldPepperAlias) && it != except }.forEach(::deleteKey)
+        names.filter { isPepper(it) && it != except }.forEach(::deleteKey)
     }
 
     private fun saved(name: String): ByteArray? = prefs.getString(name, null)?.let { runCatching { unb64(it) }.getOrNull() }
@@ -437,7 +467,15 @@ class LockVault(context: Context, private val aliasPrefix: String, prefsName: St
     private fun b64(bytes: ByteArray) = Base64.encodeToString(bytes, Base64.NO_WRAP)
     private fun unb64(s: String): ByteArray = Base64.decode(s, Base64.NO_WRAP)
 
+    // Last, when everything above is there.
+    init {
+        if (!_enabled && prefs.contains(K_KEYS_LEFT)) Thread({ runCatching { forgetKeys() } }, KEYS_THREAD).start()
+    }
+
     companion object {
+        internal const val KEYS_THREAD = "lock-keys"
+        private val RANDOM = Regex("[0-9a-f]{12}")
+
         /** The one write that switches to a new PIN. With [newLock] the fingerprint copy, the wrong tries and the waits go in it. */
         internal fun writePin(prefs: SharedPreferences, sealed: PinSeal.Sealed, length: Int, newLock: Boolean, text: (ByteArray) -> String): Boolean {
             val edit = prefs.edit()
@@ -447,7 +485,7 @@ class LockVault(context: Context, private val aliasPrefix: String, prefsName: St
                 .putString(K_PEPPER, sealed.keyName)
                 .putString(K_PEPPER_CHECK, text(sealed.check))
                 .remove(K_PEPPER_BUSY_AT).remove(K_PEPPER_BUSY_BOOT)
-            if (newLock) for (old in listOf(K_BIO_WRAPPED, K_FAILED, K_LOCKOUT_REMAINING, K_LOCKOUT_BASE, K_LOCKOUT_BOOT)) edit.remove(old)
+            if (newLock) for (old in listOf(K_KEYS_LEFT, K_BIO_WRAPPED, K_FAILED, K_LOCKOUT_REMAINING, K_LOCKOUT_BASE, K_LOCKOUT_BOOT)) edit.remove(old)
             return edit.commit()
         }
 
@@ -471,6 +509,8 @@ class LockVault(context: Context, private val aliasPrefix: String, prefsName: St
         private const val K_PEPPER_BUSY_AT = "pepper_busy_elapsed"
         private const val K_PEPPER_BUSY_BOOT = "pepper_busy_boot"
         private const val K_BIO_WRAPPED = "bio_wrapped_key"
+        /** Turned off, and the keys may still be there. */
+        private const val K_KEYS_LEFT = "keys_left"
         private const val K_PIN_AT = "pin_used_elapsed"
         private const val K_PIN_BOOT = "pin_used_boot"
         private const val K_RESET = "reset"
@@ -480,3 +520,6 @@ class LockVault(context: Context, private val aliasPrefix: String, prefsName: St
         private const val K_LOCKOUT_BOOT = "lockout_boot"
     }
 }
+
+/** "Off" couldn't be saved: the lock is still on, and works as before. */
+class LockStillOnException : java.io.IOException("The lock couldn't be turned off")

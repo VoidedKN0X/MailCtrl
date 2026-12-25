@@ -1,5 +1,7 @@
 package com.vknxworks.mailctrl.ui.components
 
+import com.vknxworks.mailctrl.data.settings.SettingsUnreadableException
+import com.vknxworks.mailctrl.data.settings.AppSettings
 import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -38,6 +40,15 @@ import kotlinx.coroutines.launch
 import androidx.compose.ui.res.stringResource
 import com.vknxworks.mailctrl.R
 import com.vknxworks.mailctrl.ui.theme.CtrlColors
+
+/** Saves a change of the settings, also when the screen closes. When they can't be read, the app asks what to do. */
+fun AppContainer.changeSettings(change: (AppSettings) -> AppSettings) = runTask {
+    try {
+        settings.update(change)
+    } catch (_: SettingsUnreadableException) {
+        // Said by itself (SettingsNotice).
+    }
+}
 
 /** Runs a task that outlives the screen or sheet that started it, reporting a failure as a toast, or as a dialog when it's too long for one. */
 fun AppContainer.runTask(block: suspend () -> Unit) {

@@ -248,7 +248,7 @@ fun InboxScreen() {
 
     // Notifications are on from the start: Android asks once whether MailCtrl may show them.
     val access = rememberNotificationAccess()
-    LaunchedEffect(Unit) { if (c.settings.current().notifyEnabled) access.askOnce() }
+    LaunchedEffect(Unit) { if (c.settings.currentIfReal()?.notifyEnabled == true) access.askOnce() }
 
     val unread = if (selectedId != null) unreadByAccount[selectedId] ?: 0 else headers?.count { !it.seen && it.key !in snoozed } ?: 0
     val listState = rememberTabListState(InboxRoute)

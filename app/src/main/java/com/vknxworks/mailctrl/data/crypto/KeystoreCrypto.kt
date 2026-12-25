@@ -11,6 +11,15 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
+/** Encrypts and decrypts texts for the disk: [KeystoreCrypto] on the phone, a pretend one in the tests. */
+interface TextCrypto {
+    fun encrypt(plain: String): String
+    fun decrypt(encoded: String): String?
+    fun isOld(encoded: String): Boolean
+    fun isLost(encoded: String): Boolean
+    fun renewed(encoded: String): String?
+}
+
 /**
  * Encrypts what MailCtrl keeps on the phone (passwords, drafts, keys) with a non-exportable AES key held in the Android Keystore.
  *
@@ -19,7 +28,7 @@ import javax.crypto.spec.GCMParameterSpec
  * written again with a newer key as long as it still opens. Reading never makes a key, and making one never replaces
  * another: what can't be read today may be readable again later.
  */
-object KeystoreCrypto {
+object KeystoreCrypto : TextCrypto {
     private const val OLD_ALIAS = "mailctrl_data"
     private const val PROVIDER = "AndroidKeyStore"
     private const val TRANSFORM = "AES/GCM/NoPadding"
@@ -47,7 +56,7 @@ object KeystoreCrypto {
     }
 
     @Synchronized
-    fun encrypt(plain: String): String {
+    override fun encrypt(plain: String): String {
         val known = current?.let(::listOf) ?: runCatching { store().aliases().toList().filter { it.startsWith(OLD_ALIAS + "_") } }.getOrDefault(emptyList())
         for (alias in known) runCatching { return encryptWith(alias, plain) }
         return encryptWith(make(), plain)
@@ -65,9 +74,9 @@ object KeystoreCrypto {
     }
 
     /** Made with the key of an earlier version. */
-    fun isOld(encoded: String): Boolean = encoded.isNotEmpty() && !encoded.startsWith(PREFIX)
+    override fun isOld(encoded: String): Boolean = encoded.isNotEmpty() && !encoded.startsWith(PREFIX)
 
-    fun decrypt(encoded: String): String? = runCatching { decryptOrThrow(encoded) }.getOrNull()
+    override fun decrypt(encoded: String): String? = runCatching { decryptOrThrow(encoded) }.getOrNull()
 
     fun decryptOrThrow(encoded: String): String = runCatching { open(encoded) }.recoverCatching {
         // The secure storage is sometimes busy for a moment.
@@ -76,7 +85,7 @@ object KeystoreCrypto {
     }.getOrThrow()
 
     /** The key it was made with can't be used, and that isn't because the secure storage is busy. Never proof that it stays so. */
-    fun isLost(encoded: String): Boolean {
+    override fun isLost(encoded: String): Boolean {
         val error = runCatching { decryptOrThrow(encoded) }.exceptionOrNull() ?: return false
         return !keystoreIsBusy(error)
     }
@@ -85,7 +94,7 @@ object KeystoreCrypto {
      * [encoded] made again with a newer key when it is from before and still opens, or null when there is nothing to
      * do. What can't be opened stays as it is.
      */
-    fun renewed(encoded: String): String? {
+    override fun renewed(encoded: String): String? {
         if (!isOld(encoded)) return null
         val plain = decrypt(encoded) ?: return null
         return runCatching { encrypt(plain) }.getOrNull()

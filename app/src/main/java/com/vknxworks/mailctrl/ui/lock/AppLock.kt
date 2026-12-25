@@ -335,8 +335,9 @@ fun AppLockGate(content: @Composable () -> Unit) {
         Box(Modifier.fillMaxSize())
         return
     }
-    val stored by c.settings.stored.collectAsState(initial = null)
-    if (stored == null) {
+    // Also when they can't be read: the careful ones count then, and the app says so once it's unlocked.
+    val loaded by c.settings.loaded.collectAsState()
+    if (!loaded) {
         LoadingView()
         return
     }
@@ -733,7 +734,7 @@ private fun PinSetupScreen(
     fun finish(newPin: String) {
         busy = true
         scope.launch {
-            runCatching { onDone(newPin) }.onFailure { busy = false; wrong(resources.getString(R.string.lock_save_failed)) }
+            runCatching { onDone(newPin) }.onFailure { busy = false; wrong(resources.getString(if (verifyOnly) R.string.lock_off_failed else R.string.lock_save_failed)) }
         }
     }
 

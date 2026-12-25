@@ -1,5 +1,7 @@
 package com.vknxworks.mailctrl.ui.settings
 
+import com.vknxworks.mailctrl.ui.components.runTask
+import com.vknxworks.mailctrl.ui.components.changeSettings
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -108,10 +110,9 @@ private fun copy(context: Context, text: String) {
 fun NotificationsScreen() {
     val c = LocalContext.current.container
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val s by c.settings.settings.collectAsStateWithLifecycle()
     val accounts by c.accounts.accounts.collectAsStateWithLifecycle()
-    fun update(t: (AppSettings) -> AppSettings) { scope.launch { c.settings.update(t) } }
+    fun update(t: (AppSettings) -> AppSettings) = c.changeSettings(t)
 
     // Checked again after the permission dialog and whenever the screen comes back (from Android's settings).
     val access = rememberNotificationAccess()
@@ -138,7 +139,7 @@ fun NotificationsScreen() {
         }
     }
     // Notifications are on by default: ask for Android's permission once, the first time this screen opens.
-    LaunchedEffect(Unit) { if (s.notifyEnabled) access.askOnce() }
+    LaunchedEffect(Unit) { if (c.settings.currentIfReal()?.notifyEnabled == true) access.askOnce() }
 
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar(stringResource(R.string.notifications))
@@ -198,7 +199,7 @@ fun NotificationsScreen() {
                     Group(stringResource(R.string.group_accounts), footer = stringResource(R.string.notify_accounts_footer)) {
                         accounts.forEach { a ->
                             GroupSwitch(a.title, a.email.takeIf { it != a.title }, a.notify, Icons.Outlined.AccountCircle) { on ->
-                                scope.launch { c.accounts.update(a.id) { it.copy(notify = on) } }
+                                c.runTask { c.accounts.update(a.id) { it.copy(notify = on) } }
                             }
                         }
                     }
