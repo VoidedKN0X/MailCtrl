@@ -6,7 +6,7 @@ To publish a new version: bump `versionCode` and `versionName` in `app/build.gra
 
 ## v0.15.3 (2026-12-25)
 
-Checked before this release was published: only with automatic tests on a PC so far, not on a phone.
+Checked before this release was published, on a Galaxy S9 with made-up mail and a stand-in mail server that got its Trash folder only after signing in: the same tap on Delete removed the message for good in 0.15.2 and put it in Trash in 0.15.3; a message deleted without a connection stayed on the server and went to Trash once there was one; the page of OpenPGP keys said that they can't be read, and "Try again" asked again; after removing the only account, its number and folder names were no longer in the database files; and a wrong address was explained in a window. Only with automatic tests on a PC: the test wake-up that is sent on to another address. Not tried: the copy in Sent and deleting a folder with such a server, the page of S/MIME certificates, removing one of several accounts, and an account whose list can't be erased.
 
 ### Fixed
 - **A deleted message goes to Trash, also when MailCtrl doesn't know that folder yet.** When the server got its Trash folder after you added the account, a message you deleted was gone for good until you had opened Folders. MailCtrl now asks the server first, and deletes for good only when you're in Trash or the server has none. Without a connection the deletion waits. The same goes for the copy in Sent and for deleting a folder with mail in it.
