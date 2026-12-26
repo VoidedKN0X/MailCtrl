@@ -1,9 +1,11 @@
 package com.vknxworks.mailctrl
 
+import com.vknxworks.mailctrl.mail.SignIns
 import android.content.Context
 import android.net.Uri
 import android.widget.Toast
 import com.vknxworks.mailctrl.data.MailActions
+import com.vknxworks.mailctrl.data.accounts.Account
 import com.vknxworks.mailctrl.data.accounts.AccountStore
 import com.vknxworks.mailctrl.data.cache.MailCache
 import com.vknxworks.mailctrl.data.crypto.DataKeyStore
@@ -19,13 +21,14 @@ import com.vknxworks.mailctrl.data.local.OutboxItem
 import com.vknxworks.mailctrl.data.local.PictureSenders
 import com.vknxworks.mailctrl.data.local.SnoozeStore
 import com.vknxworks.mailctrl.data.lock.LockReset
+import com.vknxworks.mailctrl.data.lock.LockStillOnException
 import com.vknxworks.mailctrl.data.lock.LockTextVault
 import com.vknxworks.mailctrl.data.lock.LockVault
 import com.vknxworks.mailctrl.data.lock.TwicePrefs
 import com.vknxworks.mailctrl.data.pgp.PgpKeyStore
 import com.vknxworks.mailctrl.data.pgp.PgpService
+import com.vknxworks.mailctrl.data.settings.NotificationContent
 import com.vknxworks.mailctrl.data.settings.SettingsRepository
-import com.vknxworks.mailctrl.mail.Attachment
 import com.vknxworks.mailctrl.mail.MailClient
 import com.vknxworks.mailctrl.mail.MessageBody
 import com.vknxworks.mailctrl.mail.MessageHeader
@@ -35,6 +38,7 @@ import com.vknxworks.mailctrl.notify.LaterWork
 import com.vknxworks.mailctrl.notify.SendEnd
 import com.vknxworks.mailctrl.notify.Sending
 import com.vknxworks.mailctrl.notify.Notifier
+import com.vknxworks.mailctrl.notify.RefusedNotice
 import com.vknxworks.mailctrl.pgp.UnlockedKey
 import com.vknxworks.mailctrl.ui.components.Unreadable
 import com.vknxworks.mailctrl.ui.components.friendlyMessage
@@ -120,7 +124,40 @@ class AppContainer(val context: Context) {
 
     /** Messages kept on the phone, encrypted, so they open without the server. */
     val messages by lazy { com.vknxworks.mailctrl.mail.MessageStore(context) }
-    val mail by lazy { MailClient(context, accounts, messages) }
+    private val refusals by lazy { context.getSharedPreferences(SignIns.PREFS, Context.MODE_PRIVATE) }
+
+    /** Goes up when a sign-in that had been refused works after all. */
+    val signedInAgain = MutableStateFlow(0)
+
+    private val refusedNotice = RefusedNotice(
+        refused = { refusals.getStringSet(SignIns.KEY, null).orEmpty() },
+        told = { refusals.getStringSet(RefusedNotice.KEY, null).orEmpty() },
+        keep = { refusals.edit().putStringSet(RefusedNotice.KEY, it).apply() },
+        cancel = { notifier.signedInAgain(it) },
+    )
+
+    /** After looking for new mail of [account] by itself: says once that its password was refused. */
+    fun tellRefused(account: Account, content: NotificationContent) {
+        val id = "${account.id}:imap"
+        refusedNotice.tell(id) { notifier.passwordRefused(id, account, content) }
+    }
+
+    /** Which saved sign-ins the servers refused. */
+    private val signIns = SignIns(
+        load = { refusals.getStringSet(SignIns.KEY, null).orEmpty() },
+        save = {
+            refusals.edit().putStringSet(SignIns.KEY, it).apply()
+            refusedNotice.changed(it)
+        },
+    ).also { s ->
+        accounts.onSignInSaved = { id -> s.savedAnew("$id:imap"); s.savedAnew("$id:smtp") }
+        s.onAccepted = { signedInAgain.update { n -> n + 1 } }
+    }
+
+    /** The app was opened, or Retry tapped, or a page pulled down: what a server refused may be sent once more. */
+    fun trySignInsAgain() = signIns.newStart()
+
+    val mail by lazy { MailClient(context, accounts, messages, signIns) }
     /** What was done to mail without a connection, until it's done on the server too. */
     val pending by lazy { PendingChanges(context.noBackupFilesDir, dataKey) }
     val actions by lazy {
@@ -191,11 +228,17 @@ class AppContainer(val context: Context) {
      * can't be done for all of them, or can't be saved: the lock is still on then.
      */
     suspend fun disableLock() = withContext(NonCancellable) {
+        // Locked since the PIN was checked: what is sealed couldn't be opened, and would be lost with the lock.
+        if (!vault.isOpen) throw LockStillOnException()
         val policy = accounts.sealPolicy
         accounts.sealPolicy = { false }
         try {
             accounts.applySealing()
-            drafts.unsealAll { vault.disable() }
+            // Not with vault.turnOff: the lock goes while the drafts wait, so that none is sealed in between.
+            drafts.unsealAll {
+                if (!vault.isOpen) throw LockStillOnException()
+                vault.disable()
+            }
         } catch (e: Exception) {
             // Still on: sealed again at once. What can't be saved now either is sealed at the next unlock.
             accounts.sealPolicy = policy

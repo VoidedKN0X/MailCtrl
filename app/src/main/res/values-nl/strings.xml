@@ -40,7 +40,7 @@
     <string name="channel_mail">Nieuwe mail</string>
     <string name="channel_mail_desc">Een melding voor elk nieuw bericht</string>
     <string name="channel_problems">Problemen</string>
-    <string name="channel_problems_desc">Mail die niet verzonden kon worden</string>
+    <string name="channel_problems_desc">Mail die niet verzonden kon worden en accounts die niet nagekeken kunnen worden</string>
     <string name="clear">Wissen</string>
     <string name="close">Sluiten</string>
     <string name="compose_unencrypted">Dit account stuurt mail onversleuteld naar zijn server. Gebruik dat alleen op je eigen netwerk of via een VPN.</string>
@@ -159,7 +159,7 @@
     <string name="lock_erase_sure_title">Definitief wissen?</string>
     <string name="lock_erase_sure_body">Dit kan niet ongedaan gemaakt worden. MailCtrl sluit en begint alsof het net geïnstalleerd is.</string>
     <string name="lock_erase_confirm">Alles wissen</string>
-    <string name="lock_erase_failed">Niet alles kon gewist worden en de appvergrendeling staat nog aan. Probeer het opnieuw, of wis de opslag van MailCtrl in de instellingen van Android.</string>
+    <string name="lock_erase_failed">De vergrendeling staat nog aan: niet alles is gewist. Probeer opnieuw.</string>
     <string name="lock_forgot_screen_lock">Eerst vraagt je telefoon zijn schermvergrendeling, zodat alleen jij dit kunt resetten.</string>
     <string name="lock_reset_prompt_failed">De schermvergrendeling kon niet getoond worden</string>
     <string name="lock_forgot_confirm">Bevestigen en resetten</string>
@@ -173,6 +173,7 @@
     <string name="lock_repeat_pin">Voer dezelfde pincode nog eens in</string>
     <string name="lock_reset_prompt_subtitle">Gebruik de schermvergrendeling van je telefoon om te bevestigen dat jij het bent</string>
     <string name="lock_reset_prompt_title">App-vergrendeling van MailCtrl resetten</string>
+    <string name="lock_saving">Opslaan…</string>
     <string name="lock_save_failed">De pincode kon niet bewaard worden. Probeer opnieuw.</string>
     <string name="lock_off_failed">De vergrendeling kon niet worden uitgezet en staat nog aan. Probeer het opnieuw.</string>
     <string name="lock_too_easy">Te makkelijk te raden. Probeer een minder voor de hand liggende pincode.</string>
@@ -347,6 +348,7 @@
     <string name="tab_folders">Mappen</string>
     <string name="tab_inbox">Inbox</string>
     <string name="tab_search">Zoeken</string>
+    <string name="sign_in_again_tap">Tik om opnieuw aan te melden. Trek omlaag om het bewaarde wachtwoord nog eens te proberen.</string>
     <string name="tap_to_retry">Tik om opnieuw te proberen</string>
     <string name="to_line">aan %1$s</string>
     <string name="undo">Ongedaan maken</string>
@@ -654,6 +656,8 @@
         <item quantity="one">%1$d later te verzenden bericht kan nu niet geopend worden op deze telefoon en wordt dus niet verzonden. Het blijft bewaard zoals het is, en MailCtrl probeert het bij elke start opnieuw.</item>
         <item quantity="other">%1$d later te verzenden berichten kunnen nu niet geopend worden op deze telefoon en worden dus niet verzonden. Ze blijven bewaard zoals ze zijn, en MailCtrl probeert het bij elke start opnieuw.</item>
     </plurals>
+    <string name="notify_refused">Er wordt niet meer naar nieuwe mail gekeken</string>
+    <string name="notify_refused_body">De mailserver weigerde het bewaarde wachtwoord. Open MailCtrl om opnieuw aan te melden.</string>
     <string name="notify_send_unopened">Een bericht kon niet verzonden worden</string>
     <string name="later_held">Dit bericht kon op zijn tijdstip niet geopend worden op deze telefoon en is dus niet verzonden. Verzend het nu, of annuleer het.</string>
     <string name="snoozed_lost">De lijst met uitgestelde berichten kan nu niet geopend worden op deze telefoon. Ze staan gewoon in hun mappen.</string>

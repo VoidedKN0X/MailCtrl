@@ -1,4 +1,5 @@
 package com.vknxworks.mailctrl.ui.inbox
+import com.vknxworks.mailctrl.mail.AuthException
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.DriveFileRenameOutline
@@ -30,7 +31,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CloudOff
@@ -75,7 +75,6 @@ import com.vknxworks.mailctrl.data.accounts.Account
 import com.vknxworks.mailctrl.mail.FolderRole
 import com.vknxworks.mailctrl.mail.LockedException
 import com.vknxworks.mailctrl.data.cache.FolderPage
-import com.vknxworks.mailctrl.mail.MessageHeader
 import com.vknxworks.mailctrl.mail.PasswordNeededException
 import com.vknxworks.mailctrl.ui.components.ConfirmDialog
 import com.vknxworks.mailctrl.ui.components.CtrlButtonShape
@@ -198,6 +197,7 @@ fun InboxScreen() {
         if (refreshing) return
         val due = if (force) ids else ids.filterNot { c.actions.isFresh(it, MailActions.INBOX) }
         if (due.isEmpty()) return
+        if (force) c.trySignInsAgain()
         refreshing = true
         scope.launch {
             val errors = c.actions.refreshInboxes(due)
@@ -356,6 +356,7 @@ private fun ProblemBanner(p: AccountProblem, onRetry: () -> Unit) {
     val nav = LocalNavigator.current
     val account = c.accounts.get(p.accountId)
     val needsPassword = p.error is PasswordNeededException
+    val refused = p.error is AuthException
     val locked = p.error is LockedException
     Row(
         Modifier
@@ -364,11 +365,11 @@ private fun ProblemBanner(p: AccountProblem, onRetry: () -> Unit) {
             .clip(CtrlCardShape)
             .background(CtrlColors.Surface)
             .border(1.dp, CtrlColors.Outline, CtrlCardShape)
-            .clickable { if (needsPassword) nav.navigate(AccountSetupRoute(p.accountId)) else onRetry() }
+            .clickable { if (needsPassword || refused) nav.navigate(AccountSetupRoute(p.accountId)) else onRetry() }
             .padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(if (needsPassword) Icons.Outlined.Key else Icons.Outlined.ErrorOutline, null, Modifier.size(20.dp), tint = CtrlColors.Error)
+        Icon(if (needsPassword || refused) Icons.Outlined.Key else Icons.Outlined.ErrorOutline, null, Modifier.size(20.dp), tint = CtrlColors.Error)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(
@@ -381,12 +382,13 @@ private fun ProblemBanner(p: AccountProblem, onRetry: () -> Unit) {
             Text(
                 when {
                     needsPassword -> stringResource(R.string.password_needed_tap)
+                    refused -> stringResource(R.string.sign_in_again_tap) + "\n" + p.error.friendlyMessage()
                     locked -> stringResource(R.string.error_locked)
                     else -> p.error.friendlyMessage() + " · " + stringResource(R.string.tap_to_retry)
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = CtrlColors.Muted,
-                maxLines = 3,
+                maxLines = if (refused) 6 else 3,
                 overflow = TextOverflow.Ellipsis,
             )
         }
@@ -433,6 +435,7 @@ fun FolderScreen(accountId: String, folder: String) {
     fun refresh(force: Boolean = true) {
         if (refreshing) return
         if (!force && c.actions.isFresh(accountId, folder)) return
+        if (force) c.trySignInsAgain()
         refreshing = true
         scope.launch {
             problem = runCatching { c.actions.refresh(accountId, folder) }.exceptionOrNull()

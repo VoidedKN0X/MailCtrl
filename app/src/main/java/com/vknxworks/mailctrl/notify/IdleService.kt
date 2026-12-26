@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
@@ -136,8 +137,8 @@ class IdleService : Service() {
         }
         // Follows the accounts and settings: an account added, removed or changed gets its connection (re)made.
         scope.launch {
-            combine(c.accounts.accounts, c.settings.stored) { accounts, s ->
-                if (IdleControl.wanted(s)) accounts.filter { it.notify }.map { it.id to listOf(it.imap, it.trustedCerts, it.secretEnc).hashCode() } else null
+            combine(c.accounts.accounts, c.settings.stored, c.signedInAgain) { accounts, s, again ->
+                if (IdleControl.wanted(s)) accounts.filter { it.notify }.map { it.id to listOf(it.imap, it.trustedCerts, it.secretEnc, again).hashCode() } else null
             }.distinctUntilChanged().collect { wanted ->
                 if (wanted == null) {
                     stopSelf()
@@ -326,6 +327,7 @@ class IdleService : Service() {
                     if (e is AuthException || e is PasswordNeededException) {
                         // Trying a refused password again and again gets accounts blocked.
                         IdleControl.set(accountId, IdleState.REFUSED)
+                        c.accounts.get(accountId)?.let { a -> c.tellRefused(a, runBlocking { c.settings.current() }.notificationContentFor(c.vault.enabled)) }
                         return
                     }
                     IdleControl.set(accountId, IdleState.RETRYING)

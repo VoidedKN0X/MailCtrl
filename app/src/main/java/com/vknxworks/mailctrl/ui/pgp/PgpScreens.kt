@@ -269,7 +269,7 @@ fun PgpKeyScreen(fingerprint: String) {
         if (uri != null && text != null) {
             c.runTask {
                 val ok = withContext(Dispatchers.IO) {
-                    runCatching { context.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray()) } ?: error("no stream") }.isSuccess
+                    runCatching { context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray()) } ?: error("no stream") }.isSuccess
                 }
                 toast(context, context.getString(if (ok) R.string.saved else R.string.save_failed))
             }

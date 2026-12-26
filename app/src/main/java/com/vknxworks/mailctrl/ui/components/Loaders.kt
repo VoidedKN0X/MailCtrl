@@ -1,4 +1,6 @@
 package com.vknxworks.mailctrl.ui.components
+import com.vknxworks.mailctrl.container
+import androidx.compose.ui.platform.LocalContext
 import com.vknxworks.mailctrl.data.settings.SettingsUnreadableException
 import com.vknxworks.mailctrl.data.lock.LockStillOnException
 import com.vknxworks.mailctrl.data.local.NotSavedException
@@ -53,7 +55,8 @@ fun LoadingView(modifier: Modifier = Modifier) {
 @Composable
 fun ErrorView(message: String, modifier: Modifier = Modifier, onRetry: (() -> Unit)? = null) {
     val retry = stringResource(R.string.retry)
-    MessageView(Icons.Outlined.ErrorOutline, stringResource(R.string.error_load_title), message, modifier, actionLabel = onRetry?.let { retry }, onAction = onRetry)
+    val c = LocalContext.current.container
+    MessageView(Icons.Outlined.ErrorOutline, stringResource(R.string.error_load_title), message, modifier, actionLabel = onRetry?.let { retry }, onAction = onRetry?.let { again -> { c.trySignInsAgain(); again() } })
 }
 
 @Composable

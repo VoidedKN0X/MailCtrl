@@ -158,7 +158,28 @@ data class NewMailResult(
  * background never holds up opening a message. Connections are reused for minutes instead of signing in again for
  * every action, and dropped when the phone switches networks (Wi-Fi, mobile data, VPN), where they would hang.
  */
-class MailClient(private val context: Context, private val accounts: AccountStore, private val store: MessageStore) {
+class MailClient(
+    private val context: Context,
+    private val accounts: AccountStore,
+    private val store: MessageStore,
+    /** Which saved sign-ins were refused: those aren't sent again by themselves. */
+    private val signIns: SignIns = SignIns(),
+) {
+    /** What a server said when it refused, for the pages that ask later. */
+    private val refusals = ConcurrentHashMap<String, String>()
+
+    /** An account's two sign-ins: its mail and sending it can have servers of their own. */
+    private fun reading(accountId: String) = signIns.of("$accountId:imap")
+    private fun sending(accountId: String) = signIns.of("$accountId:smtp")
+
+    /** Signs in with a saved password, unless the server refused that one before. */
+    private suspend fun <T> SignIns.SignIn.with(name: String, trust: ServerTrust? = null, connect: () -> T): T = send(
+        refusal = { refused(name) },
+        isRefusal = { e -> (translate(e, trust) as? AuthException)?.also { refusals[name] = it.message.orEmpty() } != null },
+    ) { connect() }
+
+    private fun refused(name: String) = AuthException(refusals[name]?.takeIf { it.isNotBlank() } ?: str(R.string.error_auth))
+
     /** Takes messages apart; no server and no Android code in it. */
     private val reader = MessageReader { str(R.string.message_too_long) }
 
@@ -446,11 +467,12 @@ class MailClient(private val context: Context, private val accounts: AccountStor
         withContext(Dispatchers.IO) {
             val key = key(accountId, lane)
             lockFor(key).withLock {
+                val signIn = reading(accountId)
                 val a = accounts.get(accountId) ?: throw MailException(str(R.string.error_no_account))
-                fun open(): Link {
+                suspend fun open(): Link {
                     // Signed out in the background: on a dead connection that waits for the read timeout.
                     links.remove(key)?.let { closeLater(it) }
-                    val link = Link(connect(a, passwordOf(a)), signature(a), forChanges = lane == Lane.USER)
+                    val link = Link(signIn.with("$accountId:imap") { connect(a, passwordOf(a)) }, signature(a), forChanges = lane == Lane.USER)
                     links[key] = link
                     return link
                 }
@@ -520,6 +542,8 @@ class MailClient(private val context: Context, private val accounts: AccountStor
 
     /** Signs in once more and opens the inbox, for [IdleLink]. Blocks; throws what a sign-in can throw. */
     fun openIdle(accountId: String): IdleLink {
+        val signIn = reading(accountId)
+        if (signIn.waits) throw refused("$accountId:imap")
         val a = accounts.get(accountId) ?: throw MailException(str(R.string.error_no_account))
         val password = passwordOf(a)
         val trust = ServerTrust.forServer(a.imap.host, a.trustedCerts).also { it.clearRejection() }
@@ -534,7 +558,7 @@ class MailClient(private val context: Context, private val accounts: AccountStor
             return IdleLink(store, inbox, supported)
         } catch (e: Exception) {
             runCatching { store.close() }
-            throw translate(e, trust)
+            throw translate(e, trust).also { if (it is AuthException) signIn.refused() }
         }
     }
 
@@ -567,15 +591,16 @@ class MailClient(private val context: Context, private val accounts: AccountStor
      * Nothing is changed and nothing is marked read.
      */
     suspend fun speedTest(accountId: String): SpeedReport = withContext(Dispatchers.IO) {
+        val saved = reading(accountId)
         val a = accounts.get(accountId) ?: throw MailException(str(R.string.error_no_account))
         val password = passwordOf(a)
-        fun <T> timed(block: () -> T): Pair<T, Long> {
+        suspend fun <T> timed(block: suspend () -> T): Pair<T, Long> {
             val start = SystemClock.elapsedRealtime()
             val result = block()
             return result to SystemClock.elapsedRealtime() - start
         }
         val lookup = timed { runCatching { InetAddress.getAllByName(a.imap.host) } }.second
-        val (store, signIn) = timed { connect(a, password) }
+        val (store, signIn) = timed { saved.with("$accountId:imap") { connect(a, password) } }
         try {
             val compressed = runCatching { store.hasCapability("COMPRESS=DEFLATE") }.getOrDefault(false)
             val f = store.getFolder("INBOX") as IMAPFolder
@@ -1630,10 +1655,10 @@ class MailClient(private val context: Context, private val accounts: AccountStor
     }
 
     /** Hands [mime] to the mail server. Throws [MaybeSentException] when it may have gone out all the same. */
-    private fun deliver(a: Account, password: String, session: Session, proto: String, trust: ServerTrust, mime: HandedMessage, to: Array<javax.mail.Address>, onAccepted: () -> Unit) {
+    private suspend fun deliver(signIn: SignIns.SignIn, a: Account, password: String, session: Session, proto: String, trust: ServerTrust, mime: HandedMessage, to: Array<javax.mail.Address>, onAccepted: () -> Unit) {
         val t = session.getTransport(proto)
         try {
-            t.connect(a.smtp.host, a.smtp.port, a.smtp.username, password)
+            signIn.with("${a.id}:smtp", trust) { t.connect(a.smtp.host, a.smtp.port, a.smtp.username, password) }
             t.sendMessage(mime, to)
             // Before saying goodbye to the server, which can take a while.
             runCatching(onAccepted)
@@ -1698,6 +1723,7 @@ class MailClient(private val context: Context, private val accounts: AccountStor
      * [NotNotedException]. [onAccepted]: the server took it.
      */
     suspend fun sendPrepared(accountId: String, raw: ByteArray, onHanded: () -> Unit, onAccepted: () -> Unit): Boolean = withContext(Dispatchers.IO) {
+        val signIn = sending(accountId)
         val a = accounts.get(accountId) ?: throw MailException(str(R.string.error_no_account))
         val password = passwordOf(a)
         val trust = ServerTrust.forServer(a.smtp.host, a.trustedCerts).also { it.clearRejection() }
@@ -1713,7 +1739,7 @@ class MailClient(private val context: Context, private val accounts: AccountStor
         val recipients = mime.allRecipients
         if (recipients == null || recipients.isEmpty()) throw MailException(str(R.string.no_recipient))
         mime.onHanded = onHanded
-        deliver(a, password, session, proto, trust, mime, recipients, onAccepted)
+        deliver(signIn, a, password, session, proto, trust, mime, recipients, onAccepted)
         saveSent(a, mime)
     }
 
@@ -1818,9 +1844,11 @@ private fun <T> IMAPFolder.again(complete: (T) -> Boolean, ask: () -> T): T {
 
 /**
  * Whether a server that refused a sign-in said it's about something that passes (too many connections, a mailbox
- * in use, maintenance), not about the name or password. The codes are RFC 5530's; without one it goes by the words.
+ * in use, maintenance), not about the name or password. The codes are RFC 5530's; an SMTP answer has a number, and 4 at its
+ * start means "for now" (RFC 5321); without either it goes by the words.
  */
 internal fun refusedForNow(said: String): Boolean {
+    if (Regex("^4\\d\\d([ -]|$)").containsMatchIn(said.trim())) return true
     val code = Regex("\\[([A-Z-]+)[^\\]]*]", RegexOption.IGNORE_CASE).findAll(said).map { it.groupValues[1].uppercase() }.toSet()
     if (code.any { it == "AUTHENTICATIONFAILED" || it == "AUTHORIZATIONFAILED" || it == "EXPIRED" || it == "WEBALERT" }) return false
     if (code.any { it == "UNAVAILABLE" || it == "INUSE" || it == "LIMIT" || it == "SERVERBUG" }) return true

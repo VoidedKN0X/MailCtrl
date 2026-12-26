@@ -283,6 +283,33 @@ class Notifier(private val context: Context) {
         runCatching { nm.notify(TAG_PROBLEM, R.string.idle_waits, n) }
     }
 
+    /**
+     * The server refused the saved password of [account], so no new mail comes in. False: notifications aren't allowed.
+     * [id] is the refused sign-in's. Which account it is shows as far as [content] allows, never on a locked phone.
+     */
+    fun passwordRefused(id: String, account: Account, content: NotificationContent): Boolean {
+        if (!allowed(context)) return false
+        val title = context.getString(R.string.notify_refused)
+        val text = context.getString(R.string.notify_refused_body)
+        fun builder() = Notification.Builder(context, CH_PROBLEMS).setSmallIcon(R.drawable.ic_notification).setColor(color()).setContentTitle(title)
+        val n = builder()
+            .setContentText(text)
+            .setStyle(Notification.BigTextStyle().bigText(text))
+            .setSubText(account.title.takeIf { content != NotificationContent.NOTHING })
+            .setCategory(Notification.CATEGORY_ERROR)
+            .setAutoCancel(true)
+            .setContentIntent(openIntent(null, 7))
+            .setVisibility(Notification.VISIBILITY_PRIVATE)
+            .setPublicVersion(builder().build())
+            .build()
+        return runCatching { nm.notify(TAG_REFUSED, id.hashCode(), n) }.isSuccess
+    }
+
+    /** Another password was saved, the server takes it after all, or the account was removed. */
+    fun signedInAgain(id: String) {
+        runCatching { nm.cancel(TAG_REFUSED, id.hashCode()) }
+    }
+
     /** The settings can be read again. */
     fun idleGoesOn() {
         runCatching { nm.cancel(TAG_PROBLEM, R.string.idle_waits) }
@@ -294,6 +321,7 @@ class Notifier(private val context: Context) {
         const val CH_IDLE = "idle"
         private const val TAG = "mail"
         private const val TAG_PROBLEM = "problem"
+        private const val TAG_REFUSED = "refused"
         private const val LINK_PREFS = "notify_links"
         private const val K_LINK_SECRET = "link_secret"
 

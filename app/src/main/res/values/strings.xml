@@ -39,7 +39,7 @@
     <string name="channel_mail">New mail</string>
     <string name="channel_mail_desc">A notification for each new message</string>
     <string name="channel_problems">Problems</string>
-    <string name="channel_problems_desc">Mail that couldn\'t be sent</string>
+    <string name="channel_problems_desc">Mail that couldn\'t be sent, and accounts that can\'t be checked</string>
     <string name="clear">Clear</string>
     <string name="close">Close</string>
     <string name="compose_unencrypted">This account sends mail to its server unencrypted. Only use that on your own network or over a VPN.</string>
@@ -158,7 +158,7 @@
     <string name="lock_erase_sure_title">Erase it for good?</string>
     <string name="lock_erase_sure_body">This can\'t be undone. MailCtrl closes and starts as if it was just installed.</string>
     <string name="lock_erase_confirm">Erase everything</string>
-    <string name="lock_erase_failed">Not everything could be erased, and the app lock is still on. Try again, or clear MailCtrl\'s storage in Android\'s settings.</string>
+    <string name="lock_erase_failed">The app lock is still on: not everything could be deleted. Try again.</string>
     <string name="lock_forgot_screen_lock">Your phone\'s screen lock is asked for first, so only you can reset it.</string>
     <string name="lock_reset_prompt_failed">Couldn\'t show the screen lock prompt</string>
     <string name="lock_forgot_confirm">Confirm and reset</string>
@@ -172,6 +172,7 @@
     <string name="lock_repeat_pin">Enter the same PIN again</string>
     <string name="lock_reset_prompt_subtitle">Use your phone\'s screen lock to confirm it\'s you</string>
     <string name="lock_reset_prompt_title">Reset MailCtrl\'s app lock</string>
+    <string name="lock_saving">Saving…</string>
     <string name="lock_save_failed">Couldn\'t save the PIN. Try again.</string>
     <string name="lock_off_failed">The lock couldn\'t be turned off and is still on. Try again.</string>
     <string name="lock_too_easy">Too easy to guess. Try a less obvious PIN.</string>
@@ -346,6 +347,7 @@
     <string name="tab_folders">Folders</string>
     <string name="tab_inbox">Inbox</string>
     <string name="tab_search">Search</string>
+    <string name="sign_in_again_tap">Tap to sign in again. Pull down to try the saved password once more.</string>
     <string name="tap_to_retry">Tap to try again</string>
     <string name="to_line">to %1$s</string>
     <string name="undo">Undo</string>
@@ -669,6 +671,8 @@
         <item quantity="one">%1$d message to send later can\'t be opened on this phone right now, so it isn\'t sent. It is kept as it is, and MailCtrl tries again each time it starts.</item>
         <item quantity="other">%1$d messages to send later can\'t be opened on this phone right now, so they aren\'t sent. They are kept as they are, and MailCtrl tries again each time it starts.</item>
     </plurals>
+    <string name="notify_refused">No longer looking for new mail</string>
+    <string name="notify_refused_body">The mail server refused the saved password. Open MailCtrl to sign in again.</string>
     <string name="notify_send_unopened">A message couldn\'t be sent</string>
     <string name="later_held">This message couldn\'t be opened on this phone at its time, so it wasn\'t sent. Send it now, or cancel it.</string>
     <string name="snoozed_lost">The list of snoozed messages can\'t be opened on this phone right now. They show in their folders.</string>

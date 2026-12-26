@@ -29,6 +29,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val c = container
+        // The app was opened: a password that a server refused may be sent once more.
+        if (savedInstanceState == null) c.trySignInsAgain()
         handledIntents = savedInstanceState?.getStringArrayList("handled_intents").orEmpty()
         if (savedInstanceState == null || isNewIntent(intent)) {
             markHandled(intent)

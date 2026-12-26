@@ -299,6 +299,10 @@ class AccountStore(
     @Volatile
     var sealPolicy: () -> Boolean = { false }
 
+    /** An account was saved with a password or servers of its own, or removed. */
+    @Volatile
+    var onSignInSaved: (String) -> Unit = {}
+
     private fun load(): List<Account> = if (record.readable()) decode(record.prefs).orEmpty() else emptyList()
 
     /** On the disk first: throws [NotSavedException] with nothing changed when that isn't possible. */
@@ -389,7 +393,9 @@ class AccountStore(
     suspend fun put(account: Account, password: String?) = change {
         val stored = if (password != null) account.copy(secretEnc = wrap(password)) else account
         val list = current()
-        save(if (list.any { it.id == stored.id }) list.map { if (it.id == stored.id) stored else it } else list + stored)
+        val before = list.firstOrNull { it.id == stored.id }
+        save(if (before != null) list.map { if (it.id == stored.id) stored else it } else list + stored)
+        if (password != null || before?.imap != stored.imap || before.smtp != stored.smtp) onSignInSaved(stored.id)
     }
 
     suspend fun update(id: String, transform: (Account) -> Account) = change {
@@ -405,6 +411,7 @@ class AccountStore(
             record.remove(record.prefs.all.keys.filter { it.startsWith(ASIDE) })
         }
         save(left)
+        onSignInSaved(id)
     }
 
     /** Passwords saved with the key of an earlier version are saved again with a newer one, while the old one still works. True when none are left. */

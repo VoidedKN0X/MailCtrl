@@ -4,6 +4,16 @@ What changed in each MailCtrl release. Every release on the [Releases page](http
 
 To publish a new version: bump `versionCode` and `versionName` in `app/build.gradle.kts`, add a section here, and push to `main`. Pushes without a version bump only build; they don't make a release.
 
+## v0.15.5 (2026-12-26)
+
+Not checked on a phone yet.
+
+### Fixed
+- **Saving an attachment or a key over an older, longer file** no longer leaves the end of the old file in it.
+- **A password that a mail server refused isn't sent again by itself.** The inbox, the background check and waiting messages kept signing in with it, and many servers block you after a few tries. Now MailCtrl stops and says what the server answered; a tap opens the page to sign in again. Pulling a list down, "Retry" and opening the app each ask once more. When it happens while MailCtrl is closed, one notification says so. An answer that is only about now (a busy server, an SMTP answer that starts with 4) doesn't count as a refused password.
+- **Turning on fingerprint unlock asks for your app PIN first.** Before, somebody who got hold of the unlocked phone and could add a fingerprint to it could keep a way into MailCtrl.
+- **The PIN page fits a phone on its side**, with the digits next to the dots. The keys no longer lose their background after a wrong PIN, and a long message that goes away doesn't move them. While a PIN is being saved the page says so, and Cancel and Back wait for it.
+
 ## v0.15.4 (2026-12-26)
 
 Checked before this release was published, on a Galaxy S9 with made-up mail and a stand-in mail server whose folder list had no Trash. In 0.15.3 an ordinary Delete removed the message on the server for good. In 0.15.4, after updating from 0.15.3 with the app lock on, the question "Delete for good?" came and nothing had been deleted; Cancel left the message; with the app lock coming on, the question was gone behind the PIN page and back after it; "Delete for good" removed only that message. "Delete" on a notification and a message deleted without a connection came back in the list, with the reason, and stayed on the server. With a Trash folder the message went there. The update, the question with Cancel and with "Delete for good", the message deleted without a connection and the one that went to Trash were seen in a test copy built like the release (minified), which also saved the settings to a file and read that file back; the rest, and 0.15.3's fault, in debug builds. Only with automatic tests on a PC: moving on a server that can only copy and delete, answers with something missing, and the line about accounts from before "Start over". Not tried: a restore of the settings to its end, real mail providers.

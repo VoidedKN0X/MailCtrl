@@ -14,6 +14,10 @@ class RefusalTest {
             "[UNAVAILABLE] Temporary authentication failure.",
             "[INUSE] Mailbox in use",
             "Too many login attempts, please try again later",
+            "454 4.7.0 Temporary authentication failure",
+            "454 4.7.0 Cannot authenticate due to temporary system problem",
+            "421 4.7.0 Try again later, closing connection",
+            "451-4.3.0 Internal server problem",
         ).forEach { assertTrue(it, refusedForNow(it)) }
     }
 
@@ -27,6 +31,10 @@ class RefusalTest {
             "[WEBALERT https://example.org] Web login required.",
             "[AUTHENTICATIONFAILED] Too many failed attempts",
             "LOGIN failed.",
+            "535 5.7.8 Error: authentication failed: (reason unavailable)",
+            "535-5.7.8 Username and Password not accepted.",
+            "534 5.7.9 Application-specific password required",
+            "Unknown user 454",
         ).forEach { assertFalse(it, refusedForNow(it)) }
     }
 }

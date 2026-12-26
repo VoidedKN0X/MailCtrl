@@ -81,7 +81,8 @@ object NotifyChecker {
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Throwable) {
-                // One account failing doesn't stop the others; the next check tries again.
+                // One account failing doesn't stop the others; the next check tries again, unless its password was refused.
+                c.tellRefused(a, s.notificationContentFor(c.vault.enabled))
             }
         }
         p.edit().putLong(LAST_CHECK, System.currentTimeMillis()).apply()

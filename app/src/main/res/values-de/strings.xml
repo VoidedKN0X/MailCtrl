@@ -39,7 +39,7 @@
     <string name="channel_mail">Neue E-Mails</string>
     <string name="channel_mail_desc">Eine Benachrichtigung für jede neue Nachricht</string>
     <string name="channel_problems">Probleme</string>
-    <string name="channel_problems_desc">E-Mails, die nicht gesendet werden konnten</string>
+    <string name="channel_problems_desc">E-Mails, die nicht gesendet werden konnten, und Konten, die nicht abgerufen werden können</string>
     <string name="clear">Löschen</string>
     <string name="close">Schließen</string>
     <string name="compose_unencrypted">Dieses Konto sendet E-Mails unverschlüsselt an seinen Server. Nutze das nur im eigenen Netzwerk oder über ein VPN.</string>
@@ -158,7 +158,7 @@
     <string name="lock_erase_sure_title">Endgültig löschen?</string>
     <string name="lock_erase_sure_body">Das lässt sich nicht rückgängig machen. MailCtrl schließt sich und startet wie frisch installiert.</string>
     <string name="lock_erase_confirm">Alles löschen</string>
-    <string name="lock_erase_failed">Es konnte nicht alles gelöscht werden, und die App-Sperre ist noch an. Versuche es erneut oder lösche den Speicher von MailCtrl in den Android-Einstellungen.</string>
+    <string name="lock_erase_failed">Die Sperre ist noch an: Nicht alles ist gelöscht. Versuche es erneut.</string>
     <string name="lock_forgot_screen_lock">Zuerst wird die Displaysperre deines Smartphones abgefragt, damit nur du zurücksetzen kannst.</string>
     <string name="lock_reset_prompt_failed">Displaysperre konnte nicht angezeigt werden</string>
     <string name="lock_forgot_confirm">Bestätigen und zurücksetzen</string>
@@ -172,6 +172,7 @@
     <string name="lock_repeat_pin">Dieselbe PIN noch einmal eingeben</string>
     <string name="lock_reset_prompt_subtitle">Bestätige mit der Displaysperre deines Telefons, dass du es bist</string>
     <string name="lock_reset_prompt_title">App-Sperre von MailCtrl zurücksetzen</string>
+    <string name="lock_saving">Wird gespeichert…</string>
     <string name="lock_save_failed">PIN konnte nicht gespeichert werden. Versuche es erneut.</string>
     <string name="lock_off_failed">Die Sperre konnte nicht ausgeschaltet werden und ist noch an. Versuche es noch einmal.</string>
     <string name="lock_too_easy">Zu leicht zu erraten. Versuche eine weniger offensichtliche PIN.</string>
@@ -346,6 +347,7 @@
     <string name="tab_folders">Ordner</string>
     <string name="tab_inbox">Posteingang</string>
     <string name="tab_search">Suche</string>
+    <string name="sign_in_again_tap">Tippe, um dich neu anzumelden. Ziehe nach unten, um das gespeicherte Passwort noch einmal zu versuchen.</string>
     <string name="tap_to_retry">Tippen, um es erneut zu versuchen</string>
     <string name="to_line">an %1$s</string>
     <string name="undo">Rückgängig</string>
@@ -653,6 +655,8 @@
         <item quantity="one">%1$d später zu sendende Nachricht kann auf diesem Telefon gerade nicht geöffnet werden und wird deshalb nicht gesendet. Sie bleibt unverändert erhalten, und MailCtrl versucht es bei jedem Start erneut.</item>
         <item quantity="other">%1$d später zu sendende Nachrichten können auf diesem Telefon gerade nicht geöffnet werden und werden deshalb nicht gesendet. Sie bleiben unverändert erhalten, und MailCtrl versucht es bei jedem Start erneut.</item>
     </plurals>
+    <string name="notify_refused">Neue E-Mails werden nicht mehr abgerufen</string>
+    <string name="notify_refused_body">Der Mailserver hat das gespeicherte Passwort abgelehnt. Öffne MailCtrl, um dich neu anzumelden.</string>
     <string name="notify_send_unopened">Eine Nachricht konnte nicht gesendet werden</string>
     <string name="later_held">Diese Nachricht konnte zu ihrer Zeit auf diesem Telefon nicht geöffnet werden und wurde deshalb nicht gesendet. Sende sie jetzt oder brich sie ab.</string>
     <string name="snoozed_lost">Die Liste der zurückgestellten Nachrichten kann auf diesem Telefon gerade nicht geöffnet werden. Sie stehen in ihren Ordnern.</string>

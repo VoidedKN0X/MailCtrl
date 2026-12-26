@@ -831,7 +831,7 @@ private fun AttachmentRow(accountId: String, folder: String, uid: Long, att: Att
 private suspend fun save(context: Context, file: File, uri: Uri) {
     val ok = withContext(Dispatchers.IO) {
         runCatching {
-            context.contentResolver.openOutputStream(uri)?.use { out -> file.inputStream().use { it.copyTo(out) } } ?: error("no stream")
+            context.contentResolver.openOutputStream(uri, "wt")?.use { out -> file.inputStream().use { it.copyTo(out) } } ?: error("no stream")
         }.isSuccess
     }
     Toast.makeText(context, context.getString(if (ok) R.string.saved else R.string.save_failed), Toast.LENGTH_SHORT).show()
