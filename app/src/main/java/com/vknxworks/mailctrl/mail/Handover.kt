@@ -29,6 +29,12 @@ class NotNotedException : java.io.IOException("not noted")
 /** The folder was numbered again on the server: the numbers on the phone mean other messages now. */
 class RenumberedException(message: String) : Exception(message)
 
+/** Part of the server's answer is missing: that says nothing about what it has, so nothing is concluded from it. */
+class IncompleteException(message: String = "incomplete answer") : Exception(message)
+
+/** The account has no Trash (or the messages are in it): nothing was deleted, and deleting for good is asked first. */
+class NoTrashException(message: String = "no trash") : Exception(message)
+
 /** A message that tells when all of it has been written to the server, just before the line that ends it. */
 open class HandedMessage : MimeMessage {
     constructor(session: Session) : super(session)

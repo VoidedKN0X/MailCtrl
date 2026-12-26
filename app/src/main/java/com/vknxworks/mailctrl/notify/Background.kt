@@ -20,6 +20,7 @@ import com.vknxworks.mailctrl.R
 import com.vknxworks.mailctrl.container
 import com.vknxworks.mailctrl.data.settings.AppSettings
 import com.vknxworks.mailctrl.mail.MessageHeader
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -211,7 +212,8 @@ class NotificationActionWorker(context: Context, params: WorkerParameters) : Cor
             val h = c.cache.header(account, folder, uid) ?: MessageHeader(account, folder, uid, null, emptyList(), "", 0L, false, false, false, false)
             when (inputData.getString(KEY_ACTION)) {
                 NotificationActionReceiver.ACTION_READ -> c.actions.setSeen(listOf(h), true)
-                NotificationActionReceiver.ACTION_DELETE -> c.actions.delete(listOf(h))
+                // Nobody is there to ask: without a Trash it's back in its list, and that is said when MailCtrl opens.
+                NotificationActionReceiver.ACTION_DELETE -> c.actions.delete(listOf(h)).let { left -> if (left.isNotEmpty()) c.cameBack.update { it + left.size } }
             }
         } catch (e: CancellationException) {
             throw e

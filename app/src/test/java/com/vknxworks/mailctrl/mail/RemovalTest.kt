@@ -24,6 +24,8 @@ class RemovalTest {
     /** A server with one folder, on this computer only. */
     private class Server(val caps: String, mail: List<Mail>, var cut: Cut? = null) : Closeable {
         @Volatile var validity = 5L
+        /** What the server answers instead, when it isn't null. A tag line it starts with "NO" takes the place of the OK. */
+        var spoil: (String) -> String? = { null }
         val mail = mail.toMutableList()
         val copied = mutableListOf<Long>()
         val got = mutableListOf<String>()
@@ -52,11 +54,11 @@ class RemovalTest {
                         now.happens(this)
                         return
                     }
-                    val a = does(c)
+                    val a = spoil(c)?.also { if (it.startsWith("NO") || it.startsWith("OK")) { say("$tag $it\r\n"); return@synchronized null } } ?: does(c)
                     then?.takeIf { it.first in c }?.let { then = null; it.second(this) }
                     a
                 }
-                say("$answer$tag OK done\r\n")
+                if (answer != null) say("$answer$tag OK done\r\n")
             }
         }
 
@@ -72,6 +74,7 @@ class RemovalTest {
                 w[0] == "LIST" -> "* LIST () \"/\" Trash\r\n"
                 w[0] == "SELECT" -> "* ${mail.size} EXISTS\r\n* 0 RECENT\r\n* FLAGS (\\Deleted \\Seen)\r\n* OK [PERMANENTFLAGS (\\Deleted \\Seen)] x\r\n* OK [UIDVALIDITY $validity] x\r\n* OK [UIDNEXT 900] x\r\n"
                 c == "NOOP" -> "* ${mail.size} EXISTS\r\n"
+                c.startsWith("UID SEARCH UID") -> "* SEARCH" + mail.filter { within(w[3], it.uid) }.joinToString("") { " ${it.uid}" } + "\r\n"
                 c.startsWith("UID SEARCH") -> "* SEARCH" + mail.filter { w[2] == "ALL" || it.deleted }.joinToString("") { " ${it.uid}" } + "\r\n"
                 c.startsWith("UID STORE") -> "".also { mail.filter { within(w[2], it.uid) }.forEach { it.deleted = w[3].startsWith("+") } }
                 c.startsWith("UID COPY") -> "".also { copied += mail.map { it.uid }.filter { within(w[2], it) } }
@@ -91,14 +94,16 @@ class RemovalTest {
         override fun close() = socket.close()
     }
 
-    private fun <T> Server.signedIn(block: (IMAPFolder) -> T): T {
+    private fun <T> Server.signedIn(block: (IMAPFolder) -> T): T = atStore { store ->
+        block((store.getFolder("Trash") as IMAPFolder).apply { open(Folder.READ_WRITE) })
+    }
+
+    private fun <T> Server.atStore(block: (IMAPStore) -> T): T {
         val session = Session.getInstance(Properties().apply { put("mail.imap.timeout", "5000") })
         val store = session.getStore("imap") as IMAPStore
         store.connect("127.0.0.1", port, "alice", "x")
         try {
-            val f = store.getFolder("Trash") as IMAPFolder
-            f.open(Folder.READ_WRITE)
-            return block(f)
+            return block(store)
         } finally {
             runCatching { store.close() }
         }
@@ -187,10 +192,75 @@ class RemovalTest {
     }
 
     @Test
-    fun `without knowing the Trash nothing is deleted for good`() = kotlinx.coroutines.runBlocking {
+    fun `without a Trash nothing is deleted for good`() = kotlinx.coroutines.runBlocking {
         assertEquals("Trash", Removal.trashFor("INBOX") { "Trash" })
-        assertEquals("in it already: for good", null, Removal.trashFor("Trash") { "Trash" })
-        assertEquals("the server has none: for good", null, Removal.trashFor("INBOX") { null })
-        assertTrue(runCatching { Removal.trashFor("INBOX") { throw java.io.IOException("no answer") } }.isFailure)
+        assertTrue("in it already", runCatching { Removal.trashFor("Trash") { "Trash" } }.exceptionOrNull() is NoTrashException)
+        assertTrue("the server has none", runCatching { Removal.trashFor("INBOX") { null } }.exceptionOrNull() is NoTrashException)
+        assertTrue(runCatching { Removal.trashFor("INBOX") { throw java.io.IOException("no answer") } }.exceptionOrNull() is java.io.IOException)
+    }
+
+    private val inbox = "* LIST (\\HasNoChildren) \"/\" INBOX\r\n"
+    private val trash = "* LIST (\\HasNoChildren \\Trash) \"/\" Trash\r\n"
+
+    @Test
+    fun aListThatIsNotWhole() {
+        fun names(list: String) = Server(plus, mail(3)).use { s ->
+            s.spoil = { c -> list.takeIf { c.startsWith("LIST") } }
+            runCatching { s.atStore { st -> Removal.list(st).map { it.fullName } } }
+        }
+        assertEquals(listOf("INBOX", "Trash"), names(inbox + trash).getOrThrow())
+        assertTrue("empty", names("").exceptionOrNull() is IncompleteException)
+        assertTrue("without the inbox", names(trash).exceptionOrNull() is IncompleteException)
+        for (cut in listOf("* LIST (\\HasNoChildren \\Tra\r\n", "* LIST (\\HasNoChildren) \"/\"\r\n", "* LIST\r\n")) assertTrue(cut, names(inbox + cut).isFailure)
+    }
+
+    @Test
+    fun aKnownTrashThatTheListLeavesOutIsAskedForByName() {
+        fun role(status: String) = Server(plus, mail(3)).use { s ->
+            s.spoil = { c -> if (c.startsWith("LIST")) inbox else status.takeIf { c.startsWith("STATUS") } }
+            runCatching { s.atStore { st -> Removal.role(null, "Trash") { Removal.there(st, it) } } }
+        }
+        assertEquals("Trash", role("* STATUS Trash (MESSAGES 1)\r\n").getOrThrow())
+        assertEquals(null, role("NO no such mailbox").getOrThrow())
+        assertTrue("no answer isn't no", role("").exceptionOrNull() is IncompleteException)
+        assertEquals("what the list says counts", "Bin", Removal.role("Bin", "Trash") { true })
+    }
+
+    @Test
+    fun onlyWhatWasCopiedGoes() {
+        for (caps in listOf(plus, "")) {
+            Server(caps, mail(3, 4, 9)).use { s ->
+                s.spoil = { c -> "OK [COPYUID 7 3 50] done".takeIf { c.startsWith("UID COPY") } }
+                assertTrue(runCatching { s.signedIn { Removal.move(it, listOf(3, 4), listOf(3, 4), "Archive") } }.exceptionOrNull() is IncompleteException)
+                assertEquals(listOf(4L, 9L), s.left)
+            }
+            for (no in listOf("NO [OVERQUOTA] full", "NO [NOPERM] not allowed")) Server(caps, mail(3, 4)).use { s ->
+                s.spoil = { c -> no.takeIf { c.startsWith("UID COPY") } }
+                assertTrue(runCatching { s.signedIn { Removal.move(it, listOf(3, 4), listOf(3, 4), "Archive") } }.isFailure)
+                assertEquals(mail(3, 4), s.mail)
+            }
+        }
+        assertEquals("3:4,9", Removal.copied("A1 OK [COPYUID 5 3:4,9 100:102] done"))
+        assertEquals(null, Removal.copied("A1 OK done"))
+    }
+
+    @Test
+    fun aMissingAnswerIsNotNothing() {
+        // Without UIDPLUS: whether something else is marked isn't known, so nothing is marked or deleted.
+        Server("", listOf(Mail(3), Mail(4, true))).use { s ->
+            s.spoil = { c -> "".takeIf { c.startsWith("UID SEARCH") } }
+            assertTrue(runCatching { s.signedIn { Removal.remove(it, listOf(3)) } }.exceptionOrNull() is IncompleteException)
+            assertEquals(listOf(Mail(3), Mail(4, true)), s.mail)
+        }
+        // A folder without its numbering isn't one that was made anew.
+        Server(plus, mail(3)).use { s ->
+            s.spoil = { c -> "* 1 EXISTS\r\n".takeIf { c.startsWith("SELECT") } }
+            assertTrue(runCatching { s.signedIn { Removal.Numbers(5).check(it) } }.exceptionOrNull() is IncompleteException)
+        }
+        Server(plus, mail(3)).use { s ->
+            s.spoil = { c -> "* OK [UIDVALIDITY 5] x\r\n".takeIf { c.startsWith("SELECT") } }
+            assertTrue("no EXISTS isn't an empty folder", s.signedIn { it.messageCount } < 0)
+        }
+        Server(plus, mail(3, 9)).use { s -> assertEquals(setOf(9L), s.signedIn { Removal.present(it, listOf(4, 9)) }) }
     }
 }

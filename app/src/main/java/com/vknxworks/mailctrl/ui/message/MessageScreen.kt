@@ -264,7 +264,7 @@ fun MessageScreen(accountId: String, folder: String, uid: Long) {
                     if (settings.confirmDelete) {
                         deleting = true
                     } else {
-                        c.runTask { c.actions.delete(listOf(h)) }
+                        c.runTask { c.delete(listOf(h)) }
                         leave()
                     }
                 })
@@ -402,7 +402,7 @@ fun MessageScreen(accountId: String, folder: String, uid: Long) {
             onDismiss = { deleting = false },
         ) {
             deleting = false
-            c.runTask { c.actions.delete(listOf(h)) }
+            c.runTask { c.delete(listOf(h)) }
             leave()
         }
     }

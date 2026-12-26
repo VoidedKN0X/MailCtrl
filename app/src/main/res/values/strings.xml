@@ -48,7 +48,7 @@
     <string name="copied">Copied</string>
     <string name="default_account">Write from</string>
     <string name="delete">Delete</string>
-    <string name="delete_message_body">It goes to the Trash folder, or is deleted for good if it\'s already there or the account has no Trash.</string>
+    <string name="delete_message_body">It goes to the Trash folder, or is deleted for good if it\'s already there.</string>
     <string name="delete_message_title">Delete this message?</string>
     <string name="discard">Discard</string>
     <string name="discard_body">What you wrote is deleted from the phone.</string>
@@ -855,4 +855,17 @@
     <string name="record_not_now">Not now</string>
     <string name="error_not_saved">This couldn\'t be saved on this phone. Nothing was changed.</string>
     <string name="notify_send_look">Open MailCtrl to see why.</string>
+    <string name="error_incomplete">The server\'s answer was incomplete. Try again.</string>
+    <string name="error_no_trash">This account has no Trash, so nothing was deleted.</string>
+    <string name="delete_for_good_title">Delete for good?</string>
+    <string name="delete_for_good">Delete for good</string>
+    <plurals name="delete_for_good_body">
+        <item quantity="one">This message can\'t go to Trash: this account has none, or it\'s in there already. Nothing was deleted yet. Deleting for good can\'t be undone.</item>
+        <item quantity="other">These %1$d messages can\'t go to Trash: this account has none, or they\'re in there already. Nothing was deleted yet. Deleting for good can\'t be undone.</item>
+    </plurals>
+    <plurals name="no_trash_back">
+        <item quantity="one">A message you deleted is back in its list: this account has no Trash. Delete it again to delete it for good.</item>
+        <item quantity="other">%1$d messages you deleted are back in their list: this account has no Trash. Delete them again to delete them for good.</item>
+    </plurals>
+    <string name="backup_saved_without">Settings saved. The accounts from before, which MailCtrl couldn\'t read when you started over, aren\'t in the file.</string>
 </resources>

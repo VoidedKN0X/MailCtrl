@@ -4,6 +4,16 @@ What changed in each MailCtrl release. Every release on the [Releases page](http
 
 To publish a new version: bump `versionCode` and `versionName` in `app/build.gradle.kts`, add a section here, and push to `main`. Pushes without a version bump only build; they don't make a release.
 
+## v0.15.4 (2026-12-26)
+
+Checked before this release was published, on a Galaxy S9 with made-up mail and a stand-in mail server whose folder list had no Trash. In 0.15.3 an ordinary Delete removed the message on the server for good. In 0.15.4, after updating from 0.15.3 with the app lock on, the question "Delete for good?" came and nothing had been deleted; Cancel left the message; with the app lock coming on, the question was gone behind the PIN page and back after it; "Delete for good" removed only that message. "Delete" on a notification and a message deleted without a connection came back in the list, with the reason, and stayed on the server. With a Trash folder the message went there. Only with automatic tests on a PC: moving on a server that can only copy and delete, answers with something missing, and the line about accounts from before "Start over". Not tried: real mail providers.
+
+### Fixed
+- **Deleting a message never deletes it for good by itself any more.** When the server's list of folders came back empty or without Trash, MailCtrl took the account for one that has no Trash and deleted the message on the server for good. The same could happen with "Delete" on a notification, and with a message deleted without a connection. Now a message goes to Trash or stays where it is. It's only deleted for good when you do that in Trash, or after the new question "Delete for good?".
+- **Messages you deleted without a connection** come back in their list when the account turns out to have no Trash, and MailCtrl says how many.
+- **An answer from the server with something missing** no longer empties a list or removes messages on the phone. Moving a message on a server that can only copy and delete removes the original only when the server has confirmed the copy.
+- **Settings saved to a file** say so when accounts from before "Start over" aren't in it.
+
 ## v0.15.3 (2026-12-25)
 
 Checked before this release was published, on a Galaxy S9 with made-up mail and a stand-in mail server that got its Trash folder only after signing in: the same tap on Delete removed the message for good in 0.15.2 and put it in Trash in 0.15.3; a message deleted without a connection stayed on the server and went to Trash once there was one; the page of OpenPGP keys said that they can't be read, and "Try again" asked again; after removing the only account, its number and folder names were no longer in the database files; and a wrong address was explained in a window. Only with automatic tests on a PC: the test wake-up that is sent on to another address. Not tried: the copy in Sent and deleting a folder with such a server, the page of S/MIME certificates, removing one of several accounts, and an account whose list can't be erased.

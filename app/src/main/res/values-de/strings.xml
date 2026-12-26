@@ -48,7 +48,7 @@
     <string name="copied">Kopiert</string>
     <string name="default_account">Schreiben von</string>
     <string name="delete">Löschen</string>
-    <string name="delete_message_body">Sie kommt in den Papierkorb oder wird endgültig gelöscht, wenn sie schon dort ist oder das Konto keinen Papierkorb hat.</string>
+    <string name="delete_message_body">Sie kommt in den Papierkorb oder wird endgültig gelöscht, wenn sie schon dort ist.</string>
     <string name="delete_message_title">Diese Nachricht löschen?</string>
     <string name="discard">Verwerfen</string>
     <string name="discard_body">Was du geschrieben hast, wird vom Telefon gelöscht.</string>
@@ -835,4 +835,17 @@
     <string name="record_not_now">Nicht jetzt</string>
     <string name="error_not_saved">Das konnte auf diesem Telefon nicht gespeichert werden. Es wurde nichts geändert.</string>
     <string name="notify_send_look">Öffne MailCtrl, um den Grund zu sehen.</string>
+    <string name="error_incomplete">Die Antwort des Servers war unvollständig. Versuche es noch einmal.</string>
+    <string name="error_no_trash">Dieses Konto hat keinen Papierkorb, deshalb wurde nichts gelöscht.</string>
+    <string name="delete_for_good_title">Endgültig löschen?</string>
+    <string name="delete_for_good">Endgültig löschen</string>
+    <plurals name="delete_for_good_body">
+        <item quantity="one">Diese Nachricht kann nicht in den Papierkorb: Dieses Konto hat keinen, oder sie liegt schon darin. Noch wurde nichts gelöscht. Endgültiges Löschen kann nicht rückgängig gemacht werden.</item>
+        <item quantity="other">Diese %1$d Nachrichten können nicht in den Papierkorb: Dieses Konto hat keinen, oder sie liegen schon darin. Noch wurde nichts gelöscht. Endgültiges Löschen kann nicht rückgängig gemacht werden.</item>
+    </plurals>
+    <plurals name="no_trash_back">
+        <item quantity="one">Eine gelöschte Nachricht ist wieder in ihrer Liste: Dieses Konto hat keinen Papierkorb. Lösche sie noch einmal, um sie endgültig zu löschen.</item>
+        <item quantity="other">%1$d gelöschte Nachrichten sind wieder in ihrer Liste: Dieses Konto hat keinen Papierkorb. Lösche sie noch einmal, um sie endgültig zu löschen.</item>
+    </plurals>
+    <string name="backup_saved_without">Einstellungen gespeichert. Die Konten von vorher, die MailCtrl nicht lesen konnte, bevor du neu angefangen hast, sind nicht in der Datei.</string>
 </resources>

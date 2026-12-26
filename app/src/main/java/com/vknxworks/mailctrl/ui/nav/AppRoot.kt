@@ -1,4 +1,6 @@
 package com.vknxworks.mailctrl.ui.nav
+import com.vknxworks.mailctrl.ui.components.runTask
+import com.vknxworks.mailctrl.ui.components.ConfirmDialog
 import com.vknxworks.mailctrl.ui.components.UnreadableNotices
 import com.vknxworks.mailctrl.ui.components.UnreadableNotice
 import com.vknxworks.mailctrl.ui.components.SettingsNotice
@@ -57,6 +59,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -119,6 +122,29 @@ fun AppRoot() {
     SettingsNotice(c.settings.safe)
     val askSettings by c.settings.safe.notice.collectAsStateWithLifecycle()
     if (!askSettings) UnreadableNotices(c.unreadable)
+    val left by c.askForGood.collectAsStateWithLifecycle()
+    if (left.isNotEmpty()) {
+        ConfirmDialog(
+            stringResource(R.string.delete_for_good_title),
+            pluralStringResource(R.plurals.delete_for_good_body, left.size, left.size),
+            stringResource(R.string.delete_for_good),
+            onDismiss = { c.askForGood.value = emptyList() },
+        ) {
+            // Taken out first: [left] is empty by the time the task reads it.
+            val items = left
+            c.askForGood.value = emptyList()
+            c.runTask { c.actions.deleteForGood(items) }
+        }
+    }
+    val back by c.cameBack.collectAsStateWithLifecycle()
+    if (back > 0) {
+        val close = { c.cameBack.value = 0 }
+        CtrlAlertDialog(
+            onDismissRequest = close,
+            confirmButton = { TextButton(onClick = close) { Text(stringResource(R.string.ok)) } },
+            text = { Text(pluralStringResource(R.plurals.no_trash_back, back, back)) },
+        )
+    }
     val notice by c.notice.collectAsStateWithLifecycle()
     notice?.let { why ->
         val close = { c.notice.value = null }

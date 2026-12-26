@@ -95,7 +95,9 @@ fun BackupGroup() {
                     context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray(Charsets.UTF_8)) } ?: error("no stream")
                 }
             }.isSuccess
-            Toast.makeText(context, if (ok) R.string.backup_saved else R.string.backup_save_failed, Toast.LENGTH_LONG).show()
+            // Accounts that couldn't be read once were set aside: the file can't have them.
+            val lacks = ok && runCatching { c.accounts.hasKept() }.getOrDefault(false)
+            c.say(str(if (lacks) R.string.backup_saved_without else if (ok) R.string.backup_saved else R.string.backup_save_failed))
         }
     }
 

@@ -19,10 +19,11 @@ data class Change(
     /** Where to, for [What.MOVE]. */
     val target: String? = null,
 ) {
-    enum class What { SEEN, UNSEEN, FLAGGED, UNFLAGGED, ANSWERED, MOVE, DELETE }
+    /** [DELETE]: to Trash, never anything else. [DELETE_FOR_GOOD]: from Trash, or after you were asked about these. */
+    enum class What { SEEN, UNSEEN, FLAGGED, UNFLAGGED, ANSWERED, MOVE, DELETE, DELETE_FOR_GOOD }
 
     /** The messages are gone from their folder once it's done. */
-    val leaves: Boolean get() = what == What.MOVE || what == What.DELETE
+    val leaves: Boolean get() = what == What.MOVE || what == What.DELETE || what == What.DELETE_FOR_GOOD
 
     /** What this undoes or repeats: of read and unread (starred and not) only the last one done counts. */
     private val same: List<What> get() = when (what) {

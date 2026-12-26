@@ -380,6 +380,8 @@ class MailClient(private val context: Context, private val accounts: AccountStor
         trust?.rejection()?.let { return it }
         if (e is Removal.ChangedException) return RenumberedException(str(R.string.error_renumbered))
         if (e is Removal.OthersMarkedException) return MailException(str(R.string.error_others_marked), e)
+        if (e is IncompleteException) return IncompleteException(str(R.string.error_incomplete))
+        if (e is NoTrashException) return NoTrashException(str(R.string.error_no_trash))
         if (e is UntrustedCertificateException || e is RenumberedException || e is AuthException || e is MailException || e is LockedException || e is PasswordNeededException) return e
         var cause: Throwable? = e
         while (cause != null) {
@@ -686,7 +688,7 @@ class MailClient(private val context: Context, private val accounts: AccountStor
 
     /** [count]: with how many messages are in each. */
     private fun listFolders(store: IMAPStore, count: Boolean = true): List<FolderInfo> {
-        val all = store.defaultFolder.list("*").filterIsInstance<IMAPFolder>()
+        val all = Removal.list(store)
         val infos = all.map { f ->
             val attrs = runCatching { f.attributes }.getOrNull().orEmpty().map { it.lowercase() }
             val selectable = "\\noselect" !in attrs && "\\nonexistent" !in attrs
@@ -723,19 +725,35 @@ class MailClient(private val context: Context, private val accounts: AccountStor
 
     /** Every folder of the account, special folders first. Also remembers which folder is Sent, Trash and so on. */
     suspend fun folders(accountId: String): List<FolderInfo> {
-        val list = withStore(accountId, Lane.SYNC) { _, link ->
+        val (list, found) = withStore(accountId, Lane.SYNC) { a, link ->
             link.release()
-            listFolders(link.store)
+            listFolders(link.store).let { it to rolesNow(a, it, link.store) }
         }
-        rememberRoles(accountId, list)
+        rememberRoles(accountId, found)
         return list
     }
 
-    private suspend fun rememberRoles(accountId: String, list: List<FolderInfo>) {
+    /** [a] with its special folders as [list] has them; one missing from it stays while the server has it by name. */
+    private fun rolesNow(a: Account, list: List<FolderInfo>, store: IMAPStore): Account {
+        val new = withRoles(a, list)
+        fun role(which: (Account) -> String?) = Removal.role(which(new), which(a)) { Removal.there(store, it) }
+        return new.copy(
+            sentFolder = role(Account::sentFolder),
+            draftsFolder = role(Account::draftsFolder),
+            trashFolder = role(Account::trashFolder),
+            archiveFolder = role(Account::archiveFolder),
+            junkFolder = role(Account::junkFolder),
+        )
+    }
+
+    private suspend fun rememberRoles(accountId: String, found: Account) {
         val a = accounts.get(accountId) ?: return
-        val updated = withRoles(a, list)
+        fun Account.taking() = copy(
+            sentFolder = found.sentFolder, draftsFolder = found.draftsFolder, trashFolder = found.trashFolder,
+            archiveFolder = found.archiveFolder, junkFolder = found.junkFolder,
+        )
         // Only remembered: found again the next time when it can't be saved.
-        if (updated != a) runCatching { accounts.update(accountId) { withRoles(it, list) } }
+        if (a.taking() != a) runCatching { accounts.update(accountId) { it.taking() } }
     }
 
     /**
@@ -745,12 +763,12 @@ class MailClient(private val context: Context, private val accounts: AccountStor
     suspend fun special(accountId: String, which: (Account) -> String?): String? {
         val a = accounts.get(accountId) ?: throw MailException(str(R.string.error_no_account))
         which(a)?.let { return it }
-        val list = withStore(accountId, Lane.SYNC) { _, link ->
+        val found = withStore(accountId, Lane.SYNC) { now, link ->
             link.release()
-            listFolders(link.store, count = false)
+            rolesNow(now, listFolders(link.store, count = false), link.store)
         }
-        rememberRoles(accountId, list)
-        return which(withRoles(a, list))
+        rememberRoles(accountId, found)
+        return which(found)
     }
 
     /** The refusal of a folder command in the server's own words, and not only "false". */
@@ -947,11 +965,15 @@ class MailClient(private val context: Context, private val accounts: AccountStor
     /** The newest [count] messages of an open folder, newest first. */
     private fun newest(a: Account, f: IMAPFolder, count: Int): MessagePage {
         val total = f.messageCount
-        if (total <= 0) return MessagePage(emptyList(), false)
+        // The server didn't say how many: that isn't an empty folder.
+        if (total < 0) throw IncompleteException()
+        if (total == 0) return MessagePage(emptyList(), false)
         val start = maxOf(1, total - count + 1)
         val msgs = f.getMessages(start, total)
         f.fetch(msgs, listProfile)
-        return MessagePage(msgs.mapNotNull { header(a.id, f, it) }.sortedByDescending { it.uid }, start > 1)
+        val headers = msgs.mapNotNull { header(a.id, f, it) }
+        if (headers.isEmpty() && f.messageCount != 0) throw IncompleteException()
+        return MessagePage(headers.sortedByDescending { it.uid }, start > 1)
     }
 
     /**
@@ -989,7 +1011,7 @@ class MailClient(private val context: Context, private val accounts: AccountStor
     private suspend fun syncList(accountId: String, folderName: String, known: KnownRange?, count: Int): FolderSync =
         withStore(accountId, Lane.SYNC) { a, link ->
             val f = link.current(folderName)
-            val validity = f.uidValidity
+            val validity = Removal.numbering(f, known?.uidValidity ?: 0)
             fun reset(): FolderSync {
                 val page = newest(a, f, count)
                 return FolderSync(validity, reset = true, fresh = page.headers, flags = emptyMap(), removed = emptySet(), hasMore = page.hasMore)
@@ -1004,7 +1026,7 @@ class MailClient(private val context: Context, private val accounts: AccountStor
                 f.uidFetch("$min:*", "UID FLAGS RFC822.SIZE")
             } catch (e: MessagingException) {
                 // Some servers refuse "n:*" in an empty folder.
-                if (f.messageCount <= 0) emptyList() else throw e
+                if (f.messageCount == 0) emptyList() else throw e
             }.filter { it.uid() >= min }
             val missing = answers.map { it.uid() }.filter { it !in have }
             // Very far behind (hundreds of new messages): starting over with the newest is quicker.
@@ -1023,6 +1045,9 @@ class MailClient(private val context: Context, private val accounts: AccountStor
                 val there = f.uidFetch("${known.older.min()}:${known.older.max()}", "UID").map { it.uid() }.toHashSet()
                 known.older.filterNot { it in there }
             }
+            // Missing from an answer isn't gone yet: asked for by number first.
+            val missed = answers.map { it.uid() }.toHashSet().let { present -> have.filterNot { it in present } } + gone
+            val still = Removal.present(f, missed)
             FolderSync(
                 uidValidity = validity,
                 reset = false,
@@ -1030,7 +1055,7 @@ class MailClient(private val context: Context, private val accounts: AccountStor
                 flags = answers.filter { it.uid() in have }.associate {
                     it.uid() to flagState(it.getItem(FlagsItem::class.java), it.getItem(RFC822SIZE::class.java)?.size ?: -1L)
                 },
-                removed = answers.map { it.uid() }.toHashSet().let { present -> have.filterNot { it in present }.toSet() } + gone,
+                removed = missed.filterNot { it in still }.toSet(),
                 hasMore = false,
             )
         }
@@ -1040,7 +1065,8 @@ class MailClient(private val context: Context, private val accounts: AccountStor
         withStore(accountId, Lane.SYNC) { a, link ->
             val f = link.folder(folderName, write = false)
             if (beforeUid == null) return@withStore newest(a, f, count)
-            if (f.messageCount <= 0) return@withStore MessagePage(emptyList(), false)
+            if (f.messageCount < 0) throw IncompleteException()
+            if (f.messageCount == 0) return@withStore MessagePage(emptyList(), false)
             val m = f.getMessageByUID(beforeUid)
             val end = if (m != null) {
                 m.messageNumber - 1
@@ -1063,7 +1089,7 @@ class MailClient(private val context: Context, private val accounts: AccountStor
     suspend fun headersAgain(accountId: String, folderName: String, uids: Collection<Long>, oldest: Long, validity: Long): List<MessageHeader> =
         withStore(accountId) { a, link ->
             val f = link.current(folderName)
-            if (f.uidValidity != validity) return@withStore emptyList()
+            if (Removal.numbering(f, validity) != validity) return@withStore emptyList()
             val low = uids.filter { it < oldest }.minOrNull()
             // The list has no holes: with one from below its end comes what is in between, or none of those.
             val between = if (low == null) emptyList() else f.uidFetch("$low:${oldest - 1}", "UID").map { it.uid() }
@@ -1368,7 +1394,7 @@ class MailClient(private val context: Context, private val accounts: AccountStor
      * Otherwise they mean other messages now, and nothing may be done to those.
      */
     private fun sameNumbers(f: IMAPFolder, validity: Long) {
-        if (validity != 0L && f.uidValidity != validity) throw RenumberedException(str(R.string.error_renumbered))
+        if (validity != 0L && Removal.numbering(f, validity) != validity) throw RenumberedException(str(R.string.error_renumbered))
     }
 
     /** Whether [dest] has the message with this Message-ID; asked only when an answer about it was lost. */
@@ -1426,14 +1452,20 @@ class MailClient(private val context: Context, private val accounts: AccountStor
         forgetKept(accountId, folderName, uids)
     }
 
-    /** Deletes messages: to the Trash folder, or for good when they're already there (or the server has no Trash). */
+    /** Deletes messages: to the Trash folder, never anything else. Without one it throws [NoTrashException]. */
     suspend fun delete(accountId: String, folderName: String, uids: Collection<Long>, validity: Long = 0, again: Boolean = false) {
         if (uids.isEmpty()) return
-        val trash = Removal.trashFor(folderName) { special(accountId, Account::trashFolder) }
-        if (trash != null) {
-            move(accountId, folderName, uids, trash, validity, again)
-            return
+        val trash = try {
+            Removal.trashFor(folderName) { special(accountId, Account::trashFolder) }
+        } catch (e: NoTrashException) {
+            throw translate(e, null)
         }
+        move(accountId, folderName, uids, trash, validity, again)
+    }
+
+    /** Deletes messages for good: from Trash, or after you were asked about them. */
+    suspend fun deleteForGood(accountId: String, folderName: String, uids: Collection<Long>, validity: Long = 0) {
+        if (uids.isEmpty()) return
         val numbers = Removal.Numbers(validity)
         withStore(accountId) { _, link ->
             val f = link.folder(folderName, write = true)
@@ -1458,8 +1490,9 @@ class MailClient(private val context: Context, private val accounts: AccountStor
      */
     suspend fun checkInbox(accountId: String, lastUid: Long, uidValidity: Long): NewMailResult = withStore(accountId, Lane.SYNC) { a, link ->
         val f = link.current("INBOX")
-        val validity = f.uidValidity
+        val validity = Removal.numbering(f, uidValidity)
         val total = f.messageCount
+        if (total < 0) throw IncompleteException()
         val unread = runCatching { f.unreadMessageCount }.getOrDefault(0).coerceAtLeast(0)
         val newest = if (total > 0) f.getUID(f.getMessage(total)) else 0L
         if (uidValidity == 0L || validity != uidValidity) {

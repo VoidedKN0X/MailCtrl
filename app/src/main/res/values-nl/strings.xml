@@ -49,7 +49,7 @@
     <string name="copied">Gekopieerd</string>
     <string name="default_account">Schrijven vanuit</string>
     <string name="delete">Verwijderen</string>
-    <string name="delete_message_body">Het gaat naar de map Prullenbak, of wordt voorgoed verwijderd als het daar al staat of als het account geen Prullenbak heeft.</string>
+    <string name="delete_message_body">Het gaat naar de prullenbak, of wordt definitief verwijderd als het daar al in ligt.</string>
     <string name="delete_message_title">Dit bericht verwijderen?</string>
     <string name="discard">Weggooien</string>
     <string name="discard_body">Wat je schreef, wordt van de telefoon verwijderd.</string>
@@ -838,4 +838,17 @@
     <string name="record_not_now">Niet nu</string>
     <string name="error_not_saved">Dit kon niet op deze telefoon bewaard worden. Er is niets gewijzigd.</string>
     <string name="notify_send_look">Open MailCtrl om te zien waarom.</string>
+    <string name="error_incomplete">Het antwoord van de server was onvolledig. Probeer het opnieuw.</string>
+    <string name="error_no_trash">Dit account heeft geen prullenbak, dus er is niets verwijderd.</string>
+    <string name="delete_for_good_title">Definitief verwijderen?</string>
+    <string name="delete_for_good">Definitief verwijderen</string>
+    <plurals name="delete_for_good_body">
+        <item quantity="one">Dit bericht kan niet naar de prullenbak: dit account heeft er geen, of het ligt er al in. Er is nog niets verwijderd. Definitief verwijderen kan niet ongedaan worden gemaakt.</item>
+        <item quantity="other">Deze %1$d berichten kunnen niet naar de prullenbak: dit account heeft er geen, of ze liggen er al in. Er is nog niets verwijderd. Definitief verwijderen kan niet ongedaan worden gemaakt.</item>
+    </plurals>
+    <plurals name="no_trash_back">
+        <item quantity="one">Een verwijderd bericht staat weer in de lijst: dit account heeft geen prullenbak. Verwijder het nog eens om het definitief te verwijderen.</item>
+        <item quantity="other">%1$d verwijderde berichten staan weer in de lijst: dit account heeft geen prullenbak. Verwijder ze nog eens om ze definitief te verwijderen.</item>
+    </plurals>
+    <string name="backup_saved_without">Instellingen opgeslagen. De accounts van eerder, die MailCtrl niet kon lezen voordat je opnieuw begon, staan niet in het bestand.</string>
 </resources>

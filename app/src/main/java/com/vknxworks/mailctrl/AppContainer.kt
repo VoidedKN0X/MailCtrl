@@ -47,6 +47,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -122,7 +123,22 @@ class AppContainer(val context: Context) {
     val mail by lazy { MailClient(context, accounts, messages) }
     /** What was done to mail without a connection, until it's done on the server too. */
     val pending by lazy { PendingChanges(context.noBackupFilesDir, dataKey) }
-    val actions by lazy { MailActions(mail, cache, accounts, appScope, pending, { LaterWork.changes(context) }) { offlineRefused.value = true } }
+    val actions by lazy {
+        MailActions(mail, cache, accounts, appScope, pending, { LaterWork.changes(context) }, { offlineRefused.value = true }) { n -> cameBack.update { it + n } }
+    }
+
+    /** So many messages you deleted are back in their list, because the account has no Trash: said until you close it. */
+    val cameBack = MutableStateFlow(0)
+
+    /** Messages that can't go to Trash: "Delete for good?" is asked when MailCtrl is on screen. */
+    val askForGood = MutableStateFlow<List<com.vknxworks.mailctrl.mail.MessageHeader>>(emptyList())
+
+    /** Deletes messages. Without a Trash they stay, and you're asked; locked meanwhile, it's only said after unlocking. */
+    suspend fun delete(items: List<com.vknxworks.mailctrl.mail.MessageHeader>) {
+        val left = actions.delete(items)
+        if (left.isEmpty()) return
+        if (vault.enabled && !AppLock.unlocked) cameBack.update { it + left.size } else askForGood.update { (it + left).distinctBy { h -> h.key } }
+    }
 
     /** The server refused something you did without a connection: said when MailCtrl is on screen. */
     val offlineRefused = MutableStateFlow(false)

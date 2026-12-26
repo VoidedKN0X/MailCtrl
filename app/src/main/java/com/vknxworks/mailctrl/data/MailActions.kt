@@ -10,10 +10,12 @@ import com.vknxworks.mailctrl.mail.AuthException
 import com.vknxworks.mailctrl.mail.FolderInfo
 import com.vknxworks.mailctrl.mail.FolderRules
 import com.vknxworks.mailctrl.mail.Handover
+import com.vknxworks.mailctrl.mail.IncompleteException
 import com.vknxworks.mailctrl.mail.LockedException
 import com.vknxworks.mailctrl.mail.MailClient
 import com.vknxworks.mailctrl.mail.MailException
 import com.vknxworks.mailctrl.mail.MessageHeader
+import com.vknxworks.mailctrl.mail.NoTrashException
 import com.vknxworks.mailctrl.mail.PasswordNeededException
 import com.vknxworks.mailctrl.mail.RenumberedException
 import com.vknxworks.mailctrl.mail.UntrustedCertificateException
@@ -44,6 +46,8 @@ class MailActions(
     private val onWaiting: () -> Unit,
     /** The server refused something that was done without a connection. */
     private val onRefused: () -> Unit = {},
+    /** So many messages you deleted are back in their list: the account has no Trash. */
+    private val onCameBack: (Int) -> Unit = {},
 ) {
     /** When each folder (and each account's folder list) was last brought up to date, on the phone's clock. */
     private val refreshed = ConcurrentHashMap<String, Long>()
@@ -163,6 +167,7 @@ class MailActions(
             Change.What.ANSWERED -> mail.setFlag(c.accountId, c.folder, c.uids, Flags.Flag.ANSWERED, true, c.validity)
             Change.What.MOVE -> mail.move(c.accountId, c.folder, c.uids, c.target ?: return, c.validity, again)
             Change.What.DELETE -> mail.delete(c.accountId, c.folder, c.uids, c.validity, again)
+            Change.What.DELETE_FOR_GOOD -> mail.deleteForGood(c.accountId, c.folder, c.uids, c.validity)
         }
     }
 
@@ -173,26 +178,35 @@ class MailActions(
 
     /**
      * Does what was done without a connection, in the order it was done. Throws when the server still can't be
-     * reached. What it refuses goes back in the list as it is on the server, and you're told.
+     * reached. What it refuses goes back in the list as it is on the server, and you're told; so does what you deleted
+     * when the account has no Trash. When only part of an answer came, that one waits and the others go on.
      */
     private suspend fun catchUp(accountId: String) {
         if (pending.of(accountId).isEmpty()) return
         catching.getOrPut(accountId) { Mutex() }.withLock {
-            for (c in pending.of(accountId)) {
-                try {
-                    onServer(c, again = true)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    if (later(e)) throw e
-                    if (e !is RenumberedException) {
-                        // Only dropped after that: MailCtrl ended now, it's asked (and refused) again at the next start.
-                        runCatching { putBack(c) }.exceptionOrNull()?.let { if (it is CancellationException || later(it)) throw it }
-                        lookAgain += c.accountId + "|" + c.folder
-                        onRefused()
+            var back = 0
+            try {
+                for (c in pending.of(accountId)) {
+                    try {
+                        onServer(c, again = true)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        if (later(e)) throw e
+                        if (e is IncompleteException) continue
+                        if (e !is RenumberedException) {
+                            // Only dropped after that: MailCtrl ended now, it's asked (and refused) again at the next start.
+                            val no = runCatching { putBack(c) }.exceptionOrNull()
+                            if (no is IncompleteException) continue
+                            if (no != null && (no is CancellationException || later(no))) throw no
+                            lookAgain += c.accountId + "|" + c.folder
+                            if (e is NoTrashException) back += c.uids.size else onRefused()
+                        }
                     }
+                    pending.done(c)
                 }
-                pending.done(c)
+            } finally {
+                if (back > 0) onCameBack(back)
             }
         }
     }
@@ -233,7 +247,8 @@ class MailActions(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            if (Handover.unreachable(e) && pending.add(c)) {
+            // Part of the answer is missing: no reason to say no, or to delete anything. It waits as well.
+            if ((Handover.unreachable(e) || e is IncompleteException) && pending.add(c)) {
                 onWaiting()
                 return
             }
@@ -286,9 +301,33 @@ class MailActions(
     /** Puts hidden messages back (Undo). */
     suspend fun unhide(headers: Collection<MessageHeader>) = cache.putOlder(headers.toList())
 
-    suspend fun delete(headers: Collection<MessageHeader>) = groups(headers) { acc, folder, uids, list ->
+    /**
+     * Deletes messages: to Trash, or for good when you do it in Trash. Returns those that weren't deleted because their
+     * account has no Trash: they're back in their list, and only [deleteForGood] (after asking) deletes them.
+     */
+    suspend fun delete(headers: Collection<MessageHeader>): List<MessageHeader> {
+        val left = mutableListOf<MessageHeader>()
+        try {
+            groups(headers) { acc, folder, uids, list ->
+                cache.remove(acc, folder, uids)
+                val inTrash = accounts.get(acc)?.trashFolder == folder
+                try {
+                    change(acc, folder, uids, if (inTrash) Change.What.DELETE_FOR_GOOD else Change.What.DELETE, before = list)
+                } catch (_: NoTrashException) {
+                    left += list
+                }
+            }
+        } catch (e: Exception) {
+            if (left.isNotEmpty()) onCameBack(left.size)
+            throw e
+        }
+        return left
+    }
+
+    /** Deletes messages for good, after you were asked about exactly these. */
+    suspend fun deleteForGood(headers: Collection<MessageHeader>) = groups(headers) { acc, folder, uids, list ->
         cache.remove(acc, folder, uids)
-        change(acc, folder, uids, Change.What.DELETE, before = list)
+        change(acc, folder, uids, Change.What.DELETE_FOR_GOOD, before = list)
     }
 
     /** Whether messages of this account can be archived (it has an Archive or All Mail folder). */

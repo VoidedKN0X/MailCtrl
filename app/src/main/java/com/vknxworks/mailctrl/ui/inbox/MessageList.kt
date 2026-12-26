@@ -211,7 +211,7 @@ fun MessageList(
             commit = {
                 c.runTask {
                     try {
-                        if (archive) c.actions.archive(items) else c.actions.delete(items)
+                        if (archive) c.actions.archive(items) else c.delete(items)
                     } catch (e: Exception) {
                         // Didn't work: show them again (the folder is read again too).
                         pending.removeAll(k)

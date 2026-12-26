@@ -48,7 +48,7 @@
     <string name="copied">Copié</string>
     <string name="default_account">Écrire depuis</string>
     <string name="delete">Supprimer</string>
-    <string name="delete_message_body">Il va dans la corbeille, ou est supprimé définitivement s\'il y est déjà ou si le compte n\'a pas de corbeille.</string>
+    <string name="delete_message_body">Il va dans la corbeille, ou est supprimé définitivement s\'il y est déjà.</string>
     <string name="delete_message_title">Supprimer ce message ?</string>
     <string name="discard">Supprimer</string>
     <string name="discard_body">Ce que vous avez écrit est supprimé du téléphone.</string>
@@ -835,4 +835,17 @@
     <string name="record_not_now">Pas maintenant</string>
     <string name="error_not_saved">Cela n\'a pas pu être enregistré sur ce téléphone. Rien n\'a été modifié.</string>
     <string name="notify_send_look">Ouvrez MailCtrl pour voir pourquoi.</string>
+    <string name="error_incomplete">La réponse du serveur était incomplète. Réessayez.</string>
+    <string name="error_no_trash">Ce compte n\'a pas de corbeille, rien n\'a donc été supprimé.</string>
+    <string name="delete_for_good_title">Supprimer définitivement ?</string>
+    <string name="delete_for_good">Supprimer définitivement</string>
+    <plurals name="delete_for_good_body">
+        <item quantity="one">Ce message ne peut pas aller dans la corbeille : ce compte n\'en a pas, ou il y est déjà. Rien n\'a encore été supprimé. Une suppression définitive ne peut pas être annulée.</item>
+        <item quantity="other">Ces %1$d messages ne peuvent pas aller dans la corbeille : ce compte n\'en a pas, ou ils y sont déjà. Rien n\'a encore été supprimé. Une suppression définitive ne peut pas être annulée.</item>
+    </plurals>
+    <plurals name="no_trash_back">
+        <item quantity="one">Un message supprimé est de retour dans sa liste : ce compte n\'a pas de corbeille. Supprimez-le à nouveau pour le supprimer définitivement.</item>
+        <item quantity="other">%1$d messages supprimés sont de retour dans leur liste : ce compte n\'a pas de corbeille. Supprimez-les à nouveau pour les supprimer définitivement.</item>
+    </plurals>
+    <string name="backup_saved_without">Paramètres enregistrés. Les comptes d\'avant, que MailCtrl n\'a pas pu lire avant que vous recommenciez, ne sont pas dans le fichier.</string>
 </resources>
