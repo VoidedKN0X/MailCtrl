@@ -23,6 +23,12 @@ import com.vknxworks.mailctrl.ui.lock.AppLockGate
 import com.vknxworks.mailctrl.ui.nav.AppRoot
 import com.vknxworks.mailctrl.ui.theme.MailCtrlTheme
 
+/**
+ * Whether this process has shown the app before. Opened from the recent apps after Android ended it, the app comes back
+ * with its saved state: that is opening it too, turning the phone isn't.
+ */
+private var openedBefore = false
+
 class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -30,7 +36,8 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val c = container
         // The app was opened: a password that a server refused may be sent once more.
-        if (savedInstanceState == null) c.trySignInsAgain()
+        if (savedInstanceState == null || !openedBefore) c.trySignInsAgain()
+        openedBefore = true
         handledIntents = savedInstanceState?.getStringArrayList("handled_intents").orEmpty()
         if (savedInstanceState == null || isNewIntent(intent)) {
             markHandled(intent)
