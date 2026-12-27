@@ -13,6 +13,7 @@ Not checked on a phone yet.
 - **A password that a mail server refused isn't sent again by itself.** The inbox, the background check and waiting messages kept signing in with it, and many servers block you after a few tries. Now MailCtrl stops and says what the server answered; a tap opens the page to sign in again. Pulling a list down, "Retry" and opening the app each ask once more. When it happens while MailCtrl is closed, one notification says so. An answer that is only about now (a busy server, an SMTP answer that starts with 4) doesn't count as a refused password.
 - **Turning on fingerprint unlock asks for your app PIN first.** Before, somebody who got hold of the unlocked phone and could add a fingerprint to it could keep a way into MailCtrl.
 - **The PIN page fits a phone on its side**, with the digits next to the dots. The keys no longer lose their background after a wrong PIN, and a long message that goes away doesn't move them. While a PIN is being saved the page says so, and Cancel and Back wait for it.
+- A long name of a setting isn't cut off after two lines any more with large text.
 
 ## v0.15.4 (2026-12-26)
 
