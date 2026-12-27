@@ -263,17 +263,17 @@ fun PgpKeyScreen(fingerprint: String) {
     LaunchedEffect(Unit) { c.pgpKeys.load() }
     val key = keys.firstOrNull { it.info.fingerprint == fingerprint }
     var deleting by remember { mutableStateOf(false) }
-    var pendingSave by remember { mutableStateOf<String?>(null) }
     val saver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pgp-keys")) { uri ->
-        val text = pendingSave
-        pendingSave = null
-        if (uri != null && text != null) {
-            c.runTask {
-                val ok = withContext(Dispatchers.IO) {
-                    runCatching { ChosenFile.write(context.contentResolver, uri) { it.write(text.toByteArray()) } }.isSuccess
-                }
-                toast(context, context.getString(if (ok) R.string.saved else R.string.save_failed))
+        if (uri == null) return@rememberLauncherForActivityResult
+        c.runTask {
+            // Read here, not when the file page opened: Android can end the app behind that page.
+            c.pgpKeys.load()
+            val text = c.pgp.exportPublic(fingerprint)
+            val ok = withContext(Dispatchers.IO) {
+                if (text == null) ChosenFile.deleteIfEmpty(context.contentResolver, uri)
+                text != null && runCatching { ChosenFile.write(context.contentResolver, uri) { it.write(text.toByteArray()) } }.isSuccess
             }
+            toast(context, context.getString(if (ok) R.string.saved else R.string.save_failed))
         }
     }
 
@@ -346,7 +346,6 @@ fun PgpKeyScreen(fingerprint: String) {
                     }
                 })
                 GroupRow(stringResource(R.string.pgp_save_public), icon = Icons.Outlined.SaveAlt, onClick = {
-                    pendingSave = c.pgp.exportPublic(fingerprint) ?: return@GroupRow
                     AppLock.expectReturn()
                     saver.launch(fileName)
                 })

@@ -97,6 +97,7 @@ import com.vknxworks.mailctrl.ui.components.say
 import com.vknxworks.mailctrl.ui.pgp.KeyImportDialog
 import com.vknxworks.mailctrl.ui.pgp.PassphraseDialog
 import com.vknxworks.mailctrl.ui.pgp.WkdLookup
+import kotlinx.coroutines.NonCancellable
 import org.bouncycastle.openpgp.PGPKeyRing
 import com.vknxworks.mailctrl.mail.Address
 import com.vknxworks.mailctrl.mail.Attachment
@@ -755,7 +756,16 @@ private fun AttachmentRow(accountId: String, folder: String, uid: Long, att: Att
     val saver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(att.mimeType.ifBlank { "application/octet-stream" })) { uri ->
         val file = pendingSave
         pendingSave = null
-        if (uri != null && file != null) scope.launch { save(context, file, uri) }
+        if (uri != null) c.runTask {
+            // Android can end the app behind the file page, and the downloaded file is gone then: fetch it again.
+            val there = file?.takeIf { it.isFile } ?: try {
+                c.mail.download(accountId, folder, uid, att)
+            } catch (e: Exception) {
+                withContext(NonCancellable + Dispatchers.IO) { ChosenFile.deleteIfEmpty(context.contentResolver, uri) }
+                throw e
+            }
+            save(context, there, uri)
+        }
     }
 
     fun withFile(block: (File) -> Unit) {
