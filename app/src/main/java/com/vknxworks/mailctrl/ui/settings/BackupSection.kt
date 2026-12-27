@@ -18,6 +18,7 @@ import androidx.compose.ui.res.stringResource
 import com.vknxworks.mailctrl.BuildConfig
 import com.vknxworks.mailctrl.R
 import com.vknxworks.mailctrl.container
+import com.vknxworks.mailctrl.data.ChosenFile
 import com.vknxworks.mailctrl.str
 import com.vknxworks.mailctrl.data.settings.AccountRestore
 import com.vknxworks.mailctrl.data.settings.BackupFile
@@ -87,12 +88,13 @@ fun BackupGroup() {
             val own = c.settings.currentIfReal()
             if (own == null) {
                 Toast.makeText(context, R.string.settings_unreadable, Toast.LENGTH_LONG).show()
+                withContext(Dispatchers.IO) { ChosenFile.deleteIfEmpty(context.contentResolver, uri) }
                 return@launch
             }
             val ok = runCatching {
                 val text = SettingsBackups.export(own, c.accounts.accounts.value, BuildConfig.VERSION_NAME, OffsetDateTime.now().toString())
                 withContext(Dispatchers.IO) {
-                    context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray(Charsets.UTF_8)) } ?: error("no stream")
+                    ChosenFile.write(context.contentResolver, uri) { it.write(text.toByteArray(Charsets.UTF_8)) }
                 }
             }.isSuccess
             // Accounts that couldn't be read once were set aside: the file can't have them.

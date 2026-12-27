@@ -43,6 +43,7 @@ import androidx.compose.material.icons.outlined.Report
 import androidx.compose.material.icons.outlined.SaveAlt
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Snooze
+import com.vknxworks.mailctrl.data.ChosenFile
 import com.vknxworks.mailctrl.ui.components.WhenPicker
 import androidx.compose.material.icons.outlined.Unsubscribe
 import androidx.compose.material3.CircularProgressIndicator
@@ -831,7 +832,7 @@ private fun AttachmentRow(accountId: String, folder: String, uid: Long, att: Att
 private suspend fun save(context: Context, file: File, uri: Uri) {
     val ok = withContext(Dispatchers.IO) {
         runCatching {
-            context.contentResolver.openOutputStream(uri, "wt")?.use { out -> file.inputStream().use { it.copyTo(out) } } ?: error("no stream")
+            file.inputStream().use { from -> ChosenFile.write(context.contentResolver, uri) { from.copyTo(it) } }
         }.isSuccess
     }
     Toast.makeText(context, context.getString(if (ok) R.string.saved else R.string.save_failed), Toast.LENGTH_SHORT).show()

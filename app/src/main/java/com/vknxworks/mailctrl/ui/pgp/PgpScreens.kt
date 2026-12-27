@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vknxworks.mailctrl.R
 import com.vknxworks.mailctrl.container
+import com.vknxworks.mailctrl.data.ChosenFile
 import com.vknxworks.mailctrl.data.pgp.friendly
 import com.vknxworks.mailctrl.pgp.KeyInfo
 import com.vknxworks.mailctrl.pgp.KeyType
@@ -269,7 +270,7 @@ fun PgpKeyScreen(fingerprint: String) {
         if (uri != null && text != null) {
             c.runTask {
                 val ok = withContext(Dispatchers.IO) {
-                    runCatching { context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray()) } ?: error("no stream") }.isSuccess
+                    runCatching { ChosenFile.write(context.contentResolver, uri) { it.write(text.toByteArray()) } }.isSuccess
                 }
                 toast(context, context.getString(if (ok) R.string.saved else R.string.save_failed))
             }
