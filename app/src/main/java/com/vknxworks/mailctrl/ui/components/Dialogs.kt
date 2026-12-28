@@ -153,7 +153,7 @@ fun ConfirmDialog(title: String, body: String?, confirm: String, onDismiss: () -
     CtrlAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
-        text = if (body != null) { { Text(body) } } else null,
+        text = if (body != null) { { Text(body, Modifier.verticalScroll(rememberScrollState())) } } else null,
         confirmButton = { TextButton(onClick = onConfirm) { Text(confirm, color = MaterialTheme.colorScheme.error) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
@@ -165,7 +165,7 @@ fun InfoDialog(title: String, body: String, onDismiss: () -> Unit) {
     CtrlAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
-        text = { Text(body) },
+        text = { Text(body, Modifier.verticalScroll(rememberScrollState())) },
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) } },
     )
 }

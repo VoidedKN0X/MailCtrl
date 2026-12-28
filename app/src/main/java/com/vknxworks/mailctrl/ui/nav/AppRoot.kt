@@ -1,4 +1,6 @@
 package com.vknxworks.mailctrl.ui.nav
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import com.vknxworks.mailctrl.ui.components.runTask
 import com.vknxworks.mailctrl.ui.components.ConfirmDialog
 import com.vknxworks.mailctrl.ui.components.UnreadableNotices
@@ -142,7 +144,7 @@ fun AppRoot() {
         CtrlAlertDialog(
             onDismissRequest = close,
             confirmButton = { TextButton(onClick = close) { Text(stringResource(R.string.ok)) } },
-            text = { Text(pluralStringResource(R.plurals.no_trash_back, back, back)) },
+            text = { Text(pluralStringResource(R.plurals.no_trash_back, back, back), Modifier.verticalScroll(rememberScrollState())) },
         )
     }
     val notice by c.notice.collectAsStateWithLifecycle()
@@ -151,7 +153,7 @@ fun AppRoot() {
         CtrlAlertDialog(
             onDismissRequest = close,
             confirmButton = { TextButton(onClick = close) { Text(stringResource(R.string.ok)) } },
-            text = { Text(why) },
+            text = { Text(why, Modifier.verticalScroll(rememberScrollState())) },
         )
     }
 }

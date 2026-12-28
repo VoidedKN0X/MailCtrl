@@ -246,7 +246,7 @@ fun SmimeCertsScreen() {
         CtrlAlertDialog(
             onDismissRequest = { identity = null },
             title = { Text(stringResource(R.string.smime_import_own_title)) },
-            text = { CertPreview(info) },
+            text = { Column(Modifier.verticalScroll(rememberScrollState())) { CertPreview(info) } },
             confirmButton = {
                 TextButton(onClick = {
                     identity = null
@@ -339,7 +339,7 @@ private fun PasswordDialog(onDismiss: () -> Unit, onSubmit: suspend (CharArray) 
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.smime_password_title)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.smime_password_body), style = MaterialTheme.typography.bodyMedium, color = CtrlColors.Text)
                 OutlinedTextField(
                     value = pass,

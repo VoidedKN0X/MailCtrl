@@ -3,6 +3,8 @@ package com.vknxworks.mailctrl.ui.folders
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -56,7 +58,7 @@ fun FolderNameDialog(
         onDismissRequest = { if (!busy) onDismiss() },
         title = { Text(title) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it; error = null },
@@ -105,7 +107,7 @@ fun DeleteFolderDialog(accountId: String, f: FolderInfo, onDismiss: () -> Unit, 
         onDismissRequest = { if (!busy) onDismiss() },
         title = { Text(stringResource(R.string.folder_delete_title, f.name)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     when {
                         n == null -> if (error == null) stringResource(R.string.folder_counting) else ""

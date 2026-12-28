@@ -548,7 +548,7 @@ fun AccountSetupScreen(accountId: String?, first: Boolean) {
             onDismissRequest = { speedError = null },
             confirmButton = { TextButton(onClick = { speedError = null }) { Text(stringResource(R.string.close)) } },
             title = { Text(stringResource(R.string.speed_title)) },
-            text = { Text(msg) },
+            text = { Text(msg, Modifier.verticalScroll(rememberScrollState())) },
         )
     }
 

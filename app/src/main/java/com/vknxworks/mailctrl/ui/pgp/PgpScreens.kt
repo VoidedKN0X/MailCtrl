@@ -563,7 +563,7 @@ fun PassphraseDialog(info: KeyInfo, onDismiss: () -> Unit, onUnlocked: (Unlocked
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.pgp_unlock_title)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(info.primaryUserId, style = MaterialTheme.typography.bodyMedium, color = CtrlColors.Text)
                 Text(shortFingerprint(info.fingerprint), style = CtrlType.Meta, color = CtrlColors.Muted)
                 PassphraseField(
@@ -656,7 +656,7 @@ fun WkdLookup(email: String, onDismiss: () -> Unit, onImported: (List<KeyInfo>) 
         WkdPhase.Ask -> CtrlAlertDialog(
             onDismissRequest = onDismiss,
             title = { Text(stringResource(R.string.pgp_wkd_title)) },
-            text = { Text(stringResource(R.string.pgp_wkd_body, email, domain)) },
+            text = { Text(stringResource(R.string.pgp_wkd_body, email, domain), Modifier.verticalScroll(rememberScrollState())) },
             confirmButton = {
                 TextButton(onClick = {
                     phase = WkdPhase.Searching

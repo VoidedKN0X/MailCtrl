@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -437,7 +438,7 @@ private fun LinkDialog(url: String, onDismiss: () -> Unit, onOpen: () -> Unit) {
         onDismissRequest = onDismiss,
         title = { Text(stringResource(if (mail) R.string.link_mail_title else R.string.link_title)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (web) Text(uri?.host.orEmpty(), style = MaterialTheme.typography.titleMedium, color = CtrlColors.Text)
                 SelectionContainer { Text(url.take(600), style = CtrlType.Meta, color = CtrlColors.Muted) }
                 if (uri?.scheme?.lowercase() == "http") Text(stringResource(R.string.link_unencrypted), color = CtrlColors.Error, style = MaterialTheme.typography.bodySmall)
