@@ -471,8 +471,8 @@ fun CtrlAlertDialog(
     text: (@Composable () -> Unit)? = null,
     properties: DialogProperties = DialogProperties(),
 ) {
-    // In a low window (a phone on its side) icon, title and text scroll together: with large text the title alone left no room for the text.
-    val low = text != null && with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } < 480.dp
+    // In a low window (a phone on its side) or with large text, icon, title and text scroll together: the title alone left no room for the text.
+    val low = text != null && with(LocalDensity.current) { fontScale >= 1.3f || LocalWindowInfo.current.containerSize.height.toDp() < 480.dp }
     // Wider on a low screen: more of the text is in sight, and a button's words stay together.
     val room = if (!low) properties else DialogProperties(
         dismissOnBackPress = properties.dismissOnBackPress,

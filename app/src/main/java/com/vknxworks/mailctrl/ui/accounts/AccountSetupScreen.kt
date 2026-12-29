@@ -140,7 +140,8 @@ fun AccountSetupScreen(accountId: String?, first: Boolean) {
     SecureScreen()
 
     var email by rememberSaveable { mutableStateOf(existing?.email.orEmpty()) }
-    var password by rememberSaveable { mutableStateOf("") }
+    // Not saveable: that is kept outside the app's own storage. After a restart it is typed again.
+    var password by remember { mutableStateOf("") }
     var showPassword by rememberSaveable { mutableStateOf(false) }
     var senderName by rememberSaveable { mutableStateOf(existing?.senderName.orEmpty()) }
     var label by rememberSaveable { mutableStateOf(existing?.label.orEmpty()) }

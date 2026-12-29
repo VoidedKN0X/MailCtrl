@@ -4,6 +4,16 @@ What changed in each MailCtrl release. Every release on the [Releases page](http
 
 To publish a new version: bump `versionCode` and `versionName` in `app/build.gradle.kts`, add a section here, and push to `main`. Pushes without a version bump only build; they don't make a release.
 
+## v0.15.6 (2026-12-29)
+
+### Changed
+- The privacy text in Settings names everything MailCtrl connects to: your own mail servers, other websites when a message's pictures are loaded, a contact's mail domain when you look up their key, and your ntfy address when you test it.
+
+### Fixed
+- **The password you type while adding or changing an account** is no longer part of what Android keeps to reopen MailCtrl where you left it. If Android closes MailCtrl in the meantime, you type it again.
+- With large text, a question's title and words scroll together, so the end can be reached.
+- With large text, longer short notices are shown in a window, where they aren't cut off.
+
 ## v0.15.5 (2026-12-29)
 
 Checked before this release was published, with a made-up mail server and test builds shrunk like the released one, without a crash of MailCtrl.
