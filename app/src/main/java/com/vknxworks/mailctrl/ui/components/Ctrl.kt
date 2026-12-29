@@ -1,4 +1,5 @@
 package com.vknxworks.mailctrl.ui.components
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.remember
@@ -497,7 +498,8 @@ fun CtrlAlertDialog(
                         }
                     }
                 }
-                Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Under each other when they don't fit beside each other: a long second button became a narrow column of broken words.
+                FlowRow(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), itemVerticalAlignment = Alignment.CenterVertically) {
                     dismissButton?.invoke()
                     confirmButton()
                 }
