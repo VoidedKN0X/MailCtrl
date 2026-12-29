@@ -472,7 +472,15 @@ fun CtrlAlertDialog(
 ) {
     // In a low window (a phone on its side) icon, title and text scroll together: with large text the title alone left no room for the text.
     val low = text != null && with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } < 480.dp
-    BasicAlertDialog(onDismissRequest = onDismissRequest, modifier = modifier, properties = properties) {
+    // Wider on a low screen: more of the text is in sight, and a button's words stay together.
+    val room = if (!low) properties else DialogProperties(
+        dismissOnBackPress = properties.dismissOnBackPress,
+        dismissOnClickOutside = properties.dismissOnClickOutside,
+        securePolicy = properties.securePolicy,
+        usePlatformDefaultWidth = false,
+        decorFitsSystemWindows = properties.decorFitsSystemWindows,
+    )
+    BasicAlertDialog(onDismissRequest = onDismissRequest, modifier = if (low) modifier.padding(horizontal = 16.dp) else modifier, properties = room) {
         Surface(shape = CtrlDialogShape, color = CtrlColors.Surface, border = BorderStroke(1.dp, CtrlColors.Outline)) {
             Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 16.dp)) {
                 if (title != null && !low) {
