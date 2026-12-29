@@ -263,7 +263,7 @@
     <string name="passwords_sealed">Passwords</string>
     <string name="passwords_sealed_off">Encrypted with the phone\'s hardware key, so notifications work while locked</string>
     <string name="passwords_sealed_on">Sealed with your PIN: nothing can sign in while MailCtrl is locked</string>
-    <string name="privacy_footer">MailCtrl has no analytics or tracking. It only connects to your own mail servers.</string>
+    <string name="privacy_footer">MailCtrl has no analytics or tracking. It only connects to your own mail servers, to other websites when a message\'s pictures are loaded, to a contact\'s mail domain when you look up their key, and to your ntfy address when you test it.</string>
     <string name="privacy_footer_notify">Notifications are on, so background checks can sign in while MailCtrl is locked: passwords are then only encrypted with the phone\'s secure hardware, as without the app lock. Turn off notifications to seal them with your PIN too. MailCtrl has no analytics or tracking.</string>
     <string name="refresh_failed">Couldn\'t refresh %1$s</string>
     <string name="remote_always">Always load</string>

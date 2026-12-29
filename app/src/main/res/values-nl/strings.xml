@@ -264,7 +264,7 @@
     <string name="passwords_sealed">Wachtwoorden</string>
     <string name="passwords_sealed_off">Versleuteld met de hardwaresleutel van de telefoon, zodat meldingen werken terwijl MailCtrl vergrendeld is</string>
     <string name="passwords_sealed_on">Verzegeld met je pincode: niets kan aanmelden terwijl MailCtrl vergrendeld is</string>
-    <string name="privacy_footer">MailCtrl heeft geen analytics of tracking. Het maakt alleen verbinding met je eigen mailservers.</string>
+    <string name="privacy_footer">MailCtrl heeft geen analytics of tracking. Het maakt alleen verbinding met je eigen mailservers, met andere websites wanneer de afbeeldingen van een bericht geladen worden, met het maildomein van een contact wanneer je diens sleutel opzoekt, en met je ntfy-adres wanneer je het test.</string>
     <string name="privacy_footer_notify">Meldingen staan aan, dus controles op de achtergrond kunnen aanmelden terwijl MailCtrl vergrendeld is: wachtwoorden zijn dan alleen versleuteld met de beveiligde hardware van de telefoon, zoals zonder app-vergrendeling. Zet meldingen uit om ze ook met je pincode te verzegelen. MailCtrl heeft geen analytics of tracking.</string>
     <string name="refresh_failed">%1$s kon niet vernieuwd worden</string>
     <string name="remote_always">Altijd laden</string>

@@ -263,7 +263,7 @@
     <string name="passwords_sealed">Passwörter</string>
     <string name="passwords_sealed_off">Mit dem Hardwareschlüssel des Telefons verschlüsselt, damit Benachrichtigungen auch im gesperrten Zustand funktionieren</string>
     <string name="passwords_sealed_on">Mit deiner PIN versiegelt: Solange MailCtrl gesperrt ist, kann sich nichts anmelden</string>
-    <string name="privacy_footer">MailCtrl hat keine Analysen und kein Tracking. Die App verbindet sich nur mit deinen eigenen Mailservern.</string>
+    <string name="privacy_footer">MailCtrl hat keine Analysen und kein Tracking. Die App verbindet sich nur mit deinen eigenen Mailservern, mit anderen Websites, wenn die Bilder einer Nachricht geladen werden, mit der Mail-Domain eines Kontakts, wenn du dessen Schlüssel suchst, und mit deiner ntfy-Adresse, wenn du sie testest.</string>
     <string name="privacy_footer_notify">Benachrichtigungen sind an, daher können sich Abrufe im Hintergrund anmelden, während MailCtrl gesperrt ist: Passwörter sind dann nur mit der sicheren Hardware des Telefons verschlüsselt, wie ohne App-Sperre. Schalte Benachrichtigungen aus, um sie auch mit deiner PIN zu versiegeln. MailCtrl hat keine Analysen und kein Tracking.</string>
     <string name="refresh_failed">%1$s konnte nicht aktualisiert werden</string>
     <string name="remote_always">Immer laden</string>

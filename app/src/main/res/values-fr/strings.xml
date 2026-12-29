@@ -263,7 +263,7 @@
     <string name="passwords_sealed">Mots de passe</string>
     <string name="passwords_sealed_off">Chiffrés avec la clé matérielle du téléphone, pour que les notifications fonctionnent pendant le verrouillage</string>
     <string name="passwords_sealed_on">Scellés avec votre code PIN : rien ne peut se connecter tant que MailCtrl est verrouillé</string>
-    <string name="privacy_footer">MailCtrl n\'a ni statistiques ni pistage. Il se connecte uniquement à vos propres serveurs de messagerie.</string>
+    <string name="privacy_footer">MailCtrl n\'a ni statistiques ni pistage. Il se connecte uniquement à vos propres serveurs de messagerie, à d\'autres sites web quand les images d\'un message sont chargées, au domaine de messagerie d\'un contact quand vous cherchez sa clé, et à votre adresse ntfy quand vous la testez.</string>
     <string name="privacy_footer_notify">Les notifications sont activées, donc les vérifications en arrière-plan peuvent se connecter pendant que MailCtrl est verrouillé : les mots de passe ne sont alors chiffrés qu\'avec le matériel sécurisé du téléphone, comme sans verrouillage de l\'appli. Désactivez les notifications pour les sceller aussi avec votre code PIN. MailCtrl n\'a ni statistiques ni pistage.</string>
     <string name="refresh_failed">Impossible d\'actualiser %1$s</string>
     <string name="remote_always">Toujours charger</string>
