@@ -6,7 +6,15 @@ To publish a new version: bump `versionCode` and `versionName` in `app/build.gra
 
 ## v0.15.5 (2026-12-29)
 
-Not checked on a phone yet.
+Checked before this release was published, with a made-up mail server and test builds shrunk like the released one, without a crash of MailCtrl.
+
+On a Samsung Galaxy S9: the update from 0.15.4 with the app lock on, where the PIN and the account were kept, also after a restart; a wrong PIN, the PIN page on its side, Cancel and Back while the lock is saved, and the lock off and on again. A password that the server refused: asked once, then not again by itself. Attachments and the settings file: saved, refused by a made-up storage app, written over an older and a longer file, and saved after Android ended MailCtrl behind its file page. When the message couldn't be loaded any more after that, because there was no connection, it was deleted on the server meanwhile, or an encrypted one was locked again, no empty file stayed.
+
+Messages with a file, plain and then encrypted and signed: GnuPG on a computer opened them, with the file unchanged, and a message made with GnuPG opened in MailCtrl. With German, the largest text and the phone on its side: the calendar for hiding a message up to its last week, and a time typed in the two fields. The keyboard covers "OK" there until you close it.
+
+On an Android emulator: fingerprint unlock with Android's own prompt and the emulator's made-up finger: on after the PIN, a finger that isn't saved refused, and the PIN asked again after a finger was added; "Forgot PIN?" in German and French with the largest text and the phone on its side, with a screen lock on the phone; saving an attachment with the app lock on, written only after the PIN; and partly with a test build that isn't shrunk: the lock and a setting that couldn't be saved, long questions and one with a typed name over a turn, settings that can't be read, with "Try again" and "Start over", and the pages in English, German, French and Dutch, light and dark, also with the largest text.
+
+**Not tried:** a real mail provider, a real fingerprint reader, and a phone that is really full.
 
 ### Fixed
 - **Saving an attachment or a key over an older, longer file** no longer leaves the end of the old file in it.
@@ -15,7 +23,8 @@ Not checked on a phone yet.
 - **Turning on fingerprint unlock asks for your app PIN first.** Before, somebody who got hold of the unlocked phone and could add a fingerprint to it could keep a way into MailCtrl.
 - **The PIN page fits a phone on its side**, with the digits next to the dots. The keys no longer lose their background after a wrong PIN, and a long message that goes away doesn't move them. While a PIN is being saved the page says so, and Cancel and Back wait for it.
 - A long name of a setting isn't cut off after two lines any more with large text.
-- An attachment or a public key is saved also when Android ends MailCtrl behind its file page, which it does when memory is short. That left an empty file.
+- An attachment or a public key is saved also when Android ends MailCtrl behind its file page, which it does when memory is short. That left an empty file. When the message can't be loaded again then, for example without a connection, MailCtrl says why and the empty file goes. An attachment of an encrypted message has to be saved again then, after unlocking the message.
+- A setting that can't be saved, for example on a full phone, says so in your language. It showed Android's own technical words.
 - A question whose words don't fit on the screen, with large text or the phone on its side, scrolls. The end of it was cut off. With the phone on its side its title scrolls along with the words, and the question is wider. Long buttons stand under each other.
 - With the phone on its side, the calendar for sending later and for hiding a message scrolls. Its last weeks were behind the buttons.
 
