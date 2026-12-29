@@ -6,6 +6,8 @@ To publish a new version: bump `versionCode` and `versionName` in `app/build.gra
 
 ## v0.15.6 (2026-12-29)
 
+Checked before this release was published, on a Samsung Galaxy S9 with test builds shrunk like the released ones, made-up mail on a stand-in mail server on a computer, and without a crash. **Update:** from 0.15.5 with the app lock on; the PIN and the mail stayed, and a wrong PIN was refused. **The password:** an address and a password were typed for a new account and Android closed MailCtrl in the background. 0.15.5 opened again with the password in its field; 0.15.6 kept the address and asks for the password again. **Notices:** a German one with the largest text ended in dots in 0.15.5 and stands whole in a window in 0.15.6; with ordinary text it looks as before, and "Sent" stays a short notice. **Questions:** "Forgot PIN?" with the largest text in German and English could be read to its last letter, upright and on its side. **Mail:** signing in, a message opened, and one sent. **The privacy text** was seen to its last word in English, Dutch, French and German with the largest text. **Not tried again,** because nothing in them changed: turning the lock off and on, the fingerprint, encryption and the light theme. **Not tried:** real mail servers, and the password while changing an account that is already there, which uses the same page.
+
 ### Changed
 - The privacy text in Settings names everything MailCtrl connects to: your own mail servers, other websites when a message's pictures are loaded, a contact's mail domain when you look up their key, and your ntfy address when you test it.
 
