@@ -48,6 +48,13 @@ jobs:
 
       # Debug build, no secrets. The build refuses to configure on CI without a release key, so it gets a
       # throwaway one made here (nothing is signed with it).
+      - name: Kotlin that CodeQL knows
+        # CodeQL can't read Kotlin 2.5 yet (github/codeql issue 23167). Only this scan is built with 2.4.21; remove
+        # this step and "--dependency-verification lenient" below once it can.
+        run: |
+          grep -rlE '2\.5\.0' --include='*.kts' --include='libs.versions.toml' . | xargs -r sed -i -E '/[Kk]otlin/s/2\.5\.0/2.4.21/'
+          git --no-pager diff --stat
+
       - name: Build
         run: |
           keytool -genkeypair -noprompt -keystore "$RUNNER_TEMP/throwaway.jks" -storepass throwaway -keypass throwaway \
@@ -57,7 +64,7 @@ jobs:
           export KEY_ALIAS=throwaway
           export KEY_PASSWORD=throwaway
           chmod +x gradlew
-          ./gradlew --no-daemon --no-build-cache assembleDebug
+          ./gradlew --no-daemon --no-build-cache --dependency-verification lenient assembleDebug
 
       - uses: github/codeql-action/analyze@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
         with:
