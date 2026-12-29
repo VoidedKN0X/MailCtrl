@@ -1,5 +1,6 @@
 package com.vknxworks.mailctrl.ui.components
 
+import com.vknxworks.mailctrl.data.local.NotSavedException
 import com.vknxworks.mailctrl.data.settings.SettingsUnreadableException
 import com.vknxworks.mailctrl.data.settings.AppSettings
 import android.widget.Toast
@@ -34,6 +35,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.vknxworks.mailctrl.AppContainer
+import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -47,6 +49,9 @@ fun AppContainer.changeSettings(change: (AppSettings) -> AppSettings) = runTask 
         settings.update(change)
     } catch (_: SettingsUnreadableException) {
         // Said by itself (SettingsNotice).
+    } catch (_: IOException) {
+        // Android's own words are English and name files.
+        throw NotSavedException()
     }
 }
 
