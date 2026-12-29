@@ -47,7 +47,8 @@ Part of the [Ctrl series](#the-ctrl-series) by VKNXWorks.
 - **Back up and restore** your settings and account details (never passwords) to a file
 - **App lock** with its own PIN and optional fingerprint unlock (see [App lock](#app-lock))
 - **Hide in screenshots** and **Hide in recent apps**, two separate switches, on their own or with the app lock
-- The **Ctrl / Pulse** look shared by every Ctrl app: high-contrast **dark and light** modes that follow your phone's setting
+- The **Ctrl Tonal** look shared by every Ctrl app: **dark and light** modes that follow your phone's setting, one accent colour per app (or your wallpaper's)
+- **Short vibrations** when you switch tabs, flip a switch or type your PIN; a firmer one when a swipe on a message does its action and after a wrong PIN. They are Android's own touch feedback, which has its setting in Android
 - **English, Dutch, French and German**, following your phone's language
 
 ## Requirements
@@ -295,8 +296,6 @@ Every library and Gradle plugin download is checked against the SHA-256 checksum
 ## Support the project
 
 MailCtrl is free and open source. If it's useful to you, tap **Support MailCtrl** on the You page (tap your profile picture) to sponsor development on [GitHub Sponsors](https://github.com/sponsors/VoidedKN0X). Found a problem or have an idea? Tap **Report a bug** in the same place, or [open an issue](https://github.com/VoidedKN0X/MailCtrl/issues). Starring the repo helps too.
-
-Found a security problem? Please don't open a public issue; see [SECURITY.md](SECURITY.md).
 
 ## The Ctrl series
 
