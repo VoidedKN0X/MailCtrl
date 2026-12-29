@@ -1,10 +1,13 @@
 package com.vknxworks.mailctrl.ui.message
 
+import android.app.Activity
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.util.Patterns
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -61,6 +64,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -182,6 +186,28 @@ fun MessageScreen(accountId: String, folder: String, uid: Long) {
     var importReplaces by remember { mutableStateOf(false) }
     var wkdEmail by remember { mutableStateOf<String?>(null) }
 
+    // The file page for an attachment. Here and not at the attachment itself: when Android ended the app behind that page,
+    // the answer also comes when the message can't be loaded, and an empty file mustn't stay.
+    var saving by rememberSaveable { mutableStateOf<ArrayList<String>?>(null) }
+    var savingFile by remember { mutableStateOf<File?>(null) }
+    val saver = rememberLauncherForActivityResult(SaveAttachment) { uri ->
+        val which = saving
+        val file = savingFile
+        saving = null
+        savingFile = null
+        if (uri != null) c.runTask {
+            // The downloaded file is gone then: fetch it again.
+            val there = file?.takeIf { it.isFile } ?: try {
+                val (path, name, type) = which ?: throw java.io.IOException(context.getString(R.string.save_failed))
+                c.mail.download(accountId, folder, uid, Attachment(path, name, type, -1, null, false))
+            } catch (e: Exception) {
+                withContext(NonCancellable + Dispatchers.IO) { ChosenFile.deleteIfEmpty(context.contentResolver, uri) }
+                throw e
+            }
+            save(context, there, uri)
+        }
+    }
+
     LaunchedEffect(accountId, folder, uid, attempt) {
         val listed = c.cache.header(accountId, folder, uid)
         state = Loaded.Loading(listed)
@@ -301,6 +327,12 @@ fun MessageScreen(accountId: String, folder: String, uid: Long) {
                     onKeys = { rings ->
                         importReplaces = false
                         importRings = rings
+                    },
+                    onSave = { att, file ->
+                        saving = arrayListOf(att.path, att.name, att.mimeType)
+                        savingFile = file
+                        AppLock.expectReturn()
+                        saver.launch(att)
                     },
                 ) {
                     if (pgpBusy && view == null) PgpWorking()
@@ -530,6 +562,7 @@ private fun MessageContent(
     onLink: (String) -> Unit,
     onReply: (String) -> Unit,
     onKeys: (List<PGPKeyRing>) -> Unit,
+    onSave: (Attachment, File) -> Unit,
     /** OpenPGP status lines, under the sender. */
     pgp: @Composable () -> Unit,
 ) {
@@ -624,8 +657,8 @@ private fun MessageContent(
         val pages = remember(body) { LivePages(parts.sumOf { it.html.size }) }
         body.apart?.toList()?.zip(listOf(R.string.part_not_encrypted, R.string.pgp_encrypted))?.filterNot { it.first.isEmpty }?.forEach { (part, title) ->
             Text(stringResource(title).uppercase(), style = CtrlType.Label, color = CtrlColors.Muted, modifier = Modifier.padding(start = Gutter, end = Gutter, top = 12.dp, bottom = 8.dp))
-            ShownPart(part, pages, if (part === parts[0]) 0 else parts[0].html.size, h, remote, dark, onLink, onKeys)
-        } ?: ShownPart(body.shown, pages, 0, h, remote, dark, onLink, onKeys)
+            ShownPart(part, pages, if (part === parts[0]) 0 else parts[0].html.size, h, remote, dark, onLink, onKeys, onSave)
+        } ?: ShownPart(body.shown, pages, 0, h, remote, dark, onLink, onKeys, onSave)
 
         Spacer(Modifier.height(20.dp))
         Row(Modifier.fillMaxWidth().padding(horizontal = Gutter), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -641,7 +674,7 @@ private fun MessageContent(
 
 /** The text and files of a message, or of a part of it. */
 @Composable
-private fun ShownPart(part: Shown, pages: LivePages, first: Int, h: MessageHeader, remote: Boolean, dark: Boolean, onLink: (String) -> Unit, onKeys: (List<PGPKeyRing>) -> Unit) {
+private fun ShownPart(part: Shown, pages: LivePages, first: Int, h: MessageHeader, remote: Boolean, dark: Boolean, onLink: (String) -> Unit, onKeys: (List<PGPKeyRing>) -> Unit, onSave: (Attachment, File) -> Unit) {
     val files = part.files()
     // Every page is a web view of its own, so nothing in one of them can reach the next.
     part.html.forEachIndexed { i, html ->
@@ -693,7 +726,7 @@ private fun ShownPart(part: Shown, pages: LivePages, first: Int, h: MessageHeade
         Spacer(Modifier.height(16.dp))
         Column(Modifier.padding(horizontal = Gutter), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             com.vknxworks.mailctrl.ui.components.SectionLabel(LocalContext.current.resources.getQuantityString(R.plurals.attachments_n, files.size, files.size))
-            files.forEach { AttachmentRow(h.accountId, h.folder, h.uid, it, onKeys) }
+            files.forEach { AttachmentRow(h.accountId, h.folder, h.uid, it, onKeys, onSave) }
         }
     }
 }
@@ -746,28 +779,21 @@ private fun linkified(text: String, color: androidx.compose.ui.graphics.Color, o
     }
 }
 
+/** Android's page for a new file, with the attachment's own name and type. */
+private object SaveAttachment : ActivityResultContract<Attachment, Uri?>() {
+    override fun createIntent(context: Context, input: Attachment): Intent =
+        ActivityResultContracts.CreateDocument(input.mimeType.ifBlank { "application/octet-stream" }).createIntent(context, input.name)
+
+    override fun parseResult(resultCode: Int, intent: Intent?): Uri? = intent.takeIf { resultCode == Activity.RESULT_OK }?.data
+}
+
 /** An attachment: tap opens it in another app; share or save it with the buttons. */
 @Composable
-private fun AttachmentRow(accountId: String, folder: String, uid: Long, att: Attachment, onKeys: (List<PGPKeyRing>) -> Unit) {
+private fun AttachmentRow(accountId: String, folder: String, uid: Long, att: Attachment, onKeys: (List<PGPKeyRing>) -> Unit, onSave: (Attachment, File) -> Unit) {
     val context = LocalContext.current
     val c = context.container
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
-    var pendingSave by remember { mutableStateOf<File?>(null) }
-    val saver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(att.mimeType.ifBlank { "application/octet-stream" })) { uri ->
-        val file = pendingSave
-        pendingSave = null
-        if (uri != null) c.runTask {
-            // Android can end the app behind the file page, and the downloaded file is gone then: fetch it again.
-            val there = file?.takeIf { it.isFile } ?: try {
-                c.mail.download(accountId, folder, uid, att)
-            } catch (e: Exception) {
-                withContext(NonCancellable + Dispatchers.IO) { ChosenFile.deleteIfEmpty(context.contentResolver, uri) }
-                throw e
-            }
-            save(context, there, uri)
-        }
-    }
 
     fun withFile(block: (File) -> Unit) {
         if (busy) return
@@ -828,13 +854,7 @@ private fun AttachmentRow(accountId: String, folder: String, uid: Long, att: Att
         IconButton(onClick = { withFile { shareFile(context, it, att.mimeType) } }) {
             Icon(Icons.Outlined.Share, stringResource(R.string.share), tint = CtrlColors.Muted)
         }
-        IconButton(onClick = {
-            withFile { f ->
-                pendingSave = f
-                AppLock.expectReturn()
-                saver.launch(att.name)
-            }
-        }) {
+        IconButton(onClick = { withFile { onSave(att, it) } }) {
             Icon(Icons.Outlined.SaveAlt, stringResource(R.string.save), tint = CtrlColors.Muted)
         }
     }
