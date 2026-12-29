@@ -100,7 +100,7 @@ fun WhenPicker(title: String, onDismiss: () -> Unit, onPick: (Long) -> Unit) {
                 },
                 dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
             ) {
-                DatePicker(state = state)
+                DatePicker(state = state, modifier = Modifier.verticalScroll(rememberScrollState()))
             }
         }
         else -> {

@@ -17,6 +17,7 @@ Not checked on a phone yet.
 - A long name of a setting isn't cut off after two lines any more with large text.
 - An attachment or a public key is saved also when Android ends MailCtrl behind its file page, which it does when memory is short. That left an empty file.
 - A question whose words don't fit on the screen, with large text or the phone on its side, scrolls. The end of it was cut off. With the phone on its side its title scrolls along with the words.
+- With the phone on its side, the calendar for sending later and for hiding a message scrolls. Its last weeks were behind the buttons.
 
 ## v0.15.4 (2026-12-26)
 
