@@ -65,7 +65,7 @@
     <string name="error_build">Couldn\'t put the message together</string>
     <string name="error_control_chars">An address, a name, the subject or an attachment\'s name contains a line break or another hidden control character, so the message wasn\'t sent. Retype it and try again.</string>
     <string name="subject_control_chars">The subject contains a line break or another hidden control character. Retype the subject and try again.</string>
-    <string name="html_crashed">This message couldn\'t be displayed.</string>
+    <string name="html_crashed">This message can\'t be shown with its layout.</string>
     <string name="error_connect">Can\'t reach the server. Check the address, the port and your connection (or your VPN).</string>
     <string name="error_busy">The mail server doesn\'t let MailCtrl in right now. Your password isn\'t the problem: try again in a while.</string>
     <string name="error_generic">Something went wrong</string>

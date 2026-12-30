@@ -65,7 +65,7 @@
     <string name="error_build">Die Nachricht konnte nicht zusammengestellt werden</string>
     <string name="error_control_chars">Eine Adresse, ein Name, der Betreff oder der Name eines Anhangs enthält einen Zeilenumbruch oder ein anderes verstecktes Steuerzeichen, daher wurde die Nachricht nicht gesendet. Gib es neu ein und versuche es erneut.</string>
     <string name="subject_control_chars">Der Betreff enthält einen Zeilenumbruch oder ein anderes verstecktes Steuerzeichen. Gib den Betreff neu ein und versuche es erneut.</string>
-    <string name="html_crashed">Diese Nachricht konnte nicht angezeigt werden.</string>
+    <string name="html_crashed">Diese Nachricht kann nicht mit ihrem Layout angezeigt werden.</string>
     <string name="error_connect">Server nicht erreichbar. Prüfe Adresse, Port und deine Verbindung (oder dein VPN).</string>
     <string name="error_busy">Der Mailserver lässt MailCtrl gerade nicht zu. Es liegt nicht am Passwort: Versuche es später erneut.</string>
     <string name="error_generic">Etwas ist schiefgelaufen</string>

@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.text.style.TextAlign
 import com.vknxworks.mailctrl.ui.theme.islandToggle
 import com.vknxworks.mailctrl.ui.theme.islandTrack
 import com.vknxworks.mailctrl.ui.theme.islandBar
@@ -119,7 +120,7 @@ val CtrlSheetShape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)
 /** Mono, upper-case section header in the muted colour. */
 @Composable
 fun SectionLabel(text: String, modifier: Modifier = Modifier, color: Color = CtrlColors.Muted) {
-    Text(text.uppercase(), style = CtrlType.Label, color = color, modifier = modifier, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Text(text.uppercase(), style = CtrlType.Label, color = color, modifier = modifier, maxLines = 3, overflow = TextOverflow.Ellipsis)
 }
 
 /** "MAIL/CTRL", with the slash in the accent colour. */
@@ -235,7 +236,7 @@ fun CtrlSubTopBar(
             title,
             style = MaterialTheme.typography.titleLarge,
             color = CtrlColors.Text,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
@@ -363,7 +364,7 @@ fun CtrlButton(
             Icon(icon, null, Modifier.size(20.dp))
             Spacer(Modifier.width(10.dp))
         }
-        Text(text, style = MaterialTheme.typography.titleSmall.copy(fontSize = MaterialTheme.typography.bodyLarge.fontSize), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(text, style = MaterialTheme.typography.titleSmall.copy(fontSize = MaterialTheme.typography.bodyLarge.fontSize), textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -389,7 +390,7 @@ fun CtrlSecondaryButton(
             Icon(icon, null, Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
         }
-        Text(text, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(text, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 

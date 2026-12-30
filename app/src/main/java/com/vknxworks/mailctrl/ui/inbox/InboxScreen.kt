@@ -273,25 +273,31 @@ fun InboxScreen() {
             } else {
                 SelectionTitle(selection.size) { selection.clear() }
             }
-            if (accounts.size > 1) {
-                Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Gutter),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    fun withCount(label: String, n: Int) = if (n > 0) "$label · $n" else label
-                    if (allInboxes) {
-                        CtrlChip(
-                            selectedId == null,
-                            onClick = { chosen = null },
-                            label = withCount(stringResource(R.string.all_inboxes), inAll.sumOf { unreadByAccount[it.id] ?: 0 }),
-                        )
+            val head = @Composable {
+                Column {
+                    if (accounts.size > 1) {
+                        Row(
+                            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Gutter),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            fun withCount(label: String, n: Int) = if (n > 0) "$label · $n" else label
+                            if (allInboxes) {
+                                CtrlChip(
+                                    selectedId == null,
+                                    onClick = { chosen = null },
+                                    label = withCount(stringResource(R.string.all_inboxes), inAll.sumOf { unreadByAccount[it.id] ?: 0 }),
+                                )
+                            }
+                            accounts.forEach { a ->
+                                CtrlChip(selectedId == a.id, onClick = { chosen = a.id }, label = withCount(a.title, unreadByAccount[a.id] ?: 0), dot = accountColor(a))
+                            }
+                        }
                     }
-                    accounts.forEach { a ->
-                        CtrlChip(selectedId == a.id, onClick = { chosen = a.id }, label = withCount(a.title, unreadByAccount[a.id] ?: 0), dot = accountColor(a))
-                    }
+                    problems.filter { it.accountId in ids }.forEach { p -> ProblemBanner(p) { refresh() } }
                 }
             }
-            problems.filter { it.accountId in ids }.forEach { p -> ProblemBanner(p) { refresh() } }
+            val tight = tightWindow()
+            if (!tight) head()
             MessageList(
                 headers = headers.orEmpty(),
                 accountNames = names,
@@ -304,6 +310,7 @@ fun InboxScreen() {
                 onOpen = { nav.message(it.accountId, it.folder, it.uid) },
                 state = listState,
                 onOpenThread = { nav.navigate(ConversationRoute(it.accountId, it.folder, it.uid)) },
+                head = if (tight) head else null,
                 // Above the Write button (56 dp, 12 dp over the tab bar): under it, Undo couldn't be seen or tapped.
                 undoBarLift = if (LocalBottomClearance.current > 0.dp) 68.dp else 72.dp,
                 header = if (selection.isEmpty()) {
@@ -376,7 +383,7 @@ private fun ProblemBanner(p: AccountProblem, onRetry: () -> Unit) {
                 stringResource(R.string.refresh_failed, account?.title ?: ""),
                 style = MaterialTheme.typography.bodyMedium,
                 color = CtrlColors.Text,
-                maxLines = 1,
+                maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
@@ -388,7 +395,7 @@ private fun ProblemBanner(p: AccountProblem, onRetry: () -> Unit) {
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = CtrlColors.Muted,
-                maxLines = if (refused) 6 else 3,
+                maxLines = if (refused) 12 else 3,
                 overflow = TextOverflow.Ellipsis,
             )
         }
@@ -502,7 +509,9 @@ fun FolderScreen(accountId: String, folder: String) {
         } else {
             Box(Modifier.statusBarsPadding()) { SelectionTitle(selection.size) { selection.clear() } }
         }
-        problem?.let { e -> ProblemBanner(AccountProblem(accountId, e)) { refresh() } }
+        val tight = tightWindow()
+        val head = @Composable { problem?.let { e -> ProblemBanner(AccountProblem(accountId, e)) { refresh() } }; Unit }
+        if (!tight) head()
         MessageList(
             headers = headers.orEmpty(),
             accountNames = null,
@@ -515,6 +524,7 @@ fun FolderScreen(accountId: String, folder: String) {
             onOpen = { h -> nav.message(h.accountId, h.folder, h.uid) },
             showRecipients = role == FolderRole.SENT || role == FolderRole.DRAFTS,
             onOpenThread = { h -> nav.navigate(ConversationRoute(h.accountId, h.folder, h.uid)) },
+            head = if (tight) head else null,
         ) {
             // Not known to be empty when the server couldn't be asked.
             if (problem != null) {

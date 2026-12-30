@@ -1,5 +1,6 @@
 package com.vknxworks.mailctrl.ui.accounts
 
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.ui.res.pluralStringResource
 import com.vknxworks.mailctrl.mail.MailException
 import com.vknxworks.mailctrl.mail.SpeedReport
@@ -784,7 +785,7 @@ private fun ServerFields(
                 modifier = Modifier.width(96.dp),
             )
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             CtrlChip(security == Security.SSL, onClick = { onSecurity(Security.SSL) }, label = stringResource(R.string.security_ssl))
             CtrlChip(security == Security.STARTTLS, onClick = { onSecurity(Security.STARTTLS) }, label = stringResource(R.string.security_starttls))
             CtrlChip(security == Security.NONE, onClick = { onSecurity(Security.NONE) }, label = stringResource(R.string.security_none))

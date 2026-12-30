@@ -66,7 +66,7 @@
     <string name="error_build">Het bericht kon niet samengesteld worden</string>
     <string name="error_control_chars">Een adres, een naam, het onderwerp of de naam van een bijlage bevat een regeleinde of een ander verborgen stuurteken, dus het bericht is niet verzonden. Typ het opnieuw en probeer nog eens.</string>
     <string name="subject_control_chars">Het onderwerp bevat een regeleinde of een ander verborgen stuurteken. Typ het onderwerp opnieuw en probeer nog eens.</string>
-    <string name="html_crashed">Dit bericht kon niet getoond worden.</string>
+    <string name="html_crashed">Dit bericht kan niet met zijn opmaak getoond worden.</string>
     <string name="error_connect">De server is niet bereikbaar. Controleer het adres, de poort en je verbinding (of je VPN).</string>
     <string name="error_busy">De mailserver laat MailCtrl nu niet toe. Het ligt niet aan je wachtwoord: probeer het straks opnieuw.</string>
     <string name="error_generic">Er ging iets mis</string>

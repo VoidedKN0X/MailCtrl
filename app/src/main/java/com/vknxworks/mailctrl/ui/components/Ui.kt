@@ -148,7 +148,8 @@ private fun GroupRowContent(
     titleColor: Color,
     trailing: (@Composable () -> Unit)?,
     showChevron: Boolean,
-    subtitleMaxLines: Int = 3,
+    subtitleMaxLines: Int = 10,
+    titleMaxLines: Int = 6,
 ) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         if (icon != null) {
@@ -159,7 +160,7 @@ private fun GroupRowContent(
             Spacer(Modifier.width(14.dp))
         }
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge, color = titleColor, maxLines = 4, overflow = TextOverflow.Ellipsis)
+            Text(title, style = MaterialTheme.typography.bodyLarge, color = titleColor, maxLines = titleMaxLines, overflow = TextOverflow.Ellipsis)
             if (!subtitle.isNullOrBlank()) {
                 Text(
                     subtitle,
@@ -192,7 +193,7 @@ fun GroupRow(
 ) {
     GroupRowFrame(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier) {
         // A row with its own control (a button) explains what that control does: shown whole, like a switch's text.
-        GroupRowContent(title, subtitle, icon, iconTint, titleColor, trailing, showChevron, subtitleMaxLines = if (trailing != null) Int.MAX_VALUE else 3)
+        GroupRowContent(title, subtitle, icon, iconTint, titleColor, trailing, showChevron, subtitleMaxLines = if (trailing != null) Int.MAX_VALUE else 10)
     }
 }
 
@@ -215,8 +216,9 @@ fun GroupSwitch(
             if (enabled) CtrlColors.Text else CtrlColors.Inactive,
             trailing = { CtrlSwitch(checked, onCheckedChange = null, enabled = enabled) },
             showChevron = false,
-            // A switch's explanation is read before turning it on or off: never cut short.
+            // A switch's name and explanation are read before turning it on or off: never cut short.
             subtitleMaxLines = Int.MAX_VALUE,
+            titleMaxLines = Int.MAX_VALUE,
         )
     }
 }

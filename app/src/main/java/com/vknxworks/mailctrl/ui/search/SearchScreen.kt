@@ -47,6 +47,7 @@ import com.vknxworks.mailctrl.ui.components.TabTitle
 import com.vknxworks.mailctrl.ui.components.ctrlFieldColors
 import com.vknxworks.mailctrl.ui.components.friendlyMessage
 import com.vknxworks.mailctrl.ui.inbox.MessageList
+import com.vknxworks.mailctrl.ui.inbox.tightWindow
 import com.vknxworks.mailctrl.ui.nav.LocalNavigator
 import com.vknxworks.mailctrl.ui.nav.SearchRoute
 import com.vknxworks.mailctrl.ui.nav.rememberTabListState
@@ -136,33 +137,39 @@ fun SearchScreen() {
             colors = ctrlFieldColors(),
             modifier = Modifier.fillMaxWidth().padding(horizontal = Gutter),
         )
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Gutter, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            if (accounts.size > 1) {
-                accounts.forEach { a ->
-                    CtrlChip(account?.id == a.id, onClick = { chosenAccount = a.id; if (query.isNotBlank()) run() }, label = a.title)
+        val chips = @Composable {
+            Column {
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Gutter, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (accounts.size > 1) {
+                        accounts.forEach { a ->
+                            CtrlChip(account?.id == a.id, onClick = { chosenAccount = a.id; if (query.isNotBlank()) run() }, label = a.title)
+                        }
+                    }
+                }
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Gutter),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Scope.entries.filter { s ->
+                        when (s) {
+                            Scope.SENT -> account?.sentFolder != null
+                            Scope.ARCHIVE -> account?.archiveFolder != null
+                            else -> true
+                        }
+                    }.forEach { s ->
+                        CtrlChip(where == s, onClick = { where = s; if (query.isNotBlank()) run() }, label = stringResource(s.label))
+                    }
                 }
             }
         }
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Gutter),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Scope.entries.filter { s ->
-                when (s) {
-                    Scope.SENT -> account?.sentFolder != null
-                    Scope.ARCHIVE -> account?.archiveFolder != null
-                    else -> true
-                }
-            }.forEach { s ->
-                CtrlChip(where == s, onClick = { where = s; if (query.isNotBlank()) run() }, label = stringResource(s.label))
-            }
-        }
+        val tight = tightWindow()
+        if (!tight) chips()
         val list = results
         when {
-            list == null && !searching -> MessageView(
+            list == null && !searching && !tight -> MessageView(
                 Icons.Outlined.Search,
                 stringResource(R.string.search_title),
                 problem ?: stringResource(R.string.search_body),
@@ -179,11 +186,12 @@ fun SearchScreen() {
                 onLoadMore = {},
                 selection = selection,
                 onOpen = { nav.message(it.accountId, it.folder, it.uid) },
+                head = if (tight) chips else null,
             ) {
                 MessageView(
-                    Icons.Outlined.SearchOff,
-                    stringResource(R.string.search_nothing),
-                    problem ?: stringResource(R.string.search_nothing_body),
+                    if (list == null) Icons.Outlined.Search else Icons.Outlined.SearchOff,
+                    stringResource(if (list == null) R.string.search_title else R.string.search_nothing),
+                    problem ?: stringResource(if (list == null) R.string.search_body else R.string.search_nothing_body),
                     modifier = Modifier.padding(bottom = LocalBottomClearance.current),
                 )
             }

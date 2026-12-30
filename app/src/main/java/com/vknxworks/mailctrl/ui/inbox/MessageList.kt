@@ -77,7 +77,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -116,6 +118,13 @@ import kotlinx.coroutines.launch
 data class AccountTag(val name: String, val color: Color)
 
 /**
+ * A phone on its side or large text: what stands above a list scrolls along with it, else it could take all the room
+ * and the messages couldn't be reached.
+ */
+@Composable
+fun tightWindow(): Boolean = LocalConfiguration.current.screenHeightDp < 480 || LocalDensity.current.fontScale >= 1.3f
+
+/**
  * A list of messages: tap opens one, long-press starts selecting, swipe left or right does what you chose in
  * Settings, pull down refreshes and scrolling to the end loads older mail.
  */
@@ -144,6 +153,8 @@ fun MessageList(
     hideSnoozed: Boolean = true,
     /** How far the Undo bar sits above its usual place: the height of a floating button it mustn't end up under. */
     undoBarLift: androidx.compose.ui.unit.Dp = 0.dp,
+    /** Stands at the top and scrolls with the messages, also when there are none (see [tightWindow]). */
+    head: (@Composable () -> Unit)? = null,
     /** Shown above the messages and scrolls with them (the inbox's ring). */
     header: (@Composable () -> Unit)? = null,
     empty: @Composable () -> Unit,
@@ -256,13 +267,17 @@ fun MessageList(
             PullToRefreshBox(isRefreshing = refreshing, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
                 if (rows.isEmpty() && !refreshing) {
                     // Scrollable, so pull-to-refresh still works on an empty list.
-                    LazyColumn(Modifier.fillMaxSize()) { item { Box(Modifier.fillParentMaxSize()) { empty() } } }
+                    LazyColumn(Modifier.fillMaxSize()) {
+                        if (head != null) item(key = "head", contentType = "head") { head() }
+                        item { Box(Modifier.fillParentMaxSize()) { empty() } }
+                    }
                 } else {
                     LazyColumn(
                         Modifier.fillMaxSize(),
                         state = state,
                         contentPadding = PaddingValues(top = 4.dp, bottom = 96.dp + LocalBottomClearance.current),
                     ) {
+                        if (head != null) item(key = "head", contentType = "head") { head() }
                         if (header != null) item(key = "header", contentType = "header") { header() }
                         itemsIndexed(rows, key = { _, t -> t[0].key }, contentType = { _, _ -> "message" }) { index, thread ->
                             val newest = thread[0]

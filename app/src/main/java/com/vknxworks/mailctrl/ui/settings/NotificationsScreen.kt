@@ -1,5 +1,7 @@
 package com.vknxworks.mailctrl.ui.settings
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.platform.LocalDensity
 import com.vknxworks.mailctrl.notify.TestWake
 import com.vknxworks.mailctrl.ui.components.runTask
 import com.vknxworks.mailctrl.ui.components.changeSettings
@@ -314,17 +316,21 @@ private fun PushRows(s: AppSettings, tick: Int, update: ((AppSettings) -> AppSet
         },
     )
     if (!ntfyInstalled) {
+        // Beside large text the button left its row's words one letter a line.
+        val below = LocalDensity.current.fontScale >= 1.3f
+        val install: @Composable () -> Unit = {
+            FilledTonalButton(onClick = {
+                runCatching { AppLock.expectReturn(); context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(UnifiedPush.NTFY_DOWNLOAD))) }
+            }) { Text(stringResource(R.string.notify_ntfy_install)) }
+        }
         GroupRow(
             stringResource(R.string.notify_ntfy_missing),
             stringResource(R.string.notify_ntfy_missing_body),
             Icons.Outlined.ErrorOutline,
             iconTint = MaterialTheme.colorScheme.error,
-            trailing = {
-                FilledTonalButton(onClick = {
-                    runCatching { AppLock.expectReturn(); context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(UnifiedPush.NTFY_DOWNLOAD))) }
-                }) { Text(stringResource(R.string.notify_ntfy_install)) }
-            },
+            trailing = if (below) null else install,
         )
+        if (below) Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 10.dp)) { install() }
     } else if (s.pushEnabled && !ntfyUnrestricted) {
         GroupRow(
             stringResource(R.string.notify_ntfy_battery),

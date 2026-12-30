@@ -47,6 +47,8 @@ import androidx.compose.material.icons.outlined.Report
 import androidx.compose.material.icons.outlined.SaveAlt
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Snooze
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.platform.LocalConfiguration
 import com.vknxworks.mailctrl.data.ChosenFile
 import com.vknxworks.mailctrl.ui.components.WhenPicker
 import androidx.compose.material.icons.outlined.Unsubscribe
@@ -661,12 +663,20 @@ private fun MessageContent(
         } ?: ShownPart(body.shown, pages, 0, h, remote, dark, onLink, onKeys, onSave)
 
         Spacer(Modifier.height(20.dp))
-        Row(Modifier.fillMaxWidth().padding(horizontal = Gutter), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            CtrlSecondaryButton(stringResource(R.string.reply), onClick = { onReply(ComposeMode.REPLY) }, icon = Icons.AutoMirrored.Outlined.Reply, modifier = Modifier.weight(1f))
-            if ((h.to.size + body.cc.size) > 1) {
-                CtrlSecondaryButton(stringResource(R.string.reply_all), onClick = { onReply(ComposeMode.REPLY_ALL) }, icon = Icons.AutoMirrored.Outlined.ReplyAll, modifier = Modifier.weight(1f))
+        val answers = buildList {
+            add(Triple(R.string.reply, Icons.AutoMirrored.Outlined.Reply, ComposeMode.REPLY))
+            if ((h.to.size + body.cc.size) > 1) add(Triple(R.string.reply_all, Icons.AutoMirrored.Outlined.ReplyAll, ComposeMode.REPLY_ALL))
+            add(Triple(R.string.forward, Icons.AutoMirrored.Outlined.Forward, ComposeMode.FORWARD))
+        }
+        // Side by side; one below the other where large text leaves no room for whole words.
+        if (LocalDensity.current.fontScale >= 1.3f && LocalConfiguration.current.screenWidthDp < 600) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = Gutter), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                answers.forEach { (name, icon, mode) -> CtrlSecondaryButton(stringResource(name), onClick = { onReply(mode) }, icon = icon, modifier = Modifier.fillMaxWidth()) }
             }
-            CtrlSecondaryButton(stringResource(R.string.forward), onClick = { onReply(ComposeMode.FORWARD) }, icon = Icons.AutoMirrored.Outlined.Forward, modifier = Modifier.weight(1f))
+        } else {
+            Row(Modifier.fillMaxWidth().padding(horizontal = Gutter), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                answers.forEach { (name, icon, mode) -> CtrlSecondaryButton(stringResource(name), onClick = { onReply(mode) }, icon = icon, modifier = Modifier.weight(1f)) }
+            }
         }
         Spacer(Modifier.height(32.dp))
     }
@@ -704,8 +714,19 @@ private fun ShownPart(part: Shown, pages: LivePages, first: Int, h: MessageHeade
             ) {
                 val size = Modifier.fillMaxWidth().heightIn(min = maxOf(least, with(density) { height.toDp() }))
                 if (first + i in pages.live) {
-                    val page = remember(html, remote, part.inlineImages, dark) { prepareHtml(html, part.inlineImages, remote, dark) }
-                    HtmlView(page, remote, onLink, size, dark = dark)
+                    val words = @Composable { PageWords(part, html, onLink) }
+                    var again by remember(html) { mutableIntStateOf(0) }
+                    // null while it is being made ready.
+                    val page by produceState<Ready?>(null, html, remote, part.inlineImages, dark, again) {
+                        value = null
+                        value = preparedHtml(html, part.inlineImages, remote, dark, again > 0)
+                    }
+                    when (val p = page) {
+                        null -> Box(size)
+                        Ready.TooLarge -> NoLayout(size, onRetry = null, words)
+                        Ready.TooSlow -> NoLayout(size, onRetry = { again++ }, words)
+                        is Ready.Page -> HtmlView(p.html, remote, onLink, size, dark = dark, seen = inSight, instead = words)
+                    }
                 } else {
                     Box(size)
                 }
@@ -729,6 +750,17 @@ private fun ShownPart(part: Shown, pages: LivePages, first: Int, h: MessageHeade
             files.forEach { AttachmentRow(h.accountId, h.folder, h.uid, it, onKeys, onSave) }
         }
     }
+}
+
+/** The text of one page of a message, when its layout can't be shown. */
+@Composable
+private fun PageWords(part: Shown, html: String, onLink: (String) -> Unit) {
+    val text by produceState("", html) {
+        value = part.text?.takeIf { part.html.size == 1 && it.isNotBlank() } ?: withContext(Dispatchers.Default) { runCatching { htmlWords(html) }.getOrDefault("") }
+    }
+    val color = CtrlColors.AccentText
+    val linked = remember(text, color) { linkified(text, color, onLink) }
+    SelectionContainer { Text(linked, style = MaterialTheme.typography.bodyLarge, color = CtrlColors.Text) }
 }
 
 @Composable

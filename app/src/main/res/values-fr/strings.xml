@@ -65,7 +65,7 @@
     <string name="error_build">Impossible de composer le message</string>
     <string name="error_control_chars">Une adresse, un nom, l\'objet ou le nom d\'une pièce jointe contient un saut de ligne ou un autre caractère de contrôle caché, le message n\'a donc pas été envoyé. Retapez-le et réessayez.</string>
     <string name="subject_control_chars">L\'objet contient un saut de ligne ou un autre caractère de contrôle caché. Retapez l\'objet et réessayez.</string>
-    <string name="html_crashed">Ce message n\'a pas pu être affiché.</string>
+    <string name="html_crashed">Ce message ne peut pas être affiché avec sa mise en page.</string>
     <string name="error_connect">Serveur injoignable. Vérifiez l\'adresse, le port et votre connexion (ou votre VPN).</string>
     <string name="error_busy">Le serveur de messagerie refuse MailCtrl pour le moment. Votre mot de passe n\'est pas en cause : réessayez plus tard.</string>
     <string name="error_generic">Un problème est survenu</string>
