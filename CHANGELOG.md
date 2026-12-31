@@ -12,6 +12,7 @@ Checked before this release was published, with a made-up mail server on a compu
 - **With the phone on its side, what you type in the search field stays in sight.** It stood behind the keyboard. The title makes room for it while the keyboard is open.
 - **While you type in a question, the buttons come right after the field.** Before, they were behind the keyboard, with large text and with the phone on its side.
 - **Your certificate, your public key or an attachment that you share from MailCtrl to MailCtrl itself is attached to the new message.** The message opened without it, and said nothing. When a shared file can't be attached, MailCtrl says so.
+- **A text file that you attach arrives exactly as it is.** The ends of its lines were changed on the way, so a key, a script or a table wasn't the same file any more.
 - While a list is open at the bottom of the screen, the letters of the status bar follow a change between light and dark.
 
 ## v0.15.7 (2026-12-30)

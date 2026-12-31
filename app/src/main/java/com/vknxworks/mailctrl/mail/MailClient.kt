@@ -1621,14 +1621,7 @@ class MailClient(
             val mp = MimeMultipart("mixed")
             mp.addBodyPart(MimeBodyPart().apply { text(this) })
             out.attachments.forEach { att ->
-                mp.addBodyPart(
-                    MimeBodyPart().apply {
-                        dataHandler = DataHandler(ByteArrayDataSource(att.bytes, att.mimeType.ifBlank { "application/octet-stream" }))
-                        fileName = att.name
-                        disposition = Part.ATTACHMENT
-                        if (protect) setHeader("Content-Transfer-Encoding", "base64")
-                    },
-                )
+                mp.addBodyPart(filePart(att, protect))
             }
             part.setContent(mp)
         }
@@ -1854,4 +1847,16 @@ internal fun refusedForNow(said: String): Boolean {
     if (code.any { it == "UNAVAILABLE" || it == "INUSE" || it == "LIMIT" || it == "SERVERBUG" }) return true
     val s = said.lowercase()
     return listOf("too many", "maximum number of connections", "connection limit", "temporar", "try again later", "server busy", "internal error").any { it in s }
+}
+
+/**
+ * An attached file. It goes as base64: as plain text a file's line ends became those of mail, and it arrived with
+ * other bytes than it has here. A message as a file may not go that way (RFC 2046) unless it's inside a signed or
+ * encrypted part ([protect]).
+ */
+internal fun filePart(att: OutgoingAttachment, protect: Boolean): MimeBodyPart = MimeBodyPart().apply {
+    dataHandler = DataHandler(ByteArrayDataSource(att.bytes, att.mimeType.ifBlank { "application/octet-stream" }))
+    fileName = att.name
+    disposition = Part.ATTACHMENT
+    if (protect || !att.mimeType.startsWith("message/", ignoreCase = true)) setHeader("Content-Transfer-Encoding", "base64")
 }
