@@ -123,10 +123,20 @@ fun openFile(context: Context, file: File, mimeType: String) {
     }.onFailure { Toast.makeText(context, str(R.string.attachment_open_failed), Toast.LENGTH_SHORT).show() }
 }
 
+/** The links to MailCtrl's own files that you shared yourself since the app started: only these may come back as an attachment. */
+object SharedByYou {
+    private val links = java.util.concurrent.ConcurrentHashMap.newKeySet<Uri>()
+
+    fun add(uri: Uri) { links += uri }
+
+    operator fun contains(uri: Uri): Boolean = uri in links
+}
+
 /** Shares a downloaded attachment with another app. */
 fun shareFile(context: Context, file: File, mimeType: String) {
     runCatching {
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+        SharedByYou.add(uri)
         val intent = Intent(Intent.ACTION_SEND)
             .setType(mimeType.ifBlank { "application/octet-stream" })
             .putExtra(Intent.EXTRA_STREAM, uri)

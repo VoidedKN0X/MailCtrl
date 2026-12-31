@@ -17,7 +17,9 @@ import androidx.compose.runtime.getValue
 import androidx.core.content.IntentCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vknxworks.mailctrl.ui.components.ScreenPrivacy
+import com.vknxworks.mailctrl.ui.components.SharedByYou
 import com.vknxworks.mailctrl.ui.components.WindowPrivacy
+import com.vknxworks.mailctrl.ui.components.say
 import com.vknxworks.mailctrl.ui.lock.AppLock
 import com.vknxworks.mailctrl.ui.lock.AppLockGate
 import com.vknxworks.mailctrl.ui.nav.AppRoot
@@ -132,7 +134,7 @@ class MainActivity : ComponentActivity() {
         ACTION_COMPOSE -> PendingAction.Compose()
         Intent.ACTION_SENDTO, Intent.ACTION_VIEW -> intent.data?.takeIf { it.scheme.equals("mailto", ignoreCase = true) }?.let { mailto(it, intent) }
         Intent.ACTION_SEND -> {
-            val file = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)?.takeIf(::isShareable)
+            val file = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)?.takeIf(::takeShared)
             PendingAction.Compose(
                 to = intent.getStringArrayExtra(Intent.EXTRA_EMAIL)?.toList().orEmpty(),
                 cc = intent.getStringArrayExtra(Intent.EXTRA_CC)?.toList().orEmpty(),
@@ -148,7 +150,7 @@ class MainActivity : ComponentActivity() {
                 to = intent.getStringArrayExtra(Intent.EXTRA_EMAIL)?.toList().orEmpty(),
                 subject = intent.getStringExtra(Intent.EXTRA_SUBJECT).orEmpty(),
                 body = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString().orEmpty(),
-                attachments = files.filterNotNull().filter(::isShareable).take(MAX_SHARED_FILES),
+                attachments = files.filterNotNull().filter(::takeShared).take(MAX_SHARED_FILES),
             )
         }
         else -> null
@@ -168,13 +170,21 @@ class MainActivity : ComponentActivity() {
 
     /**
      * Only content another app actually shares: never a file path, and never a link back to MailCtrl's own files
-     * (another app could otherwise make MailCtrl send its own private files).
+     * (another app could otherwise make MailCtrl send its own private files). Except a file you just shared from MailCtrl
+     * yourself, by exactly that link: its folder's name is random, so only an app you shared it with knows it.
      */
     private fun isShareable(uri: Uri): Boolean {
         if (uri.scheme != "content") return false
         // "content://0@<authority>" still reaches <authority> (the number is a user id), so look past it.
         val authority = uri.authority?.substringAfterLast('@')?.takeIf { it.isNotBlank() } ?: return false
-        return !authority.startsWith(packageName)
+        return !authority.startsWith(packageName) || uri in SharedByYou
+    }
+
+    /** [isShareable], and says which file was left out when it isn't. */
+    private fun takeShared(uri: Uri): Boolean {
+        if (isShareable(uri)) return true
+        container.say(getString(R.string.attachment_unreadable, uri.lastPathSegment.orEmpty().substringAfterLast('/').take(80)))
+        return false
     }
 
     companion object {
