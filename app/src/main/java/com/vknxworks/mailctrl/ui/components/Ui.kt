@@ -1,4 +1,9 @@
 package com.vknxworks.mailctrl.ui.components
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import com.vknxworks.mailctrl.ui.theme.glass
 
 import com.vknxworks.mailctrl.ui.theme.PulseColors
@@ -75,6 +80,7 @@ fun TabTitle(
     showProfile: Boolean = true,
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
+    if (keyboardOnItsSide()) return
     Column(modifier.fillMaxWidth()) {
         CtrlTopBar(showProfile = showProfile, actions = trailing)
         Text(
@@ -87,6 +93,12 @@ fun TabTitle(
         )
     }
 }
+
+/** The keyboard is open on a phone on its side: there is room for a page's title or for the search field under it, not for both. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun keyboardOnItsSide(): Boolean =
+    WindowInsets.isImeVisible && with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() < 480.dp }
 
 // ---------- Grouped lists (settings, profile) ----------
 
@@ -256,6 +268,7 @@ fun <T> ChoiceSheet(
         contentColor = CtrlColors.Text,
         scrimColor = Color.Black.copy(alpha = if (LocalCtrlColors.current.isDark) 0.6f else 0.32f),
     ) {
+        SheetBars()
         SectionLabel(title, Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
         LazyColumn(Modifier.navigationBarsPadding(), contentPadding = PaddingValues(bottom = 16.dp)) {
             // Keyed by position: labels can repeat (two chats with the same name), and values can be null.

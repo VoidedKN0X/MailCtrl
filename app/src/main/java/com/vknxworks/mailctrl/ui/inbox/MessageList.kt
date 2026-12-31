@@ -41,6 +41,7 @@ import androidx.compose.material.icons.outlined.MarkEmailUnread
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Report
 import androidx.compose.material.icons.outlined.Snooze
+import com.vknxworks.mailctrl.ui.components.SheetBars
 import com.vknxworks.mailctrl.ui.components.WhenPicker
 import androidx.compose.material.icons.automirrored.outlined.Reply
 import androidx.compose.material3.CircularProgressIndicator
@@ -653,6 +654,7 @@ fun FolderPicker(accountId: String, exclude: Set<String>, onDismiss: () -> Unit,
         containerColor = CtrlColors.Surface,
         contentColor = CtrlColors.Text,
     ) {
+        SheetBars()
         SectionLabel(stringResource(R.string.move_to), Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
         val list = folders?.filter { it.selectable && it.fullName !in exclude }
         when {

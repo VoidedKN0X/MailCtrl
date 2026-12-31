@@ -4,6 +4,13 @@ What changed in each MailCtrl release. Every release on the [Releases page](http
 
 To publish a new version: bump `versionCode` and `versionName` in `app/build.gradle.kts`, add a section here, and push to `main`. Pushes without a version bump only build; they don't make a release.
 
+## v0.15.8 (2026-12-31)
+
+### Fixed
+- **With the phone on its side, what you type in the search field stays in sight.** It stood behind the keyboard. The title makes room for it while the keyboard is open.
+- **While you type in a question, the buttons come right after the field.** Before, they were behind the keyboard, with large text and with the phone on its side.
+- While a list is open at the bottom of the screen, the letters of the status bar follow a change between light and dark.
+
 ## v0.15.7 (2026-12-30)
 
 Checked before this release was published, with test builds shrunk like the released ones, made-up mail on a stand-in mail server on a computer, and without a crash. **On a Samsung Galaxy S9:** updating from 0.15.6 with a PIN, a wrong PIN refused and the right one accepted, a message read and answered, and the PIN again after a restart. A made-up message that never ends: after about 20 seconds its text and "Retry" stood there, with the list and the next message working. In conversations of five parts with one or two such parts, the good parts showed, and the page stayed where it was being read. The same with a drawing loaded from the internet. "Load" for one message and "Always from this sender", switched on and off again; nothing was asked for before the tap, and a picture that took 15 seconds still came. A large newsletter, four photos, and the list, a message, Notifications and Settings in German with the largest text. **On an Android emulator:** the same kinds of messages again, with the bad part first, in the middle and last; "Always load" in Settings switched on and off; dark and light messages, without a white flash before they appeared; selecting text, a reply with its quote; drawings and styles that are left out. And with a test build and the largest text, the pages, lists and questions in German and French, upright and on their side, and in English on its side. **Not tried again,** because nothing in them changed: encryption, the fingerprint, and turning the lock off and on. **Not tried:** real mail servers and real newsletters. Seen but not changed: in dark mode the words in place of a missing picture are dark on black, as in 0.15.6.

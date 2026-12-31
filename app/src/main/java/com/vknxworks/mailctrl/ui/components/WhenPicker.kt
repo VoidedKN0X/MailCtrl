@@ -59,6 +59,7 @@ fun WhenPicker(title: String, onDismiss: () -> Unit, onPick: (Long) -> Unit) {
             containerColor = CtrlColors.Surface,
             contentColor = CtrlColors.Text,
         ) {
+            SheetBars()
             Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 8.dp)) {
                 SectionLabel(title, Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
                 presets.forEach { (preset, time) ->

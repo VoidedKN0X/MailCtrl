@@ -109,6 +109,7 @@ fun ActionSheet(title: String?, subtitle: String?, actions: List<SheetAction>, o
         containerColor = CtrlColors.Surface,
         contentColor = CtrlColors.Text,
     ) {
+        SheetBars()
         Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 8.dp)) {
             if (title != null) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp)) {
