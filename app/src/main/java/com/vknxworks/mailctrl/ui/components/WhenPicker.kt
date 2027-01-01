@@ -53,6 +53,7 @@ fun WhenPicker(title: String, onDismiss: () -> Unit, onPick: (Long) -> Unit) {
 
     when (step) {
         0 -> ModalBottomSheet(
+            modifier = panelTop(),
             onDismissRequest = onDismiss,
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             shape = CtrlSheetShape,

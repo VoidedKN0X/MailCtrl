@@ -1,7 +1,11 @@
 package com.vknxworks.mailctrl.ui.components
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import com.vknxworks.mailctrl.ui.theme.glass
@@ -262,6 +266,7 @@ fun <T> ChoiceSheet(
     onPick: (T) -> Unit,
 ) {
     ModalBottomSheet(
+        modifier = panelTop(),
         onDismissRequest = onDismiss,
         shape = CtrlSheetShape,
         containerColor = CtrlColors.Surface,
@@ -311,3 +316,10 @@ fun PillButton(
 ) {
     CtrlButton(text, onClick, modifier, icon, enabled, container, content)
 }
+
+/**
+ * The room above a panel. Without it, a panel pads its own top by how near it is to the edge, which changes its height,
+ * which moves it again: one that is almost as tall as the screen never came to rest, and didn't react to taps any more.
+ */
+@Composable
+fun panelTop(): Modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))

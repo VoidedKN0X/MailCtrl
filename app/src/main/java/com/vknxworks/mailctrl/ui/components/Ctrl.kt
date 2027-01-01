@@ -334,7 +334,9 @@ fun CtrlSwitch(
     enabled: Boolean = true,
 ) {
     val knobX by animateDpAsState(if (checked) 20.dp else 0.dp, animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.6f, stiffness = androidx.compose.animation.core.Spring.StiffnessMedium), label = "knob")
-    val track by animateColorAsState(if (checked) CtrlColors.Accent else CtrlColors.SwitchOff, label = "track")
+    // In light mode the darker accent: a white knob on the pale one is hard to see.
+    val on = if (LocalCtrlColors.current.isDark) CtrlColors.Accent else CtrlColors.AccentText
+    val track by animateColorAsState(if (checked) on else CtrlColors.SwitchOff, label = "track")
     val knob by animateColorAsState(if (checked) Color.White else CtrlColors.Inactive, label = "knob-colour")
     val shape = RoundedCornerShape(percent = 50)
     Box(

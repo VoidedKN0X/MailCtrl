@@ -1,5 +1,6 @@
 package com.vknxworks.mailctrl.ui.inbox
 
+import com.vknxworks.mailctrl.ui.components.panelTop
 import com.vknxworks.mailctrl.ui.theme.pulseBackground
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -649,6 +650,7 @@ fun FolderPicker(accountId: String, exclude: Set<String>, onDismiss: () -> Unit,
         value = c.cache.folders(accountId).ifEmpty { runCatching { c.actions.refreshFolders(accountId) }.getOrDefault(emptyList()) }
     }
     ModalBottomSheet(
+        modifier = panelTop(),
         onDismissRequest = onDismiss,
         shape = CtrlSheetShape,
         containerColor = CtrlColors.Surface,
